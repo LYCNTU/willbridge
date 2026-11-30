@@ -1,0 +1,20 @@
+{
+  "history": [
+    {"date": "2026-09-01", "amount": 35000, "payee": "台電", "channel": "auto"},
+    {"date": "2026-09-05", "amount": 120000, "payee": "長女", "channel": "transfer"},
+    {"date": "2026-09-10", "amount": 60000, "payee": "ATM", "channel": "atm"},
+    {"date": "2026-09-20", "amount": 80000, "payee": "健身俱樂部", "channel": "card"},
+    {"date": "2026-10-01", "amount": 35000, "payee": "台電", "channel": "auto"},
+    {"date": "2026-10-05", "amount": 120000, "payee": "長女", "channel": "transfer"},
+    {"date": "2026-10-12", "amount": 60000, "payee": "ATM", "channel": "atm"},
+    {"date": "2026-10-28", "amount": 95000, "payee": "百貨公司", "channel": "card"},
+    {"date": "2026-11-01", "amount": 35000, "payee": "台電", "channel": "auto"},
+    {"date": "2026-11-05", "amount": 120000, "payee": "長女", "channel": "transfer"},
+    {"date": "2026-11-15", "amount": 60000, "payee": "ATM", "channel": "atm"}
+  ],
+  "recent": [
+    {"date": "2026-12-01", "amount": 35000, "payee": "台電", "channel": "auto"},
+    {"date": "2026-12-02", "amount": 4500000, "payee": "某投資顧問有限公司", "channel": "transfer"},
+    {"date": "2026-12-02", "amount": 300000, "payee": "某投資顧問有限公司", "channel": "transfer"}
+  ]
+}

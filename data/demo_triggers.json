@@ -1,0 +1,23 @@
+{
+  "none": {"events": [], "approvals": []},
+  "behavior_only": {
+    "events": [{"id": "E0", "kind": "behavior", "detail": "首次出現的收款人、金額為平常的數十倍", "submitted_by": "system", "event_date": "2026-12-02"}],
+    "approvals": []
+  },
+  "docs_pending": {
+    "events": [{"id": "E1", "kind": "medical", "detail": "醫師診斷證明：中風後持續昏迷", "submitted_by": "長子", "event_date": "2026-12-03", "document_verified": true}],
+    "approvals": [{"role": "designated_contact", "person": "長子", "approved": true, "approval_date": "2026-12-03"}]
+  },
+  "activated": {
+    "events": [{"id": "E1", "kind": "medical", "detail": "醫師診斷證明：中風後持續昏迷", "submitted_by": "長子", "event_date": "2026-12-03", "document_verified": true}],
+    "approvals": [
+      {"role": "designated_contact", "person": "長女", "approved": true, "approval_date": "2026-12-04"},
+      {"role": "trust_supervisor", "person": "會計師 王小姐（虛構）", "approved": true, "approval_date": "2026-12-04"},
+      {"role": "bank_trust_officer", "person": "信託專員 陳先生（虛構）", "approved": true, "approval_date": "2026-12-04"}
+    ]
+  },
+  "deceased": {
+    "events": [{"id": "E9", "kind": "death", "detail": "死亡證明", "submitted_by": "配偶", "event_date": "2027-03-01", "document_verified": true}],
+    "approvals": []
+  }
+}

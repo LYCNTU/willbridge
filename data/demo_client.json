@@ -1,0 +1,32 @@
+{
+  "id": "C-0001",
+  "name": "林先生（虛構）",
+  "family": {"spouse": true, "children": 2, "parents": 0, "disabled_dependents": 0},
+  "assets": [
+    {"id": "A1", "name": "臺幣存款", "kind": "deposit", "market_value": 30000000, "taxable_value": 30000000, "liquid": true},
+    {"id": "A2", "name": "基金組合", "kind": "fund", "market_value": 60000000, "taxable_value": 60000000, "liquid": true},
+    {"id": "A3", "name": "美元債券", "kind": "foreign_bond", "market_value": 20000000, "taxable_value": 20000000, "liquid": true},
+    {"id": "A4", "name": "自住不動產", "kind": "real_estate", "market_value": 80000000, "taxable_value": 45000000, "institution": "—"},
+    {"id": "A5", "name": "未上市公司股權", "kind": "private_equity", "market_value": 50000000, "taxable_value": 50000000, "institution": "—"}
+  ],
+  "liabilities": 5000000,
+  "policies": [
+    {"id": "P1", "name": "定期壽險（期繳）", "sum_assured": 30000000, "premium_paid": 6000000, "single_premium": false,
+     "issue_date": "2012-03-01", "insured_age_at_issue": 46, "ill_at_issue": false, "financed_by_loan": false,
+     "beneficiaries": ["長子", "長女"]},
+    {"id": "P2", "name": "投資型保單（躉繳）", "sum_assured": 8000000, "premium_paid": 8000000, "single_premium": true,
+     "issue_date": "2025-10-01", "insured_age_at_issue": 59, "ill_at_issue": false, "financed_by_loan": false,
+     "beneficiaries": ["配偶"]}
+  ],
+  "gifts": [
+    {"to": "長子", "relation": "child", "amount": 2440000, "gift_date": "2025-06-01"}
+  ],
+  "wishes": {
+    "monthly_care_budget": 300000,
+    "voluntary_guardian": "配偶",
+    "trust_supervisor": "會計師 王小姐（虛構）",
+    "designated_contacts": ["配偶", "長子", "長女"],
+    "business_succession": "股權分 3 年交給長女，期間由專業經理人代管",
+    "notes": "希望在家照護；不出售自住房屋"
+  }
+}
