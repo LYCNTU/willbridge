@@ -149,6 +149,47 @@ dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; text-align: right; }
 .two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
 .two .card + .card { margin-top: 0; }
 
+
+/* Agent 建檔與文件 */
+.ag { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.docs { list-style: none; margin: 10px 0 0; padding: 0; font-size: .88rem; }
+.docs li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.docs li button { border: 0; background: none; color: var(--brick); font-size: 1.1rem; min-width: 32px; min-height: 32px; }
+.drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; color: var(--ink-2); font-size: .88rem; cursor: pointer; margin-top: 10px; }
+.drop:hover, .drop.over { border-color: var(--jade); color: var(--jade-d); }
+.drop input { position: absolute; left: -9999px; }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+.run:disabled { background: var(--line); color: var(--ink-2); cursor: not-allowed; }
+.astat { font-family: var(--sans); font-size: .78rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--ink-2); }
+.astat.busy { background: var(--ochre-soft); color: var(--ink); } .astat.wait { background: var(--brick-soft); color: var(--ink); } .astat.done { background: var(--jade); color: #fff; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps > li { position: relative; padding: 0 0 14px 34px; }
+.steps > li::before { content: ""; position: absolute; left: 11px; top: 24px; bottom: 0; width: 2px; background: var(--line); }
+.steps > li:last-child::before { display: none; }
+.steps .ic { position: absolute; left: 0; top: 2px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: .75rem; font-weight: 700; background: var(--bg); color: var(--ink-2); }
+.steps li.done .ic { background: var(--jade); color: #fff; } .steps li.busy .ic { background: var(--ochre); color: #fff; } .steps li.wait .ic { background: var(--brick); color: #fff; }
+.steps .st { font-weight: 600; font-size: .95rem; } .steps .st code { font-weight: 400; font-size: .75rem; background: var(--bg); border-radius: 4px; padding: 1px 6px; margin-left: 6px; }
+.steps .sub { list-style: none; margin: 4px 0 0; padding: 0; font-size: .85rem; color: var(--ink-2); }
+.steps .sub li { padding: 2px 0; } .steps .sub li.w { color: var(--brick); } .steps .sub li.ok::before { content: "✓ "; color: var(--jade); }
+.qform { display: grid; gap: 12px; }
+.qform .why { font-size: .76rem; color: var(--ink-2); margin-top: 2px; }
+.f input[type=checkbox] { width: 20px; height: 20px; padding: 0; flex: none; }
+.qrow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.dtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.dtabs button { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 6px 12px; font-size: .86rem; }
+.dtabs button[aria-selected="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
+.dtabs button.ok::after { content: " ✓"; }
+.paper { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; white-space: pre-wrap; font-size: .92rem; line-height: 1.75; max-height: 520px; overflow-y: auto; color: #1F2A30; }
+.paper.big { font-size: 1.15rem; line-height: 1.85; }
+.ckl { width: 100%; border-collapse: collapse; font-size: .88rem; }
+.ckl td { border-bottom: 1px dashed var(--line); padding: 7px 6px; vertical-align: top; }
+.ckl td:first-child { white-space: nowrap; font-weight: 600; }
+.ckl .完成 { color: var(--jade); } .ckl .待補 { color: var(--ochre); } .ckl .需注意 { color: var(--brick); }
+.approve { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.notice { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--jade-soft); font-size: .9rem; }
+@media (max-width: 960px) { .ag { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .qrow { grid-template-columns: 1fr; } }
+
 /* 失能啟動流程 */
 .flow { display: grid; grid-template-columns: 280px 1fr; gap: 28px; }
 .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
@@ -238,19 +279,69 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 <!-- ================= 行員版 ================= -->
 <section id="staff" hidden>
   <div class="s-tabs" role="tablist" aria-label="工作台功能">
-    <button type="button" role="tab" aria-selected="true" data-tab="tPlan">方案設計</button>
+    <button type="button" role="tab" aria-selected="true" data-tab="tAgent">Agent 建檔與文件</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="tPlan">方案設計</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tFlow">失能啟動流程</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tAI">AI 助理</button>
   </div>
 
-  <div id="tPlan" role="tabpanel">
+  <div id="tAgent" role="tabpanel">
+    <div class="ag">
+      <div>
+        <div class="card">
+          <h3>交給 Agent 的文件<small>對帳單、庫存明細、保單、稅單</small></h3>
+          <div class="btnrow"><button type="button" class="btn dark" id="agSample">載入 5 份範例文件（虛構）</button></div>
+          <label class="drop" id="agDrop">上傳文件：文字檔可離線讀取；圖片或 PDF 由 Amazon Bedrock 讀取
+            <input type="file" id="agFile" multiple accept=".txt,.csv,text/plain,image/png,image/jpeg,image/webp,application/pdf"></label>
+          <ul class="docs" id="agDocs"></ul>
+        </div>
+        <div class="card">
+          <h3>客戶目標</h3>
+          <div class="grid2">
+            <div class="f"><label for="agMonthly">每月照護與生活費（萬）</label><input id="agMonthly" type="number" min="1" max="500" value="20"></div>
+            <div class="f"><label for="agYears">希望撐幾年</label><input id="agYears" type="number" min="1" max="25" value="15"></div>
+            <div class="f"><label for="agProb">達成機率（%）</label><input id="agProb" type="number" min="50" max="99" value="90"></div>
+          </div>
+        </div>
+        <button class="run" type="button" id="agStart" disabled>交給 Agent 開始建檔</button>
+        <p class="hint" id="agErr" role="alert"></p>
+      </div>
+      <div>
+        <div class="card">
+          <h3>Agent 執行紀錄 <span class="astat" id="agStat">待命</span></h3>
+          <ol class="steps" id="agSteps"><li><span class="ic">—</span><div class="st">放入文件後按「交給 Agent 開始建檔」</div><ul class="sub"><li>Agent 會讀文件、建檔、找出缺的資訊問您，再試算方案並寫好四份文件草稿。每份文件都要您核准。</li></ul></li></ol>
+        </div>
+        <div class="card" id="agQ" hidden>
+          <h3>Agent 需要您補充<small id="agQn"></small></h3>
+          <form class="qform" id="agQForm" novalidate></form>
+          <div class="btnrow" style="margin-top:12px"><button type="button" class="btn" id="agDemo">帶入示範答案</button><button type="button" class="btn dark" id="agGo">回答完畢，繼續</button></div>
+          <p class="hint" id="agQErr" role="alert"></p>
+        </div>
+        <div class="card" id="agSum" hidden></div>
+        <div class="card" id="agDocsOut" hidden>
+          <h3>文件包<small>草稿，需逐份核准</small></h3>
+          <div class="dtabs" id="agDTabs" role="tablist" aria-label="文件"></div>
+          <div id="agDBody"></div>
+          <div class="approve">
+            <button type="button" class="btn" id="agCopy">複製這份</button>
+            <button type="button" class="btn dark" id="agApprove">核准這份</button>
+            <button type="button" class="btn" id="agEdit">修改回答並重算</button>
+          </div>
+          <button type="button" class="run" id="agSubmit" disabled>四份都核准後，送出到信託部（示範）</button>
+          <div id="agDone"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="tPlan" role="tabpanel" hidden>
     <div class="desk">
       <form id="sForm" novalidate>
         <div class="card">
           <h3>客戶<small id="srcNote">林先生（虛構示範客戶）</small></h3>
           <div class="grid2">
             <div class="f"><label for="sPreset">載入資料</label>
-              <select id="sPreset"><option value="lin">示範：林先生</option><option value="elder">長輩版填寫的資料</option><option value="blank">空白客戶</option></select></div>
+              <select id="sPreset"><option value="lin">示範：林先生</option><option value="elder">長輩版填寫的資料</option><option value="agent">Agent 建檔的資料</option><option value="blank">空白客戶</option></select></div>
             <div class="f"><label for="sHealth">健康狀態</label>
               <select id="sHealth"><option value="early_cognitive">已確診認知退化初期</option><option value="healthy">健康</option><option value="unknown">尚未確認</option></select></div>
             <div class="f"><label for="sSpouse">配偶</label><select id="sSpouse"><option value="1">有</option><option value="0">無</option></select></div>
@@ -364,6 +455,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 
 <script src="engine.js"></script>
 <script src="snapshot.js"></script>
+<script src="agent.js"></script>
 <script>
 {
 const WB = window.WB, S = window.WB_SNAPSHOT;
@@ -478,7 +570,7 @@ function renderElder() {
       <div class="nav"><button class="back" type="button" id="eBack">重新填寫</button><button class="go" type="button" id="eNext">請理專幫我看</button></div>
       <p class="e-help" style="margin-top:16px">按「請理專幫我看」，理專會在同一台平板上看到您的資料，和您當面確認。</p>`;
     $("eBack").onclick = () => { Object.keys(E).forEach((k) => (E[k] = null)); eIdx = 0; renderElder(); };
-    $("eNext").onclick = () => { $("sPreset").value = "elder"; loadPreset("elder"); go("staff"); runPlan(); };
+    $("eNext").onclick = () => { $("sPreset").value = "elder"; loadPreset("elder"); go("staff"); selectTab("tPlan"); runPlan(); };
   }
   const h = $("eHead"); if (h) h.focus({ preventScroll: true });
 }
@@ -493,10 +585,11 @@ function elderClient() {
 /* ================= 行員版：方案設計 ================= */
 let staffBase = null;
 const tabs = [...document.querySelectorAll("#staff [role=tab]")];
-tabs.forEach((t) => t.addEventListener("click", () => {
-  tabs.forEach((x) => { x.setAttribute("aria-selected", x === t); $(x.dataset.tab).hidden = x !== t; });
-  if (t.dataset.tab === "tPlan" && fanData) requestAnimationFrame(() => drawFan(...fanData));
-}));
+function selectTab(id) {
+  tabs.forEach((x) => { x.setAttribute("aria-selected", x.dataset.tab === id); $(x.dataset.tab).hidden = x.dataset.tab !== id; });
+  if (id === "tPlan" && fanData) requestAnimationFrame(() => drawFan(...fanData));
+}
+tabs.forEach((t) => t.addEventListener("click", () => selectTab(t.dataset.tab)));
 function assetRow(a) {
   return `<tr><td><input aria-label="名稱" value="${esc(a.name)}" data-k="name"></td>
     <td><select aria-label="類別" data-k="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === a.kind ? "selected" : ""}>${v}</option>`).join("")}</select></td>
@@ -507,6 +600,10 @@ function assetRow(a) {
 function loadPreset(p) {
   let c, goals = {};
   if (p === "lin") { c = JSON.parse(JSON.stringify(S.client)); $("sHealth").value = "early_cognitive"; $("srcNote").textContent = "林先生（虛構示範客戶）"; }
+  else if (p === "agent") {
+    if (!ag.client) { $("sErr").textContent = "Agent 還沒有建檔資料，已改為載入示範客戶。"; $("sPreset").value = "lin"; return loadPreset("lin"); }
+    c = JSON.parse(JSON.stringify(ag.client)); $("sHealth").value = ag.health; $("srcNote").textContent = "來自 Agent 建檔（請核對）"; goals = ag.goals;
+  }
   else if (p === "elder") {
     if (E.monthly === null) { $("sErr").textContent = "還沒有長輩版的填寫資料，已改為載入示範客戶。"; $("sPreset").value = "lin"; return loadPreset("lin"); }
     c = elderClient(); $("sHealth").value = "unknown"; $("srcNote").textContent = "來自長輩版（請當面確認家庭、保單與不動產）";
@@ -515,7 +612,12 @@ function loadPreset(p) {
     c = { family: { spouse: false, children: 0 }, assets: [{ id: "B1", name: "存款", kind: "deposit", market_value: 0, taxable_value: 0 }], liabilities: 0, policies: [], gifts: [], wishes: { monthly_care_budget: 100000 } };
     $("sHealth").value = "unknown"; $("srcNote").textContent = "空白客戶";
   }
+  fillForm(c, goals);
+}
+function fillForm(c, goals, health, note) {
   staffBase = c;
+  if (health) $("sHealth").value = health;
+  if (note) $("srcNote").textContent = note;
   $("sSpouse").value = c.family.spouse ? "1" : "0"; $("sKids").value = c.family.children; $("sDebt").value = c.liabilities / 1e4;
   $("sAssets").innerHTML = c.assets.map(assetRow).join("");
   const g = { ...WB.DEFAULT_GOALS, care_monthly: c.wishes.monthly_care_budget || WB.DEFAULT_GOALS.care_monthly, ...goals };
@@ -694,6 +796,207 @@ $("ask").addEventListener("submit", async (e) => {
   $("aiMode").textContent = AGENT ? "已連上 Amazon Bedrock" : "Bedrock 未開通，使用計算引擎回答";
 })();
 say("ai", "我是 WillBridge 助理。點下面的問題，或先在「方案設計」跑一次規劃。");
+
+
+/* ================= 行員版：Agent 建檔與文件 ================= */
+const AG = window.WBAgent;
+const TYPE = { deposit: "存款對帳單", fund: "基金庫存明細", bond: "海外債券庫存", policy: "保單明細", tax: "房屋稅與地價稅單", unknown: "無法辨識" };
+const ag = { files: [], docs: [], profile: null, answers: null, goals: null, client: null, plan: null, drafts: [], approved: new Set(), cur: 0, health: "unknown", resolve: null, running: false, approvalStep: null };
+let agLog = [];
+const sleep = (ms) => new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms));
+function renderFiles() {
+  $("agDocs").innerHTML = ag.files.map((f, i) => `<li><span>${esc(f.name)}<br><small style="color:var(--ink-2)">${f.text !== undefined ? "文字檔，可離線讀取" : "圖片或 PDF，由 Bedrock 讀取"}</small></span><button type="button" data-i="${i}" aria-label="移除 ${esc(f.name)}">×</button></li>`).join("");
+  $("agStart").disabled = !ag.files.length || ag.running;
+}
+$("agSample").addEventListener("click", () => { ag.files = AG.SAMPLES.map((x) => ({ name: x.name, text: x.text })); $("agErr").textContent = ""; renderFiles(); });
+$("agDocs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !ag.running) { ag.files.splice(+b.dataset.i, 1); renderFiles(); } });
+const toB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
+async function addFiles(list) {
+  $("agErr").textContent = "";
+  for (const f of list) {
+    if (f.size > 4e6) { $("agErr").textContent = `「${f.name}」超過 4 MB，請縮小後再上傳`; continue; }
+    if (/^text\//.test(f.type) || /\.(txt|csv)$/i.test(f.name)) ag.files.push({ name: f.name, text: await f.text() });
+    else if (/^image\//.test(f.type) || f.type === "application/pdf") ag.files.push({ name: f.name, mime: f.type, b64: await toB64(f) });
+    else $("agErr").textContent = `「${f.name}」的格式不支援，請上傳文字檔、圖片或 PDF`;
+  }
+  renderFiles();
+}
+$("agFile").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
+["dragover", "dragenter"].forEach((ev) => $("agDrop").addEventListener(ev, (e) => { e.preventDefault(); $("agDrop").classList.add("over"); }));
+["dragleave", "drop"].forEach((ev) => $("agDrop").addEventListener(ev, () => $("agDrop").classList.remove("over")));
+$("agDrop").addEventListener("drop", (e) => { e.preventDefault(); addFiles([...e.dataTransfer.files]); });
+
+function addStep(title, tool) { const st = { title, tool, state: "busy", subs: [] }; agLog.push(st); drawSteps(); return st; }
+function drawSteps() {
+  $("agSteps").innerHTML = agLog.map((st, i) => `<li class="${st.state}"><span class="ic">${st.state === "done" ? "✓" : st.state === "wait" ? "?" : i + 1}</span><div class="st">${esc(st.title)}${st.tool ? `<code>${esc(st.tool)}</code>` : ""}</div>${st.subs.length ? `<ul class="sub">${st.subs.map((x) => `<li class="${x.w ? "w" : x.ok ? "ok" : ""}">${esc(x.t)}</li>`).join("")}</ul>` : ""}</li>`).join("");
+}
+function stat(t, cls) { $("agStat").textContent = t; $("agStat").className = "astat " + (cls || ""); }
+async function extractRemote(f) {
+  const fail = (msg) => ({ name: f.name, type: "unknown", items: [], policies: [], taxable_real_estate: 0, checks: [], warnings: [msg] });
+  if (!AGENT) return fail("圖片和 PDF 需要連上 Amazon Bedrock 才能讀取；目前未開通，請改用文字檔或範例文件");
+  try {
+    const r = await fetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, mime: f.mime, b64: f.b64 }) });
+    const j = await r.json();
+    if (!r.ok || j.error) return fail(`AI 讀取失敗：${j.error || r.status}`);
+    return { items: [], policies: [], taxable_real_estate: 0, checks: [], warnings: [], ...j, name: f.name };
+  } catch (e) { return fail(`AI 讀取失敗：${e.message}`); }
+}
+
+$("agStart").addEventListener("click", runAgent);
+async function runAgent() {
+  const m = Number($("agMonthly").value), y = Number($("agYears").value), pr = Number($("agProb").value), errs = [];
+  if (!(m >= 1 && m <= 500)) errs.push("每月照護費請填 1 到 500 萬");
+  if (!(y >= 1 && y <= 25 && Number.isInteger(y))) errs.push("年數請填 1 到 25 的整數");
+  if (!(pr >= 50 && pr <= 99)) errs.push("達成機率請填 50 到 99");
+  $("agErr").textContent = errs.join("；"); if (errs.length) return;
+  ag.goals = { care_monthly: m * 1e4, care_years: y, success_target: pr / 100 };
+  ag.running = true; renderFiles(); agLog = []; ["agQ", "agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
+  stat("執行中", "busy");
+  const s1 = addStep(`讀取 ${ag.files.length} 份文件`, "read_documents");
+  ag.docs = [];
+  for (const f of ag.files) {
+    await sleep(380);
+    const d = f.text !== undefined ? AG.parseDoc(f.name, f.text) : await extractRemote(f);
+    ag.docs.push(d);
+    s1.subs.push({ t: `${f.name}：${TYPE[d.type] || d.type}`, ok: d.type !== "unknown", w: d.type === "unknown" });
+    d.checks.forEach((c) => s1.subs.push({ t: "　" + c }));
+    if (d.type !== "unknown") d.warnings.forEach((w) => s1.subs.push({ t: "　" + w, w: true }));
+    else d.warnings.forEach((w) => s1.subs.push({ t: "　" + w, w: true }));
+    drawSteps();
+  }
+  s1.state = "done"; drawSteps();
+  const good = ag.docs.filter((d) => d.type !== "unknown");
+  if (!good.some((d) => d.items.length)) {
+    const sx = addStep("沒有讀到任何存款、基金或債券，無法規劃", "plan_trust"); sx.state = "wait";
+    sx.subs.push({ t: "請上傳對帳單或庫存明細，或按「載入 5 份範例文件」", w: true }); drawSteps(); stat("需要文件", "wait");
+    ag.running = false; renderFiles(); return;
+  }
+  await sleep(400);
+  const s2 = addStep("合併建檔並交叉檢查", "build_profile");
+  ag.profile = AG.buildProfile(good);
+  const tot = ag.profile.assets.reduce((a, x) => a + x.market_value, 0);
+  s2.subs.push({ t: `建立 ${ag.profile.assets.length} 筆金融資產，合計 ${wan(tot)}`, ok: true });
+  if (ag.profile.policies.length) s2.subs.push({ t: `建立 ${ag.profile.policies.length} 張保單`, ok: true });
+  if (ag.profile.reTaxable) s2.subs.push({ t: `不動產課稅價值 ${wan(ag.profile.reTaxable)}`, ok: true });
+  ag.profile.notes.forEach((n) => s2.subs.push({ t: n, w: true }));
+  s2.state = "done"; drawSteps();
+  await sleep(400);
+  await ask();
+  await finish();
+}
+
+function renderQ(qs) {
+  const a = ag.answers || {};
+  const v = (k, d = "") => (a[k] !== undefined && a[k] !== null ? a[k] : d);
+  $("agQn").textContent = `共 ${qs.length} 項，文件裡找不到`;
+  $("agQForm").innerHTML = qs.map((q) => {
+    let field;
+    if (q.type === "money" || q.type === "int") field = `<input id="q_${q.key}" type="number" min="0" step="${q.type === "int" ? 1 : 10}" value="${esc(v(q.key))}">`;
+    else if (q.type === "yesno") field = `<select id="q_${q.key}"><option value="">請選擇</option><option value="1" ${v(q.key) === true ? "selected" : ""}>有</option><option value="0" ${v(q.key) === false ? "selected" : ""}>無</option></select>`;
+    else if (q.type === "gift") field = `<div class="qrow"><input id="q_gift_amount" type="number" min="0" step="10" placeholder="金額（萬）" aria-label="贈與金額（萬）" value="${esc(v("gift_amount"))}"><input id="q_gift_date" type="date" aria-label="贈與日期" value="${esc(v("gift_date"))}"><input id="q_gift_to" placeholder="受贈人" aria-label="受贈人" value="${esc(v("gift_to"))}"></div>`;
+    else if (q.type === "health") field = `<select id="q_health"><option value="unknown" ${v("health") === "unknown" ? "selected" : ""}>尚未確認</option><option value="early_cognitive" ${v("health") === "early_cognitive" ? "selected" : ""}>已確診認知退化初期</option><option value="healthy" ${v("health") === "healthy" ? "selected" : ""}>健康</option></select>
+      <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:6px"><input type="checkbox" id="q_consent" ${v("consent") ? "checked" : ""}> 客戶已同意提供健康狀態</label>`;
+    else field = `<input id="q_${q.key}" value="${esc(v(q.key))}">`;
+    return `<div class="f"><label for="q_${q.type === "gift" ? "gift_amount" : q.key}">${esc(q.label)}</label>${field}<div class="why">為什麼要問：${esc(q.why)}</div></div>`;
+  }).join("");
+}
+function readQ() {
+  const val = (id) => ($(id) ? $(id).value.trim() : "");
+  const n = (id, dflt) => { const x = val(id); return x === "" ? dflt : Number(x); };
+  const yn = val("q_spouse");
+  return { re_market: n("q_re_market", null), equity: n("q_equity", 0), debt: n("q_debt", 0), spouse: yn === "" ? null : yn === "1",
+    children: n("q_children", null), gift_amount: n("q_gift_amount", 0), gift_date: val("q_gift_date"), gift_to: val("q_gift_to"),
+    health: val("q_health") || "unknown", consent: $("q_consent") ? $("q_consent").checked : false,
+    guardian: val("q_guardian"), supervisor: val("q_supervisor"), contacts: val("q_contacts") };
+}
+function ask() {
+  const qs = AG.questions(ag.profile);
+  const s3 = addStep(`發現 ${qs.length} 項文件裡沒有的資訊，請理專補充`, "ask_missing");
+  s3.state = "wait"; drawSteps(); stat("等待您回答", "wait");
+  renderQ(qs); $("agQErr").textContent = ""; $("agQ").hidden = false;
+  return new Promise((res) => { ag.resolve = () => { $("agQ").hidden = true; s3.state = "done"; s3.subs = [{ t: "已取得補充資訊", ok: true }]; drawSteps(); stat("執行中", "busy"); res(); }; });
+}
+$("agDemo").addEventListener("click", () => { ag.answers = { ...AG.DEMO_ANSWERS }; renderQ(AG.questions(ag.profile)); $("agQErr").textContent = ""; });
+$("agGo").addEventListener("click", () => {
+  const a = readQ(), errs = [];
+  if (ag.profile.reTaxable > 0 && !(a.re_market > 0)) errs.push("請填自住不動產的市價");
+  if (a.spouse === null) errs.push("請選擇是否有配偶");
+  if (a.children === null) errs.push("請填子女人數（沒有填 0）");
+  errs.push(...AG.validateAnswers({ ...a, children: a.children ?? 0 }));
+  $("agQErr").textContent = [...new Set(errs)].join("；");
+  if (errs.length) return;
+  ag.answers = a; if (ag.resolve) { const r = ag.resolve; ag.resolve = null; r(); }
+});
+
+async function finish() {
+  const ans = ag.answers;
+  ag.health = ans.health;
+  ag.client = AG.buildClient(ag.profile, ans, ag.goals.care_monthly);
+  await sleep(300);
+  const s4 = addStep("試算信託方案，未達標就加碼重算", "plan_trust");
+  const r = WB.plan(ag.client, ag.goals, {}, ag.health, AS_OF, true);
+  for (const t of r.trace) { await sleep(230); s4.subs.push({ t: `${t.tool}：${t.msg}` }); drawSteps(); }
+  s4.state = "done"; drawSteps(); ag.plan = r;
+  await sleep(350);
+  const s5 = addStep("法規與開辦檢核", "compliance_check");
+  const ck = AG.checklist(ag.client, r, ag.health, ag.docs);
+  const cnt = (k) => ck.filter((c) => c.status === k).length;
+  s5.subs.push({ t: `完成 ${cnt("完成")} 項、待補 ${cnt("待補")} 項、需注意 ${cnt("需注意")} 項`, ok: true });
+  ck.filter((c) => c.status === "需注意").forEach((c) => s5.subs.push({ t: `${c.item}：${c.note}`, w: true }));
+  const banned = ["gift", "new_fund_purchase", "buy_insurance", "sell_real_estate"].filter((k) => !WB.checkAction(k, true, false).allowed);
+  s5.subs.push({ t: `已確認方案不含失能後禁止的 ${banned.length} 類動作（贈與、申購、投保、賣自住房）`, ok: true });
+  s5.state = "done"; drawSteps();
+  await sleep(350);
+  const s6 = addStep("寫好 4 份文件草稿", "draft_documents");
+  ag.drafts = AG.drafts(ag.client, r, ag.health, ag.docs, AS_OF);
+  ag.drafts.forEach((d) => s6.subs.push({ t: d.title, ok: true }));
+  s6.state = "done"; drawSteps();
+  ag.approvalStep = addStep("等待理專逐份核准", "await_approval"); ag.approvalStep.state = "wait"; drawSteps(); stat("等待核准", "wait");
+  ag.approved = new Set(); ag.cur = 0;
+  renderSummary(); renderDocs(); $("agSum").hidden = false; $("agDocsOut").hidden = false;
+  $("sPreset").value = "agent"; fillForm(JSON.parse(JSON.stringify(ag.client)), ag.goals, ag.health, "來自 Agent 建檔（請核對）"); runPlan();
+  ag.running = false; renderFiles();
+}
+function renderSummary() {
+  const r = ag.plan, g = r.goals, sim = r.simulation;
+  $("agSum").innerHTML = `<p class="verdict">${r.met
+    ? `建議 <b>好好安養信託 ${wan(r.trust_total)}</b>：現金 ${wan(r.cash)}、基金直接轉入 ${wan(r.fund)}${r.reserve ? `、預留稅源 ${wan(r.reserve)}` : ""}；撐滿 ${g.care_years} 年的機率 <b>${pc(sim.success_prob)}</b>。`
+    : `可用資金全部放入，撐滿 ${g.care_years} 年的機率只有 <em>${pc(sim.success_prob)}</em>，未達 ${pc(g.success_target)}，文件中已註明需與客戶調整目標。`}</p>
+    <div class="kpis num">${[["失能時受限資產", `${pc(r.stress_before.affected_share)} → ${pc(r.stress_after.affected_share)}`], ["遺產稅估算", wan(r.tax.estate_tax)], ["稅源缺口", r.tax.gap ? wan(r.tax.gap) : "無"], ["對華南年收益（假設費率）", wan(r.revenue.total_annual)]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>
+    <p style="margin:12px 0 0"><button type="button" class="btn" id="agToPlan">到「方案設計」看完整試算與走勢圖</button></p>`;
+  $("agToPlan").onclick = () => selectTab("tPlan");
+}
+function renderDocs() {
+  $("agDTabs").innerHTML = ag.drafts.map((d, i) => `<button type="button" role="tab" data-i="${i}" aria-selected="${i === ag.cur}" class="${ag.approved.has(d.id) ? "ok" : ""}">${esc(d.title)}</button>`).join("");
+  const d = ag.drafts[ag.cur];
+  $("agDBody").innerHTML = d.checklist
+    ? `<table class="ckl">${d.checklist.map((c) => `<tr><td class="${c.status}">${c.status}</td><td><b>${esc(c.item)}</b><br><span style="color:var(--ink-2)">${esc(c.note)}</span></td></tr>`).join("")}</table>`
+    : `<div class="paper${d.big ? " big" : ""}">${esc(d.body)}</div>`;
+  $("agApprove").textContent = ag.approved.has(d.id) ? "已核准（按此取消）" : "核准這份";
+  $("agSubmit").disabled = ag.approved.size !== ag.drafts.length;
+  $("agSubmit").textContent = ag.approved.size === ag.drafts.length ? "送出到信託部（示範）" : `四份都核准後才能送出（已核准 ${ag.approved.size}／${ag.drafts.length}）`;
+  if (ag.approvalStep) { ag.approvalStep.subs = [{ t: `已核准 ${ag.approved.size}／${ag.drafts.length} 份`, ok: ag.approved.size > 0 }]; drawSteps(); }
+}
+$("agDTabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { ag.cur = +b.dataset.i; renderDocs(); } });
+$("agApprove").addEventListener("click", () => { const id = ag.drafts[ag.cur].id; if (ag.approved.has(id)) ag.approved.delete(id); else { ag.approved.add(id); if (ag.cur < ag.drafts.length - 1) ag.cur++; } renderDocs(); });
+$("agCopy").addEventListener("click", async () => {
+  const d = ag.drafts[ag.cur];
+  try { await navigator.clipboard.writeText(d.body); $("agDone").innerHTML = `<div class="notice">已複製「${esc(d.title)}」。</div>`; }
+  catch (e) { $("agDone").innerHTML = `<div class="notice">這個環境無法自動複製，請直接選取文字複製。</div>`; }
+});
+$("agEdit").addEventListener("click", async () => {
+  if (ag.running || !ag.profile) return;
+  ag.running = true; renderFiles(); agLog = agLog.slice(0, 2); ["agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
+  await ask(); await finish();
+});
+$("agSubmit").addEventListener("click", () => {
+  if (ag.approved.size !== ag.drafts.length) return;
+  ag.approvalStep.state = "done"; ag.approvalStep.subs = [{ t: "四份文件都已核准", ok: true }];
+  const s8 = addStep("送出到信託部（示範）", "submit_case"); s8.state = "done";
+  s8.subs.push({ t: "示範環境沒有連到華南系統，沒有任何資料被送出", w: true });
+  drawSteps(); stat("完成", "done"); $("agSubmit").disabled = true;
+  $("agDone").innerHTML = `<div class="notice">示範環境：正式上線時，這一步會在信託部建立開辦案件，並附上四份已核准的文件。這裡沒有送出任何資料。</div>`;
+});
 
 /* ---------- 啟動 ---------- */
 loadPreset("lin"); renderStep();

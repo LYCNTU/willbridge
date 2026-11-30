@@ -7,6 +7,7 @@
 網站分兩個版本：
 
 - **長輩與家人版**：大字、一次一題、只用按鈕與加減鍵，可以隨時回上一步，最後有確認頁，不需要帳號也不會動到錢。
+- **Agent 建檔與文件**（行員工作台第一頁）：上傳或載入對帳單、基金與債券庫存、保單、稅單，Agent 讀文件建檔、交叉檢查、主動問理專缺的資訊，再試算方案、做開辦檢核，寫好四份文件草稿（客戶方案說明、信託指示書、開辦檢核表、律師與會計師轉介摘要），逐份核准後才能送出（示範，不會真的送出）。文字檔離線解析；圖片與 PDF 由 Amazon Bedrock 讀取（`api/extract.py`）。
 - **行員工作台**：輸入任何客戶的資產與目標，Agent 逐步試算（照護資金現值 → 稅源 → 蒙地卡羅模擬 → 加碼重算 → 資金來源 → 失能壓力測試 → 銀行收益），產出華南產品組合。
 
 > 全部使用虛構資料，不連接真實帳戶。費率等假設值可在畫面上調整；稅務與法律結果須由會計師、律師確認。不涉及虛擬資產。
@@ -24,6 +25,7 @@
 python -m willbridge.demo        # 跑完整情境：壓力測試 → 稅務自檢 → 遺產稅 → 觸發 → 動作檢查 → 行為訊號
 python -m unittest -v            # 引擎與規劃工具測試
 python scripts/parity_check.py   # Python 與瀏覽器版結果比對（需要 Node.js）
+node scripts/agent_check.js      # 建檔 Agent：範例文件解析與文件草稿檢查
 ```
 
 ## 展示網站（Vercel）
@@ -64,6 +66,8 @@ python -m willbridge.agent "如果林先生明天中風昏迷，會發生什麼�
 | `willbridge/planning.py` | 照護資金現值、信託現金流蒙地卡羅、稅源規劃、華南產品對應與收益、目標導向規劃 |
 | `willbridge/agent.py` | Bedrock Converse 工具定義與呼叫迴圈（含 `plan_trust`） |
 | `public/engine.js` | 瀏覽器版計算引擎 |
+| `public/agent.js` | 建檔與文件 Agent：範例文件、文件解析、缺漏提問、開辦檢核、四份文件草稿 |
+| `api/extract.py` | 以 Amazon Bedrock 讀取圖片與 PDF，回傳與 `agent.js` 相同格式 |
 | `data/` | 虛構客戶、規劃、觸發情境、交易紀錄 |
 
 ## 法規依據（提交前請再核對）
