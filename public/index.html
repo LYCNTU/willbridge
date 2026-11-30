@@ -52,10 +52,12 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .door em { font-style: normal; margin-top: 8px; color: var(--jade-d); font-weight: 600; font-size: 1.05rem; }
 .door.elder { border-color: var(--jade); }
 .note { font-size: .85rem; color: var(--ink-2); margin-top: 32px; }
+.door.check { border-color: var(--ochre); background: #fff; }
+.door.check em { color: var(--ochre); }
 
 /* ---------- 長輩版 ---------- */
-#elder { --fs: 21px; font-size: var(--fs); line-height: 1.7; background: var(--paper); min-height: calc(100vh - 64px); }
-#elder.xl { --fs: 25px; }
+#elder, #check { --fs: 21px; font-size: var(--fs); line-height: 1.7; background: var(--paper); min-height: calc(100vh - 64px); }
+#elder.xl, #check.xl { --fs: 25px; }
 .e-wrap { max-width: 760px; margin: 0 auto; padding: 28px max(4vw, 18px) 64px; }
 .e-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; font-size: .85em; color: var(--ink-2); }
 .e-bar button { border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 14px; font-size: .9em; }
@@ -90,6 +92,34 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .dots-cap { color: var(--ink-2); font-size: .9em; margin-bottom: 24px; }
 .plain { padding-left: 1.2em; margin: 0 0 8px; }
 .plain li { margin-bottom: 8px; }
+
+/* ---------- 照護準備度檢查 ---------- */
+.ck-who { display: grid; gap: 12px; }
+.ck-level { border-radius: 18px; padding: 22px 24px; margin: 6px 0 18px; }
+.ck-level.now { background: var(--ochre-soft); } .ck-level.year { background: var(--jade-soft); } .ck-level.learn { background: var(--bg); }
+.ck-level small { display: block; font-size: .8em; color: var(--ink-2); }
+.ck-level b { font-family: var(--serif); font-size: 1.6em; line-height: 1.35; display: block; margin-top: 4px; }
+.ck-list { list-style: none; padding: 0; margin: 0 0 20px; }
+.ck-list li { padding: 10px 0; border-bottom: 1px solid var(--line); display: flex; gap: 12px; align-items: baseline; }
+.ck-list .src { flex: none; font-size: .72em; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; color: var(--ink-2); white-space: nowrap; }
+.nhi { border: 2px solid var(--line); border-radius: 16px; padding: 18px 20px; background: #fff; }
+.nhi h3 { font-size: 1.1em; margin: 0 0 8px; }
+.nhi .cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; font-size: .9em; margin: 10px 0 14px; }
+.nhi .cols b { display: block; margin-bottom: 4px; }
+.nhi .cols ul { margin: 0; padding-left: 1.1em; }
+.nhi .no li { color: var(--ink-2); }
+.opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; background: #fff; margin-top: 10px; cursor: pointer; }
+.opt input { width: 24px; height: 24px; flex: none; margin-top: 4px; }
+.opt:has(input:checked) { border-color: var(--jade); background: var(--jade-soft); }
+.kept { width: 100%; border-collapse: collapse; font-size: .88em; margin: 8px 0; }
+.kept td { padding: 6px 4px; border-bottom: 1px dashed var(--line); }
+.kept td:last-child { text-align: right; font-weight: 700; white-space: nowrap; }
+.kept .y { color: var(--ochre); }
+.lead { border: 2px solid var(--jade); border-radius: 16px; padding: 18px 20px; margin-top: 18px; background: #fff; }
+.lead label.t { display: block; font-size: .85em; color: var(--ink-2); margin: 12px 0 4px; }
+.lead input[type=text], .lead input[type=tel] { width: 100%; font-size: 1em; padding: 12px 14px; border: 2px solid var(--line); border-radius: 12px; }
+.lead .picks { margin-top: 0; }
+@media (max-width: 600px) { .nhi .cols { grid-template-columns: 1fr; } }
 
 /* ---------- 行員版 ---------- */
 #staff { max-width: 1320px; margin: 0 auto; padding: 24px max(3vw, 14px) 64px; }
@@ -290,6 +320,11 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
   <h1>趁現在還能自己決定，先把以後的照顧費安排好。</h1>
   <p class="sub">確診記憶力退化之後，通常還有一段能自己簽約、自己做決定的時間。趁這段時間把錢放進華南的安養信託，萬一哪天無法處理，照顧費照樣每月撥付，投資也照常管理。</p>
   <div class="doors">
+    <button class="door check" type="button" data-go="check">
+      <b>還不確定需不需要？</b>
+      <span>回答 9 個問題，看看現在是不是該開始安排。可以本人填，也可以家人幫忙填。不是醫療診斷。</span>
+      <em>照護準備度檢查，大約 2 分鐘</em>
+    </button>
     <button class="door elder" type="button" data-go="elder">
       <b>我是長輩或家人</b>
       <span>回答 6 個簡單問題，看看準備的錢夠不夠用。不需要帳號，不會動到您的錢。</span>
@@ -313,6 +348,19 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
     <div class="progress" aria-hidden="true"><i id="eProg"></i></div>
     <div class="calm">這只是試算：不需要帳號、不是簽約，也不會動到您的錢。隨時可以按「上一步」修改。</div>
     <div id="eBody" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ================= 照護準備度檢查 ================= -->
+<section id="check" hidden>
+  <div class="e-wrap">
+    <div class="e-bar">
+      <span id="cStep"></span>
+      <button id="cSize" type="button" aria-pressed="false">字再大一點</button>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="cProg"></i></div>
+    <div class="calm">這不是醫療診斷，也不會告訴您「會不會失智」。只是幫您判斷：現在是不是該開始安排以後的照顧費。</div>
+    <div id="cBody" aria-live="polite"></div>
   </div>
 </section>
 
@@ -496,6 +544,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 <script src="engine.js"></script>
 <script src="snapshot.js"></script>
 <script src="agent.js"></script>
+<script src="check.js"></script>
 <script>
 {
 const WB = window.WB, S = window.WB_SNAPSHOT;
@@ -509,17 +558,19 @@ const KIND = { deposit: "存款", fund: "基金", foreign_bond: "債券", real_e
 
 /* ---------- 版本切換 ---------- */
 function go(view) {
-  ["home", "elder", "staff"].forEach((v) => { $(v).hidden = v !== view; });
+  ["home", "elder", "staff", "check"].forEach((v) => { $(v).hidden = v !== view; });
   document.querySelectorAll(".switch [data-go]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.go === view));
   const want = view === "home" ? "" : "#" + view;
   if (location.hash !== want) { try { history.replaceState(null, "", want || location.pathname); } catch (e) { /* 預覽環境 */ } }
   window.scrollTo(0, 0);
   if (view === "elder") renderElder();
+  if (view === "check") renderCheck();
   if (view === "staff" && fanData) requestAnimationFrame(() => drawFan(...fanData));
 }
 document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
 $("toHome").addEventListener("click", () => go("home"));
-window.addEventListener("hashchange", () => { const h = location.hash.slice(1); go(h === "elder" || h === "staff" ? h : "home"); });
+const VIEWS = ["elder", "staff", "check"];
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); go(VIEWS.includes(h) ? h : "home"); });
 
 /* ================= 長輩版 ================= */
 const E = { deposit: null, fund: null, bond: null, monthly: null, years: null, keepHome: null };
@@ -620,6 +671,122 @@ function elderClient() {
   add("E1", "存款", "deposit", E.deposit); add("E2", "基金、股票", "fund", E.fund); add("E3", "債券等", "foreign_bond", E.bond);
   return { id: "E", name: "長輩自填", family: { spouse: false, children: 0 }, assets: a, liabilities: 0, policies: [], gifts: [],
     wishes: { monthly_care_budget: E.monthly || 0, voluntary_guardian: null, trust_supervisor: null, designated_contacts: [] } };
+}
+
+/* ================= 照護準備度檢查 ================= */
+const CK = window.WBCheck;
+const C = { who: null, age: null, answers: {}, i: 0, nhi: null, nhiSample: "cognitive", nhiScope: "3y", nhiOK: false, lead: null, handoff: null, leadOpen: false };
+const C_TOTAL = CK.QUESTIONS.length + 4; // 誰填、年齡、8 題、健保、結果
+$("cSize").addEventListener("click", () => {
+  const on = $("check").classList.toggle("xl");
+  $("cSize").setAttribute("aria-pressed", on); $("cSize").textContent = on ? "字小一點" : "字再大一點";
+});
+const P = () => (C.who === "family" ? "長輩" : "您");
+function cNav(backLabel, nextLabel) { return `<p class="warn" id="cWarn" role="alert"></p><div class="nav"><button class="back" type="button" id="cBack">${backLabel}</button>${nextLabel ? `<button class="go" type="button" id="cNext">${nextLabel}</button>` : ""}</div>`; }
+function cChoices(opts, cur) { return `<div class="choices">${opts.map(([v, t]) => `<button type="button" data-v="${v}" aria-pressed="${cur === v}">${esc(t)}</button>`).join("")}</div>`; }
+function renderCheck() {
+  const i = C.i, nQ = CK.QUESTIONS.length, body = $("cBody");
+  $("cProg").style.width = `${(Math.min(i + 1, C_TOTAL - 1) / (C_TOTAL - 1)) * 100}%`;
+  $("cStep").textContent = i <= nQ + 2 ? `第 ${i + 1} 步，共 ${C_TOTAL - 1} 步` : "檢查結果";
+  const wire = (key, onPick) => { body.querySelector(".choices").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; onPick(b.dataset.v); body.querySelectorAll(".choices button").forEach((x) => x.setAttribute("aria-pressed", x === b)); $("cWarn").textContent = ""; }; };
+  if (i === 0) {
+    body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">誰在填這份檢查？</h2><p class="e-help">家人幫忙填也可以。只有本人才能授權讀取健保紀錄，所以家人代填時會跳過那一步。</p>
+      ${cChoices([["self", "我本人"], ["family", "我是家人，幫長輩填"]], C.who)}${cNav("回首頁", "下一步")}`;
+    wire("who", (v) => (C.who = v));
+    $("cBack").onclick = () => go("home");
+    $("cNext").onclick = () => { if (!C.who) return ($("cWarn").textContent = "請先點選一個答案，再按「下一步」。"); C.i++; renderCheck(); };
+  } else if (i === 1) {
+    body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">${P()}今年幾歲？</h2><p class="e-help">選一個範圍就好。</p>${cChoices(CK.AGES, C.age)}${cNav("上一步", "下一步")}`;
+    wire("age", (v) => (C.age = v));
+    $("cBack").onclick = () => { C.i--; renderCheck(); };
+    $("cNext").onclick = () => { if (!C.age) return ($("cWarn").textContent = "請先點選一個答案，再按「下一步」。"); C.i++; renderCheck(); };
+  } else if (i < nQ + 2) {
+    const q = CK.QUESTIONS[i - 2];
+    body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">${esc(q.q.replace("{p}", P()))}</h2>
+      <p class="e-help">${q.group === "memory" ? "和自己以前比，不是和別人比。" : "這些是醫學上建議、可以改善的風險因子。"}不確定也沒關係。</p>
+      ${cChoices(CK.ANS, C.answers[q.key])}${cNav("上一步", "下一步")}`;
+    wire(q.key, (v) => (C.answers[q.key] = v));
+    $("cBack").onclick = () => { C.i--; renderCheck(); };
+    $("cNext").onclick = () => { if (!C.answers[q.key]) return ($("cWarn").textContent = "請先點選一個答案，再按「下一步」。"); C.i++; renderCheck(); };
+  } else if (i === nQ + 2) {
+    if (C.who === "family") {
+      body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">健保紀錄這一步會跳過</h2>
+        <p class="e-help">健保署規定，健康存摺只能由本人授權分享，家人不能代為授權。之後長輩本人在場時，可以再做一次。</p>${cNav("上一步", "看結果")}`;
+      $("cBack").onclick = () => { C.i--; renderCheck(); };
+      $("cNext").onclick = () => { C.nhi = null; C.i++; renderCheck(); };
+    } else {
+      const S = CK.NHI_SAMPLES;
+      body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">要不要讓健保紀錄幫忙看？（選填）</h2>
+        <p class="e-help">您可以授權分享健保的就醫和用藥紀錄，讓結果更準。不分享也可以直接看結果。</p>
+        <div class="nhi">
+          <h3>健保紀錄授權（模擬）</h3>
+          <p class="e-help" style="margin:0;font-size:.85em">正式版會打開「健保快易通」App，由您本人登入並選擇要分享哪些資料。這裡用虛構資料示範。</p>
+          <div class="cols"><div><b>會讀取</b><ul><li>就醫紀錄的診斷名稱與日期</li><li>用藥名稱與日期</li></ul></div>
+            <div class="no"><b>不會讀取，也不會保存</b><ul><li>病歷內容、檢驗數值、影像</li><li>您在哪家醫院看診</li><li>原始明細（看完就刪除）</li></ul></div></div>
+          <b style="font-size:.9em">期間</b>
+          ${[["1y", "最近 1 年"], ["3y", "最近 3 年"]].map(([v, t]) => `<label class="opt"><input type="radio" name="cScope" value="${v}" ${C.nhiScope === v ? "checked" : ""}> ${t}</label>`).join("")}
+          <b style="font-size:.9em;display:block;margin-top:14px">示範用的虛構資料</b>
+          ${Object.entries(S).map(([k, x]) => `<label class="opt"><input type="radio" name="cSample" value="${k}" ${C.nhiSample === k ? "checked" : ""}> ${esc(x.label)}</label>`).join("")}
+          <label class="opt" style="margin-top:16px"><input type="checkbox" id="cAgree" ${C.nhiOK ? "checked" : ""}> 我是本人，同意只為了這次照護準備度檢查分享上面的資料。看完後只留下幾個「是／否」，原始明細立刻刪除。</label>
+        </div>
+        <p class="warn" id="cWarn" role="alert"></p>
+        <div class="nav"><button class="back" type="button" id="cBack">上一步</button><button class="back" type="button" id="cSkip">不分享，直接看結果</button></div>
+        <div class="nav" style="margin-top:12px"><button class="go" type="button" id="cNext">同意並讀取</button></div>`;
+      body.querySelectorAll("input[name=cScope]").forEach((r) => (r.onchange = () => (C.nhiScope = r.value)));
+      body.querySelectorAll("input[name=cSample]").forEach((r) => (r.onchange = () => (C.nhiSample = r.value)));
+      $("cAgree").onchange = (e) => (C.nhiOK = e.target.checked);
+      $("cBack").onclick = () => { C.i--; renderCheck(); };
+      $("cSkip").onclick = () => { C.nhi = null; C.i++; renderCheck(); };
+      $("cNext").onclick = () => { if (!C.nhiOK) return ($("cWarn").textContent = "要分享健保紀錄，請先勾選同意；不想分享可以按「不分享，直接看結果」。"); C.nhi = CK.readNhi(C.nhiSample, C.nhiScope); C.i++; renderCheck(); };
+    }
+  } else {
+    const r = CK.assess(C.age, C.answers, C.nhi, C.who);
+    const kept = C.nhi ? `<div class="nhi" style="margin-bottom:20px"><h3>我們從健保紀錄留下的只有這些</h3>
+        <table class="kept">${Object.values(C.nhi.flags).map((f) => `<tr><td>${esc(f.label)}</td><td class="${f.yes ? "y" : ""}">${f.yes ? "是" : "否"}</td></tr>`).join("")}</table>
+        <p class="e-help" style="margin:6px 0 0;font-size:.85em">原本讀到的 ${C.nhi.read} 筆就醫與用藥明細已經刪除，沒有存到銀行。</p></div>` : "";
+    body.innerHTML = `<h2 class="e-q" tabindex="-1" id="cHead">檢查結果</h2>
+      <div class="ck-level ${r.tone}"><small>${C.who === "family" ? "依您對長輩的觀察" : "依您的回答"}${C.nhi ? "與健保紀錄" : ""}</small><b>${esc(r.title)}</b></div>
+      <h3 style="margin-bottom:6px">為什麼這樣說</h3>
+      <ul class="ck-list">${r.reasons.length ? r.reasons.map((x) => `<li><span class="src">${esc(x.src)}</span><span>${esc(x.t)}</span></li>`).join("") : `<li><span>回答中沒有看到需要特別注意的地方。</span></li>`}
+        ${r.unsure ? `<li><span class="src">提醒</span><span>有 ${r.unsure} 題回答「不確定」，可以找家人一起再看一次。</span></li>` : ""}</ul>
+      <h3 style="margin-bottom:6px">建議</h3><ul class="plain">${r.advice.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
+      ${kept}
+      <div class="nav"><button class="back" type="button" id="cLead">請華南理專聯絡我</button><button class="go" type="button" id="cCalc">試算要準備多少錢</button></div>
+      <div id="cLeadBox"></div>
+      <p class="e-help" style="margin-top:20px"><button type="button" class="btn" id="cAgain">重新檢查</button></p>`;
+    $("cCalc").onclick = () => { Object.keys(E).forEach((k) => (E[k] = null)); eIdx = 0; go("elder"); };
+    $("cAgain").onclick = () => { Object.assign(C, { who: null, age: null, answers: {}, i: 0, nhi: null, nhiOK: false, lead: null, leadOpen: false }); renderCheck(); };
+    $("cLead").onclick = () => { C.leadOpen = true; renderLead(r); $("cName").focus(); };
+    if (C.leadOpen) renderLead(r);
+  }
+  const h = $("cHead"); if (h) h.focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function renderLead(r) {
+  const box = $("cLeadBox");
+  if (C.lead) { box.innerHTML = `<div class="lead"><h3 style="margin:0 0 8px">已收到，謝謝${esc(C.lead.name)}</h3><p style="margin:0">華南理專會在您選的${esc(C.lead.time)}時段打電話給您。</p><p class="e-help" style="margin:10px 0 0;font-size:.85em">示範環境：沒有送出任何資料。正式版只會把聯絡方式、檢查結果的等級${C.lead.share ? "與健保的是／否結果" : ""}交給理專，不會傳送您的回答內容。</p></div>`; return; }
+  box.innerHTML = `<div class="lead"><h3 style="margin:0">留下聯絡方式</h3>
+    <label class="t" for="cName">怎麼稱呼${C.who === "family" ? "您（家人）" : "您"}</label><input type="text" id="cName" autocomplete="name" placeholder="例如：林先生">
+    <label class="t" for="cTel">手機或市話</label><input type="tel" id="cTel" autocomplete="tel" inputmode="tel" placeholder="例如：0912345678">
+    <label class="t">方便接電話的時段</label><div class="picks" id="cTime">${["上午", "下午", "晚上"].map((t) => `<button type="button" aria-pressed="false">${t}</button>`).join("")}</div>
+    <label class="opt"><input type="checkbox" id="cOk"> 同意華南銀行理專為了安養信託規劃打電話給我</label>
+    ${C.nhi ? `<label class="opt"><input type="checkbox" id="cShare"> 也同意把這次健保紀錄的「是／否」結果交給理專，之後建檔時不用再跑醫院開證明（選填，可隨時撤回）</label>` : ""}
+    <p class="warn" id="cLWarn" role="alert"></p>
+    <div class="nav" style="margin-top:8px"><button class="go" type="button" id="cSend">送出，請理專聯絡我</button></div></div>`;
+  let time = "";
+  $("cTime").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; time = b.textContent; $("cTime").querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === b)); };
+  $("cSend").onclick = () => {
+    const name = $("cName").value.trim(), tel = $("cTel").value.replace(/[\s-]/g, ""), errs = [];
+    if (!name) errs.push("請填稱呼");
+    if (!/^(09\d{8}|0\d{8,9})$/.test(tel)) errs.push("電話請填 09 開頭的 10 碼手機，或含區碼的市話");
+    if (!time) errs.push("請選一個方便的時段");
+    if (!$("cOk").checked) errs.push("需要勾選同意，理專才能打電話給您");
+    $("cLWarn").textContent = errs.join("；"); if (errs.length) return;
+    const share = C.nhi && $("cShare") && $("cShare").checked;
+    C.lead = { name, time, share, level: r.level };
+    C.handoff = share ? C.nhi : null;
+    renderLead(r);
+  };
 }
 
 /* ================= 行員版：方案設計 ================= */
@@ -886,7 +1053,7 @@ function renderSlot() {
     <label class="drop${consentOK ? "" : " off"}" id="agDrop"><b>選擇檔案</b>，或把檔案拖到這裡<br><small>${s.media ? "錄音、錄影需連上 Bedrock 才能聽寫；" : "照片與 PDF 由 Bedrock 讀取，"}文字檔可離線核對。單檔 4 MB 以內</small>
       <input type="file" id="agFile" accept="${s.accept}" ${consentOK ? "" : "disabled"}></label>
     ${s.media ? `<div class="rec"><button type="button" class="btn" id="agRec" ${consentOK ? "" : "disabled"}>在這裡直接錄音</button><span id="agRecT" aria-live="polite"></span></div>` : ""}
-    <div class="btnrow"><button type="button" class="btn" data-act="sample" ${consentOK ? "" : "disabled"}>用範例${s.media ? "逐字稿" : "文件"}（虛構）</button>${canSkip ? `<button type="button" class="btn" data-act="na">客戶沒有這份</button>` : ""}<button type="button" class="btn" data-act="later">之後再補</button></div>
+    <div class="btnrow">${s.id === "medical" ? `<button type="button" class="btn dark" data-act="nhi" ${consentOK ? "" : "disabled"}>用健保紀錄確認（客戶本人授權，模擬）</button>` : ""}<button type="button" class="btn" data-act="sample" ${consentOK ? "" : "disabled"}>用範例${s.media ? "逐字稿" : "文件"}（虛構）</button>${canSkip ? `<button type="button" class="btn" data-act="na">客戶沒有這份</button>` : ""}<button type="button" class="btn" data-act="later">之後再補</button></div>
     <p class="hint" id="agSlotErr" role="alert"></p>`}
     ${v}${allDone ? `<p class="alldone">13 份都處理過了，可以按下方「交給 Agent 開始建檔」。</p>` : ""}`;
   wireSlot();
@@ -906,6 +1073,7 @@ $("agSlot").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-act]"); if (!b || ag.busy) return;
   const s = SL[ag.si], act = b.dataset.act;
   if (act === "sample") { const x = AG.SLOT_SAMPLES[s.id]; accept(s.id, AG.parseDoc(x.name, x.text, AS_OF), x.name); }
+  else if (act === "nhi") { const n = C.handoff || CK.readNhi("cognitive", "3y"); accept(s.id, CK.nhiToMedicalDoc(n), C.handoff ? "健保紀錄（客戶在照護準備度檢查時已同意交給理專）" : "健保紀錄確認（本人授權，虛構資料）"); }
   else if (act === "na") { ag.na.add(s.id); ag.later.delete(s.id); advance(); }
   else if (act === "later") { ag.later.add(s.id); ag.na.delete(s.id); advance(); }
   else if (act === "undo") { ag.na.delete(s.id); ag.later.delete(s.id); renderList(); renderSlot(); }
@@ -1169,7 +1337,7 @@ $("agSubmit").addEventListener("click", () => {
 renderList(); renderSlot();
 loadPreset("lin"); renderStep();
 const h0 = location.hash.slice(1);
-go(h0 === "elder" || h0 === "staff" ? h0 : "home");
+go(VIEWS.includes(h0) ? h0 : "home");
 }
 </script>
 </body>
