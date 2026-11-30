@@ -29,5 +29,26 @@ expect("capacity item", d[2].checklist.some((c) => c.item === "簽約時的意�
 expect("no undefined", d.some((x) => /undefined|NaN/.test(x.body)), false);
 const bad = A.parseDoc("x.txt", "隨便一段文字");
 expect("unknown doc", [bad.type, bad.warnings.length], ["unknown", 1]);
+// 應備文件清單：逐份上傳範例，種類全部正確，只有戶籍謄本超過 3 個月一項疑問
+const all = {}, st = {};
+for (const sl of A.SLOTS) { const x = A.SLOT_SAMPLES[sl.id]; const doc = A.parseDoc(x.name, x.text); st[sl.id] = A.verify(sl.id, doc, all).status; if (doc.type === sl.expect) all[sl.id] = doc; }
+expect("slots", A.SLOTS.length, 13);
+expect("slot status", Object.entries(st).filter(([, v]) => v !== "ok"), [["household", "issue"]]);
+expect("cross warns", A.crossAll(all).filter((x) => x.lv === "warn").length, 0);
+const pre = A.prefill(all);
+expect("prefill", [pre.answers.spouse, pre.answers.children, pre.answers.health, pre.answers.guardian, pre.answers.supervisor, pre.answers.contacts, pre.goals.care_monthly],
+  [true, 2, "early_cognitive", "配偶", "會計師 王小姐（虛構）", "配偶、長子、長女", 200000]);
+expect("prefill matches demo", ["spouse", "children", "health", "guardian", "supervisor", "contacts"].every((k) => pre.answers[k] === A.DEMO_ANSWERS[k]), true);
+expect("wrong slot", (({ status, moveTo }) => [status, moveTo])(A.verify("deposit", A.parseDoc("w", A.SLOT_SAMPLES.will.text), {})), ["fail", "will"]);
+const bad2 = A.parseDoc("w", "自書遺囑\n立遺囑人：林ＯＯ\n訂立日期：2026-11-01\n一、全部財產由長子繼承。\n簽名：林ＯＯ");
+expect("will flags", [bad2.warnings.some((w) => /特留分/.test(w)), A.verify("will", bad2, all).lines.some((l) => l.lv === "warn" && /診斷之後/.test(l.t))], [true, true]);
+const name2 = A.parseDoc("d", A.SLOT_SAMPLES.deposit.text.replace("戶名：林ＯＯ", "戶名：張ＯＯ"));
+expect("name mismatch", A.verify("deposit", name2, all).status, "issue");
+const docs2 = Object.values(all), prof2 = A.buildProfile(docs2), c2 = A.buildClient(prof2, ans, 200000);
+const r2 = WB.plan(c2, { care_monthly: 200000 }, {}, ans.health, "2026-12-01", true);
+expect("same plan from slots", [r2.trust_total, r2.tax.estate_tax], [50000000, 27784500]);
+const d2 = A.drafts(c2, r2, ans.health, docs2, "2026-12-01", [], [{ item: "戶籍謄本", note: "過期" }]);
+expect("drafts use slots", [/預開型安養信託契約/.test(d2[1].body), /自書遺囑/.test(d2[3].body), d2[2].checklist.some((c) => c.item === "文件核對：戶籍謄本")], [true, true, true]);
+expect("no undefined 2", d2.some((x) => /undefined|NaN/.test(x.body)), false);
 console.log(ok ? "AGENT CHECK OK" : "AGENT CHECK FAILED");
 process.exit(ok ? 0 : 1);

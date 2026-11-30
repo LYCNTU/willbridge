@@ -152,12 +152,50 @@ dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; text-align: right; }
 
 /* Agent 建檔與文件 */
 .ag { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 24px; align-items: start; }
-.docs { list-style: none; margin: 10px 0 0; padding: 0; font-size: .88rem; }
-.docs li { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 0; border-top: 1px dashed var(--line); }
-.docs li button { border: 0; background: none; color: var(--brick); font-size: 1.1rem; min-width: 32px; min-height: 32px; }
-.drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 14px; text-align: center; color: var(--ink-2); font-size: .88rem; cursor: pointer; margin-top: 10px; }
-.drop:hover, .drop.over { border-color: var(--jade); color: var(--jade-d); }
+.ag-list { position: sticky; top: 16px; }
+.ag-list .lead-s { font-size: .84rem; color: var(--ink-2); margin: 8px 0 4px; }
+.ag-list .fine { font-size: .76rem; color: var(--ink-2); margin: 10px 0 0; }
+.ag-list > .btn { width: 100%; margin-top: 12px; min-height: 44px; }
+.prog { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin-top: 8px; }
+.prog i { display: block; height: 100%; width: 0; background: var(--jade); transition: width .3s; }
+.sgroup { font-size: .78rem; font-weight: 600; color: var(--ink-2); margin: 14px 0 2px; }
+.srow { width: 100%; display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 10px; align-items: center; text-align: left;
+  background: none; border: 0; border-top: 1px dashed var(--line); padding: 8px 6px; font: inherit; font-size: .88rem; color: var(--ink); min-height: 44px; cursor: pointer; }
+.srow:hover { background: var(--bg); }
+.srow[aria-current="step"] { background: var(--jade-soft); border-radius: 8px; border-top-color: transparent; }
+.srow .sn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.si { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: .72rem; font-weight: 700; background: var(--bg); color: var(--ink-2); }
+.si.ok { background: var(--jade); color: #fff; } .si.issue { background: var(--ochre); color: #fff; } .si.fail { background: var(--brick); color: #fff; }
+.si.later { border: 2px dashed var(--ochre); background: none; color: var(--ochre); } .si.na { background: none; color: var(--ink-2); } .si.busy { background: var(--ochre-soft); }
+.need { font-size: .72rem; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--ink-2); white-space: nowrap; }
+.need.required { border-color: var(--brick); color: var(--brick); }
+.need.st-ok { border-color: var(--jade); color: var(--jade-d); } .need.st-issue { border-color: var(--ochre); color: var(--ochre); } .need.st-fail { border-color: var(--brick); color: var(--brick); background: var(--brick-soft); }
+.slotcard .pos { font-size: .82rem; color: var(--ink-2); display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.slotcard h3 { font-size: 1.3rem; margin: 6px 0 0; outline: none; }
+.tolist { display: none; font-size: .84rem; color: var(--jade-d); margin-top: 6px; }
+.slotcard dl { display: grid; grid-template-columns: 5.5em minmax(0, 1fr); gap: 8px 14px; margin: 14px 0; font-size: .92rem; }
+.slotcard dt { color: var(--ink-2); } .slotcard dd { margin: 0; }
+.consent { display: flex; gap: 10px; align-items: flex-start; background: var(--ochre-soft); border-radius: 8px; padding: 10px 12px; font-size: .9rem; margin-bottom: 10px; }
+.consent input { width: 20px; height: 20px; flex: none; margin-top: 2px; }
+.drop { display: block; border: 2px dashed var(--line); border-radius: 10px; padding: 18px 14px; text-align: center; color: var(--ink-2); font-size: .92rem; cursor: pointer; }
+.drop b { color: var(--jade-d); }
+.drop:hover, .drop.over, .drop:focus-within { border-color: var(--jade); color: var(--jade-d); }
+.drop.off { opacity: .45; pointer-events: none; }
 .drop input { position: absolute; left: -9999px; }
+.slotcard .btnrow { margin-top: 10px; }
+.slotcard .btn { min-height: 40px; }
+.rec { display: flex; align-items: center; gap: 10px; margin-top: 10px; font-size: .9rem; }
+.rec .btn.on { background: var(--brick); border-color: var(--brick); color: #fff; }
+.vbox { border-radius: 10px; padding: 14px 16px; margin-top: 14px; }
+.vbox.ok { background: var(--jade-soft); } .vbox.issue { background: var(--ochre-soft); } .vbox.fail { background: var(--brick-soft); } .vbox.busy { background: var(--bg); }
+.vbox h4 { margin: 0 0 6px; font-size: 1rem; }
+.vbox ul { list-style: none; margin: 0; padding: 0; font-size: .87rem; }
+.vbox li { padding: 3px 0 3px 22px; position: relative; }
+.vbox li::before { position: absolute; left: 0; width: 16px; text-align: center; font-weight: 700; }
+.vbox li.ok::before { content: "✓"; color: var(--jade); } .vbox li.warn::before { content: "!"; color: var(--brick); } .vbox li.info::before { content: "i"; color: var(--ink-2); font-style: italic; }
+.vbox li.warn { color: var(--brick); }
+.vbox .btnrow { margin-top: 12px; }
+.alldone { text-align: center; padding: 10px 0; }
 .btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
 .run:disabled { background: var(--line); color: var(--ink-2); cursor: not-allowed; }
 .astat { font-family: var(--sans); font-size: .78rem; font-weight: 600; padding: 2px 10px; border-radius: 999px; background: var(--bg); color: var(--ink-2); }
@@ -173,6 +211,8 @@ dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; text-align: right; }
 .steps .sub li { padding: 2px 0; } .steps .sub li.w { color: var(--brick); } .steps .sub li.ok::before { content: "✓ "; color: var(--jade); }
 .qform { display: grid; gap: 12px; }
 .qform .why { font-size: .76rem; color: var(--ink-2); margin-top: 2px; }
+.qform .f.pre input, .qform .f.pre select { background: var(--jade-soft); }
+.qform .from { font-size: .72rem; font-weight: 600; color: var(--jade-d); margin-left: 8px; }
 .f input[type=checkbox] { width: 20px; height: 20px; padding: 0; flex: none; }
 .qrow { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .dtabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
@@ -184,10 +224,10 @@ dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; text-align: right; }
 .ckl { width: 100%; border-collapse: collapse; font-size: .88rem; }
 .ckl td { border-bottom: 1px dashed var(--line); padding: 7px 6px; vertical-align: top; }
 .ckl td:first-child { white-space: nowrap; font-weight: 600; }
-.ckl .完成 { color: var(--jade); } .ckl .待補 { color: var(--ochre); } .ckl .需注意 { color: var(--brick); }
+.ckl .完成 { color: var(--jade); } .ckl .待補 { color: var(--ochre); } .ckl .需注意 { color: var(--brick); } .ckl .不適用 { color: var(--ink-2); }
 .approve { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
 .notice { margin-top: 12px; padding: 12px 14px; border-radius: 8px; background: var(--jade-soft); font-size: .9rem; }
-@media (max-width: 960px) { .ag { grid-template-columns: 1fr; } }
+@media (max-width: 960px) { .ag { grid-template-columns: 1fr; } .ag-list { position: static; order: 2; } .tolist { display: inline-block; } }
 @media (max-width: 600px) { .qrow { grid-template-columns: 1fr; } }
 
 /* 失能啟動流程 */
@@ -287,29 +327,29 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 
   <div id="tAgent" role="tabpanel">
     <div class="ag">
+      <aside class="card ag-list" aria-labelledby="agListH">
+        <h3 id="agListH">應備文件清單<small id="agProgT"></small></h3>
+        <div class="prog" aria-hidden="true"><i id="agProg"></i></div>
+        <p class="lead-s">一次處理一份。上傳後 Agent 立刻核對種類、欄位，並和前面的文件交叉比對。</p>
+        <div id="agSlots"></div>
+        <button type="button" class="btn" id="agDemoAll">用範例逐份跑一次（虛構資料）</button>
+        <p class="fine">清單依一般信託開辦、遺產稅申報與失能前規劃實務整理，正式上線前需與華南信託部確認。</p>
+      </aside>
       <div>
-        <div class="card">
-          <h3>交給 Agent 的文件<small>對帳單、庫存明細、保單、稅單</small></h3>
-          <div class="btnrow"><button type="button" class="btn dark" id="agSample">載入 5 份範例文件（虛構）</button></div>
-          <label class="drop" id="agDrop">上傳文件：文字檔可離線讀取；圖片或 PDF 由 Amazon Bedrock 讀取
-            <input type="file" id="agFile" multiple accept=".txt,.csv,text/plain,image/png,image/jpeg,image/webp,application/pdf"></label>
-          <ul class="docs" id="agDocs"></ul>
-        </div>
+        <div class="card slotcard" id="agSlot" aria-live="polite"></div>
         <div class="card">
           <h3>客戶目標</h3>
           <div class="grid2">
-            <div class="f"><label for="agMonthly">每月照護與生活費（萬）</label><input id="agMonthly" type="number" min="1" max="500" value="20"></div>
+            <div class="f"><label for="agMonthly">每月照護與生活費（萬）</label><input id="agMonthly" type="number" min="1" max="500" value="20"><div class="why" id="agMonthlySrc"></div></div>
             <div class="f"><label for="agYears">希望撐幾年</label><input id="agYears" type="number" min="1" max="25" value="15"></div>
             <div class="f"><label for="agProb">達成機率（%）</label><input id="agProb" type="number" min="50" max="99" value="90"></div>
           </div>
+          <button class="run" type="button" id="agStart" disabled>交給 Agent 開始建檔</button>
+          <p class="hint" id="agErr" role="alert"></p>
         </div>
-        <button class="run" type="button" id="agStart" disabled>交給 Agent 開始建檔</button>
-        <p class="hint" id="agErr" role="alert"></p>
-      </div>
-      <div>
         <div class="card">
           <h3>Agent 執行紀錄 <span class="astat" id="agStat">待命</span></h3>
-          <ol class="steps" id="agSteps"><li><span class="ic">—</span><div class="st">放入文件後按「交給 Agent 開始建檔」</div><ul class="sub"><li>Agent 會讀文件、建檔、找出缺的資訊問您，再試算方案並寫好四份文件草稿。每份文件都要您核准。</li></ul></li></ol>
+          <ol class="steps" id="agSteps"><li><span class="ic">—</span><div class="st">逐份上傳並核對文件後，按「交給 Agent 開始建檔」</div><ul class="sub"><li>Agent 會彙整已核對的文件、從文件帶入能帶的資訊，只問文件裡沒有的；再試算方案並寫好四份文件草稿。每份文件都要您核准。</li></ul></li></ol>
         </div>
         <div class="card" id="agQ" hidden>
           <h3>Agent 需要您補充<small id="agQn"></small></h3>
@@ -800,45 +840,156 @@ say("ai", "我是 WillBridge 助理。點下面的問題，或先在「方案設
 
 /* ================= 行員版：Agent 建檔與文件 ================= */
 const AG = window.WBAgent;
-const TYPE = { deposit: "存款對帳單", fund: "基金庫存明細", bond: "海外債券庫存", policy: "保單明細", tax: "房屋稅與地價稅單", unknown: "無法辨識" };
-const ag = { files: [], docs: [], profile: null, answers: null, goals: null, client: null, plan: null, drafts: [], approved: new Set(), cur: 0, health: "unknown", resolve: null, running: false, approvalStep: null };
+const TYPE = AG.TYPE_LABEL;
+const ag = { slot: {}, na: new Set(), later: new Set(), si: 0, busy: null, docs: [], profile: null, pre: null, answers: null, goals: null, client: null, plan: null, drafts: [], approved: new Set(), cur: 0, health: "unknown", resolve: null, running: false, approvalStep: null, demo: false, consent: false };
 let agLog = [];
 const sleep = (ms) => new Promise((r) => setTimeout(r, matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : ms));
-function renderFiles() {
-  $("agDocs").innerHTML = ag.files.map((f, i) => `<li><span>${esc(f.name)}<br><small style="color:var(--ink-2)">${f.text !== undefined ? "文字檔，可離線讀取" : "圖片或 PDF，由 Bedrock 讀取"}</small></span><button type="button" data-i="${i}" aria-label="移除 ${esc(f.name)}">×</button></li>`).join("");
-  $("agStart").disabled = !ag.files.length || ag.running;
+const SL = AG.SLOTS;
+const ST = { ok: "已核對", issue: "有疑問", fail: "需補件", later: "之後補", na: "沒有這份", todo: "未上傳", busy: "讀取中" };
+const ICON = { ok: "✓", issue: "!", fail: "✗", later: "補", na: "—", busy: "…" };
+function sStatus(id) { if (ag.busy === id) return "busy"; const x = ag.slot[id]; if (x) return x.res.status; return ag.na.has(id) ? "na" : ag.later.has(id) ? "later" : "todo"; }
+const handled = (id) => !["todo", "busy"].includes(sStatus(id));
+function goodDocs() { const all = {}; for (const s of SL) { const x = ag.slot[s.id]; if (x && x.doc.type === s.expect) all[s.id] = x.doc; } return all; }
+function reverify() { const all = goodDocs(); for (const s of SL) { const x = ag.slot[s.id]; if (x) x.res = AG.verify(s.id, x.doc, all); } }
+function renderList() {
+  let html = "", g = "";
+  SL.forEach((s, i) => {
+    if (s.group !== g) { g = s.group; html += `<div class="sgroup">${esc(g)}</div>`; }
+    const st = sStatus(s.id);
+    html += `<button type="button" class="srow" data-i="${i}" ${i === ag.si ? 'aria-current="step"' : ""} aria-label="${esc(s.title)}，${AG.NEED[s.need]}，${ST[st]}"><span class="si ${st}">${ICON[st] || i + 1}</span><span class="sn">${esc(s.title)}</span><span class="need ${st === "todo" ? s.need : "st-" + st}">${st === "todo" ? AG.NEED[s.need] : ST[st]}</span></button>`;
+  });
+  $("agSlots").innerHTML = html;
+  const n = SL.filter((s) => handled(s.id)).length;
+  $("agProgT").textContent = `已處理 ${n}／${SL.length}`;
+  $("agProg").style.width = `${(n / SL.length) * 100}%`;
+  updateStart();
 }
-$("agSample").addEventListener("click", () => { ag.files = AG.SAMPLES.map((x) => ({ name: x.name, text: x.text })); $("agErr").textContent = ""; renderFiles(); });
-$("agDocs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !ag.running) { ag.files.splice(+b.dataset.i, 1); renderFiles(); } });
+function nextTodo(from) { for (let k = 1; k <= SL.length; k++) { const j = (from + k) % SL.length; if (!handled(SL[j].id)) return j; } return -1; }
+function renderSlot() {
+  const s = SL[ag.si], x = ag.slot[s.id], st = sStatus(s.id), nx = nextTodo(ag.si);
+  const canSkip = s.need !== "required";
+  const consentOK = !s.consent || ag.consent;
+  let v = "";
+  if (st === "busy") v = `<div class="vbox busy"><h4>讀取並核對中…</h4></div>`;
+  else if (x) {
+    const r = x.res, title = { ok: "✓ 已核對，沒有問題", issue: "! 已收下，但有地方要確認", fail: "✗ 這份不能用，需要補件" }[r.status];
+    const mv = r.moveTo && !ag.slot[r.moveTo] ? `<button type="button" class="btn" data-act="move" data-to="${r.moveTo}">改放到「${esc(SL.find((q) => q.id === r.moveTo).title)}」</button>` : "";
+    v = `<div class="vbox ${r.status}"><h4>${title}</h4><p style="margin:0 0 8px;font-size:.82rem;color:var(--ink-2)">${esc(x.file)}</p><ul>${r.lines.map((l) => `<li class="${l.lv}">${esc(l.t)}</li>`).join("")}</ul>
+      <div class="btnrow">${nx >= 0 ? `<button type="button" class="btn dark" data-act="next">下一份：${esc(SL[nx].title)}</button>` : ""}${mv}<button type="button" class="btn" data-act="clear">移除，重新上傳</button></div></div>`;
+  } else if (st === "na" || st === "later") v = `<div class="vbox busy"><h4>${st === "na" ? "已標示為客戶沒有這份" : "已標示為之後補，會列入開辦檢核表的待補"}</h4><div class="btnrow">${nx >= 0 ? `<button type="button" class="btn dark" data-act="next">下一份：${esc(SL[nx].title)}</button>` : ""}<button type="button" class="btn" data-act="undo">改回未上傳</button></div></div>`;
+  const allDone = nx < 0 && handled(s.id);
+  $("agSlot").innerHTML = `<div class="pos"><span>第 ${ag.si + 1} 份，共 ${SL.length} 份　${esc(s.group)}</span><span class="need ${s.need}">${AG.NEED[s.need]}</span></div>
+    <a class="tolist" href="#agListH">看全部清單（已處理 ${SL.filter((q) => handled(q.id)).length}／${SL.length}）</a>
+    <h3 id="agSlotH" tabindex="-1">${esc(s.title)}</h3>
+    <dl><dt>為什麼要</dt><dd>${esc(s.why)}</dd><dt>去哪裡拿</dt><dd>${esc(s.where)}</dd><dt>可以上傳</dt><dd>${esc(s.fmt)}</dd><dt>小提醒</dt><dd>${esc(s.tip)}</dd></dl>
+    ${x || st === "na" || st === "later" ? "" : `${s.consent ? `<label class="consent"><input type="checkbox" id="agConsent" ${ag.consent ? "checked" : ""}> 客戶已同意提供健康資料，僅用於這次信託規劃</label>` : ""}
+    <label class="drop${consentOK ? "" : " off"}" id="agDrop"><b>選擇檔案</b>，或把檔案拖到這裡<br><small>${s.media ? "錄音、錄影需連上 Bedrock 才能聽寫；" : "照片與 PDF 由 Bedrock 讀取，"}文字檔可離線核對。單檔 4 MB 以內</small>
+      <input type="file" id="agFile" accept="${s.accept}" ${consentOK ? "" : "disabled"}></label>
+    ${s.media ? `<div class="rec"><button type="button" class="btn" id="agRec" ${consentOK ? "" : "disabled"}>在這裡直接錄音</button><span id="agRecT" aria-live="polite"></span></div>` : ""}
+    <div class="btnrow"><button type="button" class="btn" data-act="sample" ${consentOK ? "" : "disabled"}>用範例${s.media ? "逐字稿" : "文件"}（虛構）</button>${canSkip ? `<button type="button" class="btn" data-act="na">客戶沒有這份</button>` : ""}<button type="button" class="btn" data-act="later">之後再補</button></div>
+    <p class="hint" id="agSlotErr" role="alert"></p>`}
+    ${v}${allDone ? `<p class="alldone">13 份都處理過了，可以按下方「交給 Agent 開始建檔」。</p>` : ""}`;
+  wireSlot();
+}
+function gotoSlot(i, focus) { ag.si = i; renderList(); renderSlot(); if (focus) $("agSlotH").focus({ preventScroll: false }); }
+function wireSlot() {
+  const s = SL[ag.si];
+  const f = $("agFile"), d = $("agDrop");
+  if (f) f.addEventListener("change", (e) => { if (e.target.files[0]) takeFile(e.target.files[0]); e.target.value = ""; });
+  if (d) { ["dragover", "dragenter"].forEach((ev) => d.addEventListener(ev, (e) => { e.preventDefault(); d.classList.add("over"); }));
+    ["dragleave", "drop"].forEach((ev) => d.addEventListener(ev, () => d.classList.remove("over")));
+    d.addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files[0]) takeFile(e.dataTransfer.files[0]); }); }
+  if ($("agConsent")) $("agConsent").addEventListener("change", (e) => { ag.consent = e.target.checked; renderSlot(); $("agConsent").focus(); });
+  if ($("agRec")) $("agRec").addEventListener("click", toggleRec);
+}
+$("agSlot").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-act]"); if (!b || ag.busy) return;
+  const s = SL[ag.si], act = b.dataset.act;
+  if (act === "sample") { const x = AG.SLOT_SAMPLES[s.id]; accept(s.id, AG.parseDoc(x.name, x.text, AS_OF), x.name); }
+  else if (act === "na") { ag.na.add(s.id); ag.later.delete(s.id); advance(); }
+  else if (act === "later") { ag.later.add(s.id); ag.na.delete(s.id); advance(); }
+  else if (act === "undo") { ag.na.delete(s.id); ag.later.delete(s.id); renderList(); renderSlot(); }
+  else if (act === "clear") { delete ag.slot[s.id]; reverify(); renderList(); renderSlot(); }
+  else if (act === "next") advance();
+  else if (act === "move") { const x = ag.slot[s.id]; delete ag.slot[s.id]; ag.slot[b.dataset.to] = { doc: x.doc, file: x.file, res: null }; reverify(); gotoSlot(SL.findIndex((q) => q.id === b.dataset.to), true); }
+});
+$("agSlots").addEventListener("click", (e) => { const b = e.target.closest(".srow"); if (b && !ag.busy) gotoSlot(+b.dataset.i, true); });
+function advance() { const nx = nextTodo(ag.si); if (nx >= 0) gotoSlot(nx, !ag.demo); else { renderList(); renderSlot(); } }
+function accept(id, doc, file) {
+  ag.slot[id] = { doc: { fields: {}, info: [], ...doc }, file, res: null };
+  ag.na.delete(id); ag.later.delete(id); reverify();
+  const w = (ag.slot[id].doc.fields || {});
+  if (id === "wish" && w.monthly && ag.slot[id].res.status !== "fail") { $("agMonthly").value = Math.round(w.monthly / 1e4); $("agMonthlySrc").textContent = `已從意願錄音帶入：客戶說每月約 ${wan(w.monthly)}`; }
+  renderList(); renderSlot();
+}
 const toB64 = (f) => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.onerror = rej; r.readAsDataURL(f); });
-async function addFiles(list) {
-  $("agErr").textContent = "";
-  for (const f of list) {
-    if (f.size > 4e6) { $("agErr").textContent = `「${f.name}」超過 4 MB，請縮小後再上傳`; continue; }
-    if (/^text\//.test(f.type) || /\.(txt|csv)$/i.test(f.name)) ag.files.push({ name: f.name, text: await f.text() });
-    else if (/^image\//.test(f.type) || f.type === "application/pdf") ag.files.push({ name: f.name, mime: f.type, b64: await toB64(f) });
-    else $("agErr").textContent = `「${f.name}」的格式不支援，請上傳文字檔、圖片或 PDF`;
-  }
-  renderFiles();
+async function takeFile(f) {
+  const s = SL[ag.si], err = (m) => { if ($("agSlotErr")) $("agSlotErr").textContent = m; };
+  if (f.size > 4e6) return err(`「${f.name}」超過 4 MB。示範站經 Vercel 上傳，單次上限約 4.5 MB；正式版會改成直接上傳到 S3 再交給 Bedrock。${s.media ? "請錄短一點（約 1 分鐘），或改傳逐字稿。" : "請壓縮或改拍照後再上傳。"}`);
+  const isText = /^text\//.test(f.type) || /\.(txt|csv)$/i.test(f.name);
+  const isMedia = /^(audio|video)\//.test(f.type);
+  if (!isText && !/^image\//.test(f.type) && f.type !== "application/pdf" && !isMedia) return err(`「${f.name}」的格式不支援，請上傳${s.fmt}`);
+  if (isMedia && !s.media) return err("錄音和錄影請放在「意願錄音或錄影」這一項");
+  ag.busy = s.id; renderList(); renderSlot();
+  const doc = isText ? AG.parseDoc(f.name, await f.text(), AS_OF) : await extractRemote({ name: f.name, mime: f.type, b64: await toB64(f) }, s.id);
+  await sleep(300);
+  ag.busy = null;
+  accept(s.id, doc, f.name);
 }
-$("agFile").addEventListener("change", (e) => { addFiles([...e.target.files]); e.target.value = ""; });
-["dragover", "dragenter"].forEach((ev) => $("agDrop").addEventListener(ev, (e) => { e.preventDefault(); $("agDrop").classList.add("over"); }));
-["dragleave", "drop"].forEach((ev) => $("agDrop").addEventListener(ev, () => $("agDrop").classList.remove("over")));
-$("agDrop").addEventListener("drop", (e) => { e.preventDefault(); addFiles([...e.dataTransfer.files]); });
+let rec = null;
+async function toggleRec() {
+  const t = $("agRecT");
+  if (rec) { rec.stop(); return; }
+  if (!navigator.mediaDevices || !window.MediaRecorder) { t.textContent = "這個瀏覽器不支援錄音，請用手機錄好再上傳"; return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const chunks = [], start = Date.now();
+    rec = new MediaRecorder(stream);
+    rec.ondataavailable = (e) => chunks.push(e.data);
+    const tick = setInterval(() => { const sec = Math.round((Date.now() - start) / 1000); t.textContent = `錄音中 ${Math.floor(sec / 60)}:${pad2(sec % 60)}（最長 3 分鐘）`; if (sec >= 180) rec.stop(); }, 500);
+    rec.onstop = () => {
+      clearInterval(tick); stream.getTracks().forEach((k) => k.stop());
+      const type = (rec.mimeType || "audio/webm").split(";")[0]; rec = null;
+      const file = new File(chunks, `現場錄音.${type.includes("mp4") ? "m4a" : "webm"}`, { type: type.includes("mp4") ? "audio/mp4" : "audio/webm" });
+      $("agRec").classList.remove("on"); $("agRec").textContent = "在這裡直接錄音";
+      if (!AGENT) { t.textContent = "已錄好。示範站目前沒有連上 Bedrock，無法聽寫；可先用範例逐字稿，或標示之後再補"; return; }
+      takeFile(file);
+    };
+    rec.start(); $("agRec").classList.add("on"); $("agRec").textContent = "停止並上傳";
+  } catch (e) { t.textContent = "沒有取得麥克風權限，請在瀏覽器設定允許，或用手機錄好再上傳"; rec = null; }
+}
+const pad2 = (n) => String(n).padStart(2, "0");
+$("agDemoAll").addEventListener("click", async () => {
+  if (ag.demo || ag.running) return;
+  ag.demo = true; $("agDemoAll").disabled = true; ag.slot = {}; ag.na.clear(); ag.later.clear();
+  for (let i = 0; i < SL.length; i++) {
+    const s = SL[i]; ag.si = i;
+    if (s.consent) ag.consent = true;
+    ag.busy = s.id; renderList(); renderSlot(); await sleep(420);
+    ag.busy = null; const x = AG.SLOT_SAMPLES[s.id]; accept(s.id, AG.parseDoc(x.name, x.text, AS_OF), x.name); await sleep(650);
+  }
+  ag.demo = false; $("agDemoAll").disabled = false; renderList(); renderSlot();
+});
+function updateStart() {
+  const assetsReady = ["deposit", "fund", "bond"].some((id) => ag.slot[id] && ag.slot[id].res && ag.slot[id].res.status !== "fail");
+  $("agStart").disabled = !assetsReady || ag.running || !!ag.demo;
+  const missReq = SL.filter((s) => s.need === "required" && !handled(s.id));
+  $("agStart").textContent = !assetsReady ? "至少核對一份存款、基金或債券後才能建檔" : missReq.length ? `交給 Agent 開始建檔（必備文件還有 ${missReq.length} 份未處理）` : "交給 Agent 開始建檔";
+}
 
 function addStep(title, tool) { const st = { title, tool, state: "busy", subs: [] }; agLog.push(st); drawSteps(); return st; }
 function drawSteps() {
   $("agSteps").innerHTML = agLog.map((st, i) => `<li class="${st.state}"><span class="ic">${st.state === "done" ? "✓" : st.state === "wait" ? "?" : i + 1}</span><div class="st">${esc(st.title)}${st.tool ? `<code>${esc(st.tool)}</code>` : ""}</div>${st.subs.length ? `<ul class="sub">${st.subs.map((x) => `<li class="${x.w ? "w" : x.ok ? "ok" : ""}">${esc(x.t)}</li>`).join("")}</ul>` : ""}</li>`).join("");
 }
 function stat(t, cls) { $("agStat").textContent = t; $("agStat").className = "astat " + (cls || ""); }
-async function extractRemote(f) {
-  const fail = (msg) => ({ name: f.name, type: "unknown", items: [], policies: [], taxable_real_estate: 0, checks: [], warnings: [msg] });
-  if (!AGENT) return fail("圖片和 PDF 需要連上 Amazon Bedrock 才能讀取；目前未開通，請改用文字檔或範例文件");
+async function extractRemote(f, slot) {
+  const fail = (msg) => ({ name: f.name, type: "unknown", items: [], policies: [], taxable_real_estate: 0, fields: {}, checks: [], warnings: [msg], info: [] });
+  if (!AGENT) return fail(`${/^(audio|video)/.test(f.mime) ? "錄音和錄影" : "照片和 PDF"}需要連上 Amazon Bedrock 才能讀取；示範站目前沒有開通，請改用文字檔或「用範例」`);
   try {
-    const r = await fetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, mime: f.mime, b64: f.b64 }) });
+    const r = await fetch("/api/extract", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: f.name, mime: f.mime, b64: f.b64, slot }) });
     const j = await r.json();
     if (!r.ok || j.error) return fail(`AI 讀取失敗：${j.error || r.status}`);
-    return { items: [], policies: [], taxable_real_estate: 0, checks: [], warnings: [], ...j, name: f.name };
+    return { items: [], policies: [], taxable_real_estate: 0, fields: {}, checks: [], warnings: [], info: [], ...j, name: f.name };
   } catch (e) { return fail(`AI 讀取失敗：${e.message}`); }
 }
 
@@ -850,36 +1001,48 @@ async function runAgent() {
   if (!(pr >= 50 && pr <= 99)) errs.push("達成機率請填 50 到 99");
   $("agErr").textContent = errs.join("；"); if (errs.length) return;
   ag.goals = { care_monthly: m * 1e4, care_years: y, success_target: pr / 100 };
-  ag.running = true; renderFiles(); agLog = []; ["agQ", "agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
+  ag.running = true; updateStart(); agLog = []; ["agQ", "agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
   stat("執行中", "busy");
-  const s1 = addStep(`讀取 ${ag.files.length} 份文件`, "read_documents");
-  ag.docs = [];
-  for (const f of ag.files) {
-    await sleep(380);
-    const d = f.text !== undefined ? AG.parseDoc(f.name, f.text) : await extractRemote(f);
-    ag.docs.push(d);
-    s1.subs.push({ t: `${f.name}：${TYPE[d.type] || d.type}`, ok: d.type !== "unknown", w: d.type === "unknown" });
-    d.checks.forEach((c) => s1.subs.push({ t: "　" + c }));
-    if (d.type !== "unknown") d.warnings.forEach((w) => s1.subs.push({ t: "　" + w, w: true }));
-    else d.warnings.forEach((w) => s1.subs.push({ t: "　" + w, w: true }));
-    drawSteps();
+  const all = goodDocs();
+  ag.docs = Object.values(all);
+  ag.issues = []; ag.answers = null;
+  const s1 = addStep(`彙整已核對的 ${ag.docs.length} 份文件`, "collect_verified_documents");
+  for (const sl of SL) {
+    const st = sStatus(sl.id), x = ag.slot[sl.id];
+    if (st === "todo" || st === "fail") { if (sl.need === "required") s1.subs.push({ t: `${sl.title}：${st === "fail" ? "需補件" : "未處理"}，列入待補`, w: true }); continue; }
+    if (st === "na" || st === "later") { s1.subs.push({ t: `${sl.title}：${ST[st]}` }); continue; }
+    const warns = x.res.lines.filter((l) => l.lv === "warn");
+    s1.subs.push({ t: `${sl.title}：${ST[st]}`, ok: st === "ok", w: st === "issue" });
+    warns.forEach((l) => { s1.subs.push({ t: "　" + l.t, w: true }); ag.issues.push({ item: sl.title, note: l.t }); });
   }
   s1.state = "done"; drawSteps();
-  const good = ag.docs.filter((d) => d.type !== "unknown");
-  if (!good.some((d) => d.items.length)) {
+  if (!ag.docs.some((d) => d.items.length)) {
     const sx = addStep("沒有讀到任何存款、基金或債券，無法規劃", "plan_trust"); sx.state = "wait";
-    sx.subs.push({ t: "請上傳對帳單或庫存明細，或按「載入 5 份範例文件」", w: true }); drawSteps(); stat("需要文件", "wait");
-    ag.running = false; renderFiles(); return;
+    sx.subs.push({ t: "請先核對存款對帳單或庫存明細，或按「用範例逐份跑一次」", w: true }); drawSteps(); stat("需要文件", "wait");
+    ag.running = false; updateStart(); return;
   }
   await sleep(400);
   const s2 = addStep("合併建檔並交叉檢查", "build_profile");
-  ag.profile = AG.buildProfile(good);
+  ag.profile = AG.buildProfile(ag.docs);
   const tot = ag.profile.assets.reduce((a, x) => a + x.market_value, 0);
   s2.subs.push({ t: `建立 ${ag.profile.assets.length} 筆金融資產，合計 ${wan(tot)}`, ok: true });
   if (ag.profile.policies.length) s2.subs.push({ t: `建立 ${ag.profile.policies.length} 張保單`, ok: true });
   if (ag.profile.reTaxable) s2.subs.push({ t: `不動產課稅價值 ${wan(ag.profile.reTaxable)}`, ok: true });
   ag.profile.notes.forEach((n) => s2.subs.push({ t: n, w: true }));
+  const xc = AG.crossAll(all);
+  if (xc.length) s2.subs.push({ t: `跨文件比對 ${xc.length} 項：一致 ${xc.filter((x) => x.lv === "ok").length} 項、要確認 ${xc.filter((x) => x.lv === "warn").length} 項、提醒 ${xc.filter((x) => x.lv === "info").length} 項`, ok: !xc.some((x) => x.lv === "warn") });
   s2.state = "done"; drawSteps();
+  await sleep(400);
+  ag.pre = AG.prefill(all);
+  const keys = Object.keys(ag.pre.src).filter((k) => k !== "consent");
+  const s2b = addStep(`從文件帶入 ${keys.length} 項資訊，不用再問`, "prefill_from_documents");
+  const LBL = { spouse: "配偶", children: "子女人數", health: "健康狀態", guardian: "意定監護人", contacts: "指定聯絡人", supervisor: "信託監察人" };
+  const show = (k, v) => k === "spouse" ? (v ? "有" : "無") : k === "health" ? "已確診認知退化初期" : v;
+  keys.forEach((k) => s2b.subs.push({ t: `${LBL[k] || k}：${show(k, ag.pre.answers[k])}（來自${ag.pre.src[k]}）`, ok: true }));
+  if (ag.pre.goals.care_monthly) s2b.subs.push({ t: `每月照護費目標：${wan(ag.pre.goals.care_monthly)}（來自意願錄音，已填入客戶目標）`, ok: true });
+  if (!keys.length) s2b.subs.push({ t: "沒有可以帶入的資訊，全部請理專填寫" });
+  s2b.state = "done"; drawSteps();
+  ag.baseSteps = agLog.length;
   await sleep(400);
   await ask();
   await finish();
@@ -888,7 +1051,8 @@ async function runAgent() {
 function renderQ(qs) {
   const a = ag.answers || {};
   const v = (k, d = "") => (a[k] !== undefined && a[k] !== null ? a[k] : d);
-  $("agQn").textContent = `共 ${qs.length} 項，文件裡找不到`;
+  const miss = qs.filter((q) => !q.src).length;
+  $("agQn").textContent = miss < qs.length ? `要填 ${miss} 項；${qs.length - miss} 項已從文件帶入` : `共 ${qs.length} 項，文件裡找不到`;
   $("agQForm").innerHTML = qs.map((q) => {
     let field;
     if (q.type === "money" || q.type === "int") field = `<input id="q_${q.key}" type="number" min="0" step="${q.type === "int" ? 1 : 10}" value="${esc(v(q.key))}">`;
@@ -897,7 +1061,7 @@ function renderQ(qs) {
     else if (q.type === "health") field = `<select id="q_health"><option value="unknown" ${v("health") === "unknown" ? "selected" : ""}>尚未確認</option><option value="early_cognitive" ${v("health") === "early_cognitive" ? "selected" : ""}>已確診認知退化初期</option><option value="healthy" ${v("health") === "healthy" ? "selected" : ""}>健康</option></select>
       <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:6px"><input type="checkbox" id="q_consent" ${v("consent") ? "checked" : ""}> 客戶已同意提供健康狀態</label>`;
     else field = `<input id="q_${q.key}" value="${esc(v(q.key))}">`;
-    return `<div class="f"><label for="q_${q.type === "gift" ? "gift_amount" : q.key}">${esc(q.label)}</label>${field}<div class="why">為什麼要問：${esc(q.why)}</div></div>`;
+    return `<div class="f${q.src ? " pre" : ""}"><label for="q_${q.type === "gift" ? "gift_amount" : q.key}">${esc(q.label)}${q.src ? `<span class="from">已從${esc(q.src)}帶入</span>` : ""}</label>${field}<div class="why">${q.hint ? `${esc(q.hint)}。` : ""}為什麼要問：${esc(q.why)}</div></div>`;
   }).join("");
 }
 function readQ() {
@@ -910,13 +1074,16 @@ function readQ() {
     guardian: val("q_guardian"), supervisor: val("q_supervisor"), contacts: val("q_contacts") };
 }
 function ask() {
-  const qs = AG.questions(ag.profile);
-  const s3 = addStep(`發現 ${qs.length} 項文件裡沒有的資訊，請理專補充`, "ask_missing");
+  const qs = AG.questions(ag.profile, ag.pre);
+  if (!ag.answers) ag.answers = { ...(ag.pre ? ag.pre.answers : {}) };
+  const miss = qs.filter((q) => !q.src).length;
+  const s3 = addStep(`文件裡沒有的 ${miss} 項，請理專補充`, "ask_missing");
+  s3.subs.push({ t: `另外 ${qs.length - miss} 項已從文件帶入，表單上有標示，請順手核對` });
   s3.state = "wait"; drawSteps(); stat("等待您回答", "wait");
   renderQ(qs); $("agQErr").textContent = ""; $("agQ").hidden = false;
   return new Promise((res) => { ag.resolve = () => { $("agQ").hidden = true; s3.state = "done"; s3.subs = [{ t: "已取得補充資訊", ok: true }]; drawSteps(); stat("執行中", "busy"); res(); }; });
 }
-$("agDemo").addEventListener("click", () => { ag.answers = { ...AG.DEMO_ANSWERS }; renderQ(AG.questions(ag.profile)); $("agQErr").textContent = ""; });
+$("agDemo").addEventListener("click", () => { ag.answers = { ...AG.DEMO_ANSWERS, ...(ag.pre ? ag.pre.answers : {}) }; renderQ(AG.questions(ag.profile, ag.pre)); $("agQErr").textContent = ""; });
 $("agGo").addEventListener("click", () => {
   const a = readQ(), errs = [];
   if (ag.profile.reTaxable > 0 && !(a.re_market > 0)) errs.push("請填自住不動產的市價");
@@ -939,7 +1106,7 @@ async function finish() {
   s4.state = "done"; drawSteps(); ag.plan = r;
   await sleep(350);
   const s5 = addStep("法規與開辦檢核", "compliance_check");
-  const ck = AG.checklist(ag.client, r, ag.health, ag.docs);
+  const ck = AG.checklist(ag.client, r, ag.health, ag.docs, [...ag.na], ag.issues);
   const cnt = (k) => ck.filter((c) => c.status === k).length;
   s5.subs.push({ t: `完成 ${cnt("完成")} 項、待補 ${cnt("待補")} 項、需注意 ${cnt("需注意")} 項`, ok: true });
   ck.filter((c) => c.status === "需注意").forEach((c) => s5.subs.push({ t: `${c.item}：${c.note}`, w: true }));
@@ -948,14 +1115,14 @@ async function finish() {
   s5.state = "done"; drawSteps();
   await sleep(350);
   const s6 = addStep("寫好 4 份文件草稿", "draft_documents");
-  ag.drafts = AG.drafts(ag.client, r, ag.health, ag.docs, AS_OF);
+  ag.drafts = AG.drafts(ag.client, r, ag.health, ag.docs, AS_OF, [...ag.na], ag.issues);
   ag.drafts.forEach((d) => s6.subs.push({ t: d.title, ok: true }));
   s6.state = "done"; drawSteps();
   ag.approvalStep = addStep("等待理專逐份核准", "await_approval"); ag.approvalStep.state = "wait"; drawSteps(); stat("等待核准", "wait");
   ag.approved = new Set(); ag.cur = 0;
   renderSummary(); renderDocs(); $("agSum").hidden = false; $("agDocsOut").hidden = false;
   $("sPreset").value = "agent"; fillForm(JSON.parse(JSON.stringify(ag.client)), ag.goals, ag.health, "來自 Agent 建檔（請核對）"); runPlan();
-  ag.running = false; renderFiles();
+  ag.running = false; updateStart();
 }
 function renderSummary() {
   const r = ag.plan, g = r.goals, sim = r.simulation;
@@ -986,7 +1153,7 @@ $("agCopy").addEventListener("click", async () => {
 });
 $("agEdit").addEventListener("click", async () => {
   if (ag.running || !ag.profile) return;
-  ag.running = true; renderFiles(); agLog = agLog.slice(0, 2); ["agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
+  ag.running = true; updateStart(); agLog = agLog.slice(0, ag.baseSteps); ["agSum", "agDocsOut"].forEach((id) => ($(id).hidden = true)); $("agDone").innerHTML = "";
   await ask(); await finish();
 });
 $("agSubmit").addEventListener("click", () => {
@@ -999,6 +1166,7 @@ $("agSubmit").addEventListener("click", () => {
 });
 
 /* ---------- 啟動 ---------- */
+renderList(); renderSlot();
 loadPreset("lin"); renderStep();
 const h0 = location.hash.slice(1);
 go(h0 === "elder" || h0 === "staff" ? h0 : "home");
