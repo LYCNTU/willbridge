@@ -22,7 +22,7 @@
     {"to": "長子", "relation": "child", "amount": 2440000, "gift_date": "2025-06-01"}
   ],
   "wishes": {
-    "monthly_care_budget": 300000,
+    "monthly_care_budget": 200000,
     "voluntary_guardian": "配偶",
     "trust_supervisor": "會計師 王小姐（虛構）",
     "designated_contacts": ["配偶", "長子", "長女"],

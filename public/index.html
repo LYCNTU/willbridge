@@ -3,336 +3,638 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>WillBridge AI｜失能觸發的財富傳承代理</title>
+<title>WillBridge 安心信託規劃</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Crect width=%2216%22 height=%2216%22 rx=%223%22 fill=%22%232E7A68%22/%3E%3Cpath d=%22M3 11h10M4 11V7m8 4V7M3 7c2-3 8-3 10 0%22 stroke=%22white%22 fill=%22none%22 stroke-width=%221.4%22/%3E%3C/svg%3E">
-<meta name="description" content="清醒時規劃，失能時依約執行。2026 臺大 × 華南金融科技黑客松參賽作品，全部為虛構資料。">
+<meta name="description" content="給長輩與家人的安心信託試算，以及給華南理專的信託方案設計工作台。2026 臺大 × 華南金融科技黑客松參賽作品，全部為虛構資料。">
 <style>
-  :root {
-    --ink: #1F2A30;
-    --ink-2: #4E5C63;
-    --bg: #ECEFEC;
-    --paper: #F8FAF8;
-    --line: #C5CEC9;
-    --jade: #2E7A68;
-    --jade-soft: #D6E8E2;
-    --ochre: #B7801F;
-    --ochre-soft: #F2E5CB;
-    --brick: #A8432F;
-    --brick-soft: #F1DAD4;
-    --serif: "Noto Serif TC", "Songti TC", "Source Han Serif TC", "PMingLiU", serif;
-    --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
-  }
-  * { box-sizing: border-box; }
-  html { background: var(--bg); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.6; }
-  body { margin: 0; }
-  button, input { font: inherit; color: inherit; }
-  :focus-visible { outline: 3px solid var(--jade); outline-offset: 2px; }
-  .num { font-variant-numeric: tabular-nums; }
+/*
+VOICE: 長輩版像一位耐心的櫃台人員，一次只問一件事；行員版像一份清楚的試算工作底稿。
+IDEA: 一座橋：今天的意願，接到未來無法開口的那一天。
+PICTURE: 長輩看到「100 種未來」點陣；行員看到信託餘額的區間圖與 Agent 試算紀錄。
+COLOUR and TYPE: 瓷灰底、墨色字、翡翠綠代表依約運作，赭黃與磚紅代表受限；標題用明體，內文用黑體。
+LAYOUT: 首頁二選一；長輩版單欄大字；行員版左輸入、右結果。
+*/
+:root {
+  --ink: #1F2A30; --ink-2: #4B5960; --bg: #ECEFEC; --paper: #FAFBFA; --line: #C3CCC7;
+  --jade: #2E7A68; --jade-d: #23604F; --jade-soft: #D6E8E2; --ochre: #A9741A; --ochre-soft: #F2E5CB;
+  --brick: #A8432F; --brick-soft: #F3DCD6;
+  --serif: "Noto Serif TC", "Songti TC", "Source Han Serif TC", "PMingLiU", serif;
+  --sans: "PingFang TC", "Noto Sans TC", "Microsoft JhengHei", system-ui, sans-serif;
+}
+* { box-sizing: border-box; min-width: 0; }
+html { background: var(--bg); color: var(--ink); font: 16px/1.6 var(--sans); }
+body { margin: 0; overflow-x: clip; }
+button, input, select { font: inherit; color: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid var(--jade); outline-offset: 3px; }
+.num { font-variant-numeric: tabular-nums; }
+h1, h2, h3 { font-family: var(--serif); line-height: 1.25; margin: 0; text-wrap: balance; }
+[hidden] { display: none !important; }
+.sr { position: absolute; left: -9999px; }
 
-  header.top { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
-    padding: 18px clamp(16px, 4vw, 48px); border-bottom: 1px solid var(--line); background: var(--paper); position: sticky; top: 0; z-index: 5; }
-  .brand { font-family: var(--serif); font-weight: 700; font-size: 1.25rem; letter-spacing: .02em; }
-  .brand small { font-family: var(--sans); font-weight: 400; font-size: .8rem; color: var(--ink-2); margin-left: 10px; }
-  nav.tabs { display: flex; gap: 4px; background: var(--bg); padding: 4px; border-radius: 10px; }
-  nav.tabs button { border: 0; background: transparent; padding: 8px 14px; border-radius: 7px; cursor: pointer; color: var(--ink-2); }
-  nav.tabs button[aria-selected="true"] { background: var(--paper); color: var(--ink); box-shadow: 0 0 0 1px var(--line); font-weight: 600; }
-  .mode { font-size: .8rem; color: var(--ink-2); display: flex; align-items: center; gap: 6px; }
-  .mode i { width: 8px; height: 8px; border-radius: 50%; background: var(--ochre); display: inline-block; }
-  .mode.live i { background: var(--jade); }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  padding: 14px max(4vw, 16px); background: var(--paper); border-bottom: 1px solid var(--line); }
+.brand { all: unset; cursor: pointer; font-family: var(--serif); font-weight: 700; font-size: 1.3rem; }
+.brand small { font-family: var(--sans); font-weight: 400; font-size: .85rem; color: var(--ink-2); margin-left: 10px; }
+.switch { display: flex; gap: 8px; flex-wrap: wrap; }
+.switch button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 14px; font-size: .9rem; }
+.switch button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
 
-  main { max-width: 1180px; margin: 0 auto; padding: clamp(24px, 4vw, 48px) clamp(16px, 4vw, 48px) 80px; }
-  section[hidden] { display: none; }
-  h1, h2, h3 { font-family: var(--serif); line-height: 1.3; margin: 0; }
-  h1 { font-size: clamp(1.7rem, 3.4vw, 2.6rem); font-weight: 700; max-width: 22em; }
-  h2 { font-size: 1.35rem; }
-  h3 { font-size: 1.05rem; }
-  .lead { color: var(--ink-2); max-width: 46em; margin: 12px 0 0; }
+/* ---------- 首頁 ---------- */
+#home { max-width: 1100px; margin: 0 auto; padding: clamp(32px, 6vw, 72px) max(4vw, 16px); }
+#home h1 { font-size: clamp(2rem, 4.4vw, 3.2rem); max-width: 18em; }
+#home .sub { font-size: 1.15rem; color: var(--ink-2); max-width: 36em; margin: 16px 0 40px; }
+.doors { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 20px; }
+.door { text-align: left; border: 2px solid var(--line); background: var(--paper); border-radius: 18px; padding: 28px; display: grid; gap: 10px; }
+.door:hover { border-color: var(--jade); }
+.door b { font-family: var(--serif); font-size: 1.6rem; }
+.door span { color: var(--ink-2); font-size: 1.05rem; }
+.door em { font-style: normal; margin-top: 8px; color: var(--jade-d); font-weight: 600; font-size: 1.05rem; }
+.door.elder { border-color: var(--jade); }
+.note { font-size: .85rem; color: var(--ink-2); margin-top: 32px; }
 
-  /* 畫面一：資產橋 */
-  .bridge { margin: 36px 0 12px; }
-  .bar { display: flex; height: 120px; border-radius: 10px; overflow: hidden; background: var(--paper); border: 1px solid var(--line); }
-  .seg { position: relative; min-width: 0; border-right: 2px solid var(--paper); padding: 10px 10px 8px; display: flex; flex-direction: column;
-    justify-content: space-between; transition: flex-grow .5s ease, background-color .4s ease; overflow: hidden; flex-grow: var(--w); }
-  .seg:last-child { border-right: 0; }
-  .seg .n { font-weight: 600; font-size: .9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .seg .v { font-size: .85rem; white-space: nowrap; }
-  .seg .s { font-size: .78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .st-ok { background: var(--jade); color: #fff; }
-  .st-keep { background: var(--jade-soft); color: var(--ink); }
-  .st-slow { background: var(--ochre-soft); color: var(--ink); box-shadow: inset 0 -6px 0 var(--ochre); }
-  .st-block { background: var(--brick-soft); color: var(--ink); box-shadow: inset 0 -6px 0 var(--brick); }
-  .legend { display: flex; flex-wrap: wrap; gap: 18px; font-size: .85rem; color: var(--ink-2); margin-top: 10px; }
-  .legend span::before { content: ""; display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; background: var(--c); }
+/* ---------- 長輩版 ---------- */
+#elder { --fs: 21px; font-size: var(--fs); line-height: 1.7; background: var(--paper); min-height: calc(100vh - 64px); }
+#elder.xl { --fs: 25px; }
+.e-wrap { max-width: 760px; margin: 0 auto; padding: 28px max(4vw, 18px) 64px; }
+.e-bar { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 24px; font-size: .85em; color: var(--ink-2); }
+.e-bar button { border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 14px; font-size: .9em; }
+.progress { height: 10px; background: var(--bg); border-radius: 99px; overflow: hidden; margin-bottom: 28px; }
+.progress i { display: block; height: 100%; background: var(--jade); transition: width .3s; }
+.e-q { font-size: 1.55em; margin-bottom: 10px; }
+.e-help { color: var(--ink-2); margin: 0 0 24px; }
+.calm { background: var(--jade-soft); border-radius: 14px; padding: 14px 18px; margin-bottom: 28px; font-size: .9em; }
+.stepper { display: grid; grid-template-columns: 72px 1fr 72px; gap: 12px; align-items: stretch; }
+.stepper button { border: 2px solid var(--ink); background: #fff; border-radius: 14px; font-size: 1.6em; font-weight: 700; min-height: 72px; }
+.stepper output { display: grid; place-items: center; border: 2px solid var(--line); border-radius: 14px; background: #fff; font-size: 1.4em; font-weight: 700; padding: 8px; }
+.picks { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+.picks button { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 10px 18px; min-height: 56px; }
+.choices { display: grid; gap: 12px; }
+.choices button { text-align: left; border: 2px solid var(--line); background: #fff; border-radius: 14px; padding: 16px 20px; min-height: 68px; display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.choices button[aria-pressed="true"], .picks button[aria-pressed="true"] { border-color: var(--jade); background: var(--jade-soft); font-weight: 700; }
+.choices button[aria-pressed="true"]::after { content: "已選"; font-size: .8em; color: var(--jade-d); }
+.nav { display: flex; gap: 14px; margin-top: 36px; }
+.nav button { flex: 1; min-height: 72px; border-radius: 14px; font-size: 1.05em; font-weight: 700; }
+.nav .back { border: 2px solid var(--ink); background: #fff; }
+.nav .go { border: 0; background: var(--jade); color: #fff; }
+.warn { color: var(--brick); font-weight: 600; margin-top: 12px; min-height: 1.7em; }
+.review { list-style: none; padding: 0; margin: 0; border-top: 2px solid var(--line); }
+.review li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 2px solid var(--line); flex-wrap: wrap; }
+.review b { font-size: 1.1em; }
+.review button { border: 2px solid var(--line); background: #fff; border-radius: 10px; padding: 6px 14px; font-size: .85em; }
+.answer { font-family: var(--serif); font-size: 1.45em; line-height: 1.5; margin: 8px 0 20px; }
+.answer b { color: var(--jade-d); }
+.dots { display: grid; grid-template-columns: repeat(20, 1fr); gap: 5px; max-width: 520px; margin: 8px 0 10px; }
+.dots i { aspect-ratio: 1; border-radius: 50%; background: var(--line); }
+.dots i.on { background: var(--jade); }
+.dots-cap { color: var(--ink-2); font-size: .9em; margin-bottom: 24px; }
+.plain { padding-left: 1.2em; margin: 0 0 8px; }
+.plain li { margin-bottom: 8px; }
 
-  .controls { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 24px; margin-top: 32px; }
-  .slider label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 6px; }
-  .slider label output { font-weight: 400; color: var(--jade); }
-  input[type=range] { width: 100%; accent-color: var(--jade); }
-  .slider p { margin: 4px 0 0; font-size: .82rem; color: var(--ink-2); }
+/* ---------- 行員版 ---------- */
+#staff { max-width: 1320px; margin: 0 auto; padding: 24px max(3vw, 14px) 64px; }
+.s-tabs { display: flex; gap: 4px; background: var(--paper); border: 1px solid var(--line); padding: 4px; border-radius: 10px; width: fit-content; max-width: 100%; flex-wrap: wrap; margin-bottom: 20px; }
+.s-tabs button { border: 0; background: transparent; padding: 8px 16px; border-radius: 7px; color: var(--ink-2); }
+.s-tabs button[aria-selected="true"] { background: var(--ink); color: #fff; }
+.desk { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.card { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; }
+.card + .card { margin-top: 14px; }
+.card h3 { font-size: 1.05rem; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.card h3 small { font-family: var(--sans); font-weight: 400; font-size: .78rem; color: var(--ink-2); }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 12px; }
+.f label { display: block; font-size: .82rem; color: var(--ink-2); margin-bottom: 2px; }
+.f input, .f select { width: 100%; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 16px; }
+.assume { font-size: .72rem; background: var(--ochre-soft); color: var(--ink); border-radius: 4px; padding: 0 5px; margin-left: 4px; }
+table.at { width: 100%; border-collapse: collapse; font-size: .88rem; table-layout: fixed; }
+table.at col.c-name { width: 26%; } table.at col.c-kind { width: 24%; } table.at col.c-v { width: 21%; } table.at col.c-x { width: 8%; }
+table.at input[type=number] { -moz-appearance: textfield; appearance: textfield; padding: 6px 4px; text-align: right; }
+table.at input[type=number]::-webkit-inner-spin-button, table.at input[type=number]::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+table.at th { text-align: left; font-weight: 400; color: var(--ink-2); font-size: .78rem; padding: 4px; }
+table.at td { padding: 3px 4px; }
+table.at input, table.at select { width: 100%; padding: 6px; border: 1px solid var(--line); border-radius: 6px; background: #fff; font-size: 15px; }
+table.at td.x button { border: 0; background: none; color: var(--brick); font-size: 1.2rem; min-width: 32px; min-height: 32px; }
+.add { border: 1px dashed var(--ink-2); background: none; border-radius: 8px; padding: 6px 12px; margin-top: 8px; font-size: .88rem; }
+.hint { font-size: .82rem; color: var(--brick); margin: 6px 0 0; }
+.run { width: 100%; border: 0; background: var(--jade); color: #fff; border-radius: 12px; padding: 14px; font-weight: 700; font-size: 1.05rem; margin-top: 14px; }
+.run:hover { background: var(--jade-d); }
+.trace { list-style: none; margin: 0; padding: 0; font-size: .9rem; }
+.trace li { display: grid; grid-template-columns: 14.5em 1fr; gap: 10px; padding: 7px 0; border-top: 1px dashed var(--line); }
+.trace li:first-child { border-top: 0; }
+.trace code { font-size: .78rem; background: var(--bg); border-radius: 4px; padding: 1px 6px; align-self: start; overflow-wrap: anywhere; }
+.trace li.new { animation: in .35s ease; }
+@keyframes in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.verdict { font-family: var(--serif); font-size: clamp(1.15rem, 2vw, 1.45rem); line-height: 1.5; margin: 0; }
+.verdict b { color: var(--jade-d); } .verdict em { font-style: normal; color: var(--brick); font-weight: 700; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 14px; }
+.kpis div { border-left: 3px solid var(--jade); padding-left: 10px; }
+.kpis span { display: block; font-size: .78rem; color: var(--ink-2); }
+.kpis b { font-size: 1.15rem; }
+.fig { position: relative; height: 300px; }
+.fig svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.cap { font-size: .8rem; color: var(--ink-2); margin: 6px 0 0; }
+table.prod { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.prod th { text-align: left; font-weight: 400; font-size: .78rem; color: var(--ink-2); border-bottom: 1px solid var(--line); padding: 6px; }
+table.prod td { border-bottom: 1px dashed var(--line); padding: 8px 6px; vertical-align: top; }
+table.prod td.n { text-align: right; white-space: nowrap; }
+.sbar { display: flex; height: 26px; border-radius: 6px; overflow: hidden; margin: 4px 0 12px; }
+.sbar i { display: block; height: 100%; }
+.c-ok { background: var(--jade); } .c-keep { background: var(--jade-soft); } .c-slow { background: var(--ochre); } .c-block { background: var(--brick); }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: .8rem; color: var(--ink-2); }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 5px; vertical-align: -1px; background: var(--c); }
+dl.kv { display: grid; grid-template-columns: 1fr auto; gap: 5px 12px; margin: 0; font-size: .9rem; }
+dl.kv dt { color: var(--ink-2); } dl.kv dd { margin: 0; text-align: right; }
+.risk { font-size: .86rem; padding: 7px 0; border-top: 1px dashed var(--line); }
+.risk b.高 { color: var(--brick); } .risk b.中 { color: var(--ochre); } .risk b.低 { color: var(--jade); }
+.empty { color: var(--ink-2); padding: 40px 10px; text-align: center; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 14px; }
+.two .card + .card { margin-top: 0; }
 
-  .readout { margin-top: 36px; display: grid; grid-template-columns: 1.2fr 1fr; gap: 32px; align-items: start; }
-  .verdict { font-family: var(--serif); font-size: clamp(1.2rem, 2.2vw, 1.6rem); line-height: 1.5; }
-  .verdict b { color: var(--jade); font-weight: 700; }
-  .verdict em { font-style: normal; color: var(--brick); font-weight: 700; }
-  .reasons { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
-  .reasons li { padding: 10px 0; border-bottom: 1px solid var(--line); display: grid; grid-template-columns: 7.5em 1fr; gap: 12px; font-size: .9rem; }
-  .reasons li b { font-weight: 600; }
-  .reasons li span.tag { display: inline-block; font-size: .75rem; padding: 0 6px; border-radius: 4px; margin-left: 6px; }
+/* 失能啟動流程 */
+.flow { display: grid; grid-template-columns: 280px 1fr; gap: 28px; }
+.timeline { list-style: none; margin: 0; padding: 0; position: relative; }
+.timeline::before { content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
+.timeline li { position: relative; padding: 0 0 20px 32px; }
+.timeline button { all: unset; cursor: pointer; display: block; border-radius: 6px; padding: 2px 6px; margin-left: -6px; }
+.timeline button:focus-visible { outline: 3px solid var(--jade); }
+.timeline .dot { position: absolute; left: 2px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); }
+.timeline li.done .dot { background: var(--line); } .timeline li.now .dot { background: var(--jade); border-color: var(--jade); }
+.timeline .d { font-size: .8rem; color: var(--ink-2); } .timeline li.now .t { font-weight: 600; }
+.state { display: inline-block; padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: .9rem; background: var(--ochre-soft); }
+.state.ACTIVATED { background: var(--jade); color: #fff; } .state.PLANNED { background: var(--jade-soft); } .state.DECEASED { background: var(--ink); color: #fff; }
+.tasks { list-style: none; padding: 0; margin: 0; }
+.tasks li { padding: 7px 0; border-top: 1px dashed var(--line); display: grid; grid-template-columns: 6.5em 1fr auto; gap: 10px; font-size: .9rem; }
+.tasks .need { font-size: .75rem; color: var(--ochre); white-space: nowrap; }
+.missing { color: var(--brick); padding-left: 1.2em; font-size: .9rem; }
+.btn { border: 1px solid var(--line); background: var(--paper); border-radius: 8px; padding: 8px 14px; }
+.btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+.btn:disabled { opacity: .4; cursor: default; }
+.try { display: flex; flex-wrap: wrap; gap: 8px; }
+.result { margin-top: 10px; padding: 10px 14px; border-radius: 8px; font-size: .9rem; }
+.result.no { background: var(--brick-soft); } .result.yes { background: var(--jade-soft); }
 
-  /* 畫面二：啟動流程 */
-  .flow { display: grid; grid-template-columns: 280px 1fr; gap: 40px; margin-top: 32px; }
-  .timeline { list-style: none; margin: 0; padding: 0; position: relative; }
-  .timeline::before { content: ""; position: absolute; left: 9px; top: 8px; bottom: 8px; width: 2px; background: var(--line); }
-  .timeline li { position: relative; padding: 0 0 22px 32px; }
-  .timeline button { all: unset; cursor: pointer; display: block; border-radius: 6px; padding: 2px 6px; margin-left: -6px; }
-  .timeline button:focus-visible { outline: 3px solid var(--jade); }
-  .timeline .dot { position: absolute; left: 2px; top: 6px; width: 16px; height: 16px; border-radius: 50%; background: var(--paper); border: 2px solid var(--line); }
-  .timeline li.done .dot { background: var(--line); }
-  .timeline li.now .dot { background: var(--jade); border-color: var(--jade); }
-  .timeline .d { font-size: .8rem; color: var(--ink-2); }
-  .timeline li.now .t { font-weight: 600; }
-  .state { display: inline-flex; align-items: center; gap: 8px; padding: 4px 12px; border-radius: 999px; font-weight: 600; font-size: .9rem; }
-  .state.PLANNED { background: var(--jade-soft); }
-  .state.CARE_CHECK { background: var(--ochre-soft); }
-  .state.VERIFYING { background: var(--ochre-soft); }
-  .state.ACTIVATED { background: var(--jade); color: #fff; }
-  .state.DECEASED { background: var(--ink); color: #fff; }
-  .panel { background: var(--paper); border: 1px solid var(--line); border-radius: 12px; padding: 22px 24px; }
-  .panel + .panel { margin-top: 16px; }
-  .panel h3 { margin-bottom: 10px; }
-  .tasks { list-style: none; padding: 0; margin: 0; }
-  .tasks li { padding: 8px 0; border-top: 1px dashed var(--line); display: grid; grid-template-columns: 6.5em 1fr auto; gap: 10px; font-size: .92rem; }
-  .tasks li:first-child { border-top: 0; }
-  .tasks .who { color: var(--ink-2); }
-  .tasks .need { font-size: .75rem; color: var(--ochre); white-space: nowrap; }
-  .missing { color: var(--brick); margin: 8px 0 0; padding-left: 1.2em; font-size: .9rem; }
-  .next { margin-top: 16px; border: 0; background: var(--ink); color: #fff; padding: 10px 18px; border-radius: 8px; cursor: pointer; }
-  .next[disabled] { opacity: .4; cursor: default; }
-  .try { display: flex; flex-wrap: wrap; gap: 8px; }
-  .try button { border: 1px solid var(--line); background: var(--paper); padding: 7px 12px; border-radius: 8px; cursor: pointer; }
-  .try button:hover { border-color: var(--ink-2); }
-  .result { margin-top: 12px; padding: 12px 14px; border-radius: 8px; font-size: .92rem; }
-  .result.no { background: var(--brick-soft); }
-  .result.yes { background: var(--jade-soft); }
-  .signal { font-size: .92rem; padding: 10px 0; border-top: 1px dashed var(--line); }
+/* AI 助理 */
+.log { display: flex; flex-direction: column; gap: 12px; min-height: 280px; max-height: 60vh; overflow-y: auto; padding-bottom: 10px; }
+.msg { max-width: 92%; padding: 11px 14px; border-radius: 12px; white-space: pre-wrap; font-size: .93rem; }
+.msg.me { align-self: flex-end; background: var(--ink); color: #fff; } .msg.ai { align-self: flex-start; background: var(--bg); }
+.msg .tools { margin-top: 6px; font-size: .76rem; color: var(--ink-2); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
+.chips button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 12px; font-size: .86rem; }
+form.ask { display: flex; gap: 8px; } form.ask input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; font-size: 16px; }
 
-  /* 畫面三：理專工作台 */
-  .desk { display: grid; grid-template-columns: 360px 1fr; gap: 24px; margin-top: 28px; align-items: start; }
-  dl.kv { display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; margin: 0; font-size: .92rem; }
-  dl.kv dt { color: var(--ink-2); }
-  dl.kv dd { margin: 0; text-align: right; }
-  .risk { font-size: .88rem; padding: 8px 0; border-top: 1px dashed var(--line); }
-  .risk b.高 { color: var(--brick); } .risk b.中 { color: var(--ochre); } .risk b.低 { color: var(--jade); }
-  .chat { display: flex; flex-direction: column; min-height: 560px; }
-  .log { flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 14px; padding-bottom: 12px; max-height: 62vh; }
-  .msg { max-width: 92%; padding: 12px 14px; border-radius: 12px; white-space: pre-wrap; font-size: .95rem; }
-  .msg.me { align-self: flex-end; background: var(--ink); color: #fff; }
-  .msg.ai { align-self: flex-start; background: var(--bg); }
-  .msg .tools { margin-top: 8px; font-size: .78rem; color: var(--ink-2); }
-  .msg .tools code { background: var(--paper); padding: 1px 6px; border-radius: 4px; }
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0 12px; }
-  .chips button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 6px 12px; cursor: pointer; font-size: .88rem; }
-  form.ask { display: flex; gap: 8px; }
-  form.ask input { flex: 1; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
-  form.ask button { border: 0; background: var(--jade); color: #fff; padding: 10px 16px; border-radius: 8px; cursor: pointer; }
+footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24px 16px; }
 
-  footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24px; }
-
-  @media (max-width: 860px) {
-    .readout, .flow, .desk { grid-template-columns: 1fr; }
-    .bar { flex-direction: column; height: auto; }
-    .seg { flex: none; height: max(44px, calc(var(--share) * 520px)); flex-direction: row; align-items: center; gap: 10px;
-      border-right: 0; border-bottom: 2px solid var(--paper); padding: 6px 12px; }
-    .seg .n { flex: 1; }
-    .seg .s { display: block; flex: none; }
-    .reasons li { grid-template-columns: 1fr; gap: 2px; }
-  }
-  @media (prefers-reduced-motion: reduce) { .seg { transition: none; } }
+@media (max-width: 960px) { .desk, .flow { grid-template-columns: 1fr; } }
+@media (max-width: 600px) {
+  .two, .grid2 { grid-template-columns: 1fr; }
+  .trace li { grid-template-columns: 1fr; gap: 2px; }
+  .dots { grid-template-columns: repeat(10, 1fr); }
+  .nav { flex-direction: column-reverse; }
+  table.at { font-size: .8rem; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+@media print { header.top, .s-tabs, #sForm, footer, .no-print { display: none !important; } .desk { grid-template-columns: 1fr; } }
 </style>
 </head>
 <body>
 <header class="top">
-  <div class="brand">WillBridge<small>失能觸發的財富傳承代理</small></div>
-  <nav class="tabs" role="tablist" aria-label="展示畫面">
-    <button role="tab" aria-selected="true" aria-controls="s1" id="t1">如果明天失能</button>
-    <button role="tab" aria-selected="false" aria-controls="s2" id="t2">啟動流程</button>
-    <button role="tab" aria-selected="false" aria-controls="s3" id="t3">理專工作台</button>
-  </nav>
-  <div class="mode" id="mode"><i></i><span>連線中…</span></div>
+  <button class="brand" id="toHome" type="button">WillBridge<small>安心信託規劃</small></button>
+  <div class="switch" role="group" aria-label="切換版本">
+    <button type="button" data-go="elder" aria-pressed="false">長輩與家人版</button>
+    <button type="button" data-go="staff" aria-pressed="false">行員工作台</button>
+  </div>
 </header>
 
-<main>
-  <!-- 畫面一 -->
-  <section id="s1" role="tabpanel" aria-labelledby="t1">
-    <h1>林先生今天中風昏迷。<br>他的 2.4 億，還有多少能照他的意思運作？</h1>
-    <p class="lead">每一格是一項資產，寬度代表市值。往右拉下面的拉桿，模擬他在清醒時先把資產放進信託。</p>
+<!-- ================= 首頁 ================= -->
+<main id="home">
+  <h1>趁現在還能自己決定，先把以後的照顧費安排好。</h1>
+  <p class="sub">確診記憶力退化之後，通常還有一段能自己簽約、自己做決定的時間。趁這段時間把錢放進華南的安養信託，萬一哪天無法處理，照顧費照樣每月撥付，投資也照常管理。</p>
+  <div class="doors">
+    <button class="door elder" type="button" data-go="elder">
+      <b>我是長輩或家人</b>
+      <span>回答 6 個簡單問題，看看準備的錢夠不夠用。不需要帳號，不會動到您的錢。</span>
+      <em>開始試算，大約 3 分鐘</em>
+    </button>
+    <button class="door" type="button" data-go="staff">
+      <b>我是華南行員</b>
+      <span>輸入客戶資產與目標，AI 規劃信託金額、配置與稅源，對應到華南的信託與保險產品。</span>
+      <em>打開工作台</em>
+    </button>
+  </div>
+</main>
 
-    <div class="bridge">
-      <div class="bar" id="bar" aria-live="polite"></div>
-      <div class="legend">
-        <span style="--c: var(--jade)">依信託契約運作</span>
-        <span style="--c: var(--ochre)">凍結成長：只能維持或轉保守</span>
-        <span style="--c: var(--brick)">卡住：需監護人或法院許可</span>
+<!-- ================= 長輩版 ================= -->
+<section id="elder" hidden>
+  <div class="e-wrap">
+    <div class="e-bar">
+      <span id="eStep"></span>
+      <button id="eSize" type="button" aria-pressed="false">字再大一點</button>
+    </div>
+    <div class="progress" aria-hidden="true"><i id="eProg"></i></div>
+    <div class="calm">這只是試算：不需要帳號、不是簽約，也不會動到您的錢。隨時可以按「上一步」修改。</div>
+    <div id="eBody" aria-live="polite"></div>
+  </div>
+</section>
+
+<!-- ================= 行員版 ================= -->
+<section id="staff" hidden>
+  <div class="s-tabs" role="tablist" aria-label="工作台功能">
+    <button type="button" role="tab" aria-selected="true" data-tab="tPlan">方案設計</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="tFlow">失能啟動流程</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="tAI">AI 助理</button>
+  </div>
+
+  <div id="tPlan" role="tabpanel">
+    <div class="desk">
+      <form id="sForm" novalidate>
+        <div class="card">
+          <h3>客戶<small id="srcNote">林先生（虛構示範客戶）</small></h3>
+          <div class="grid2">
+            <div class="f"><label for="sPreset">載入資料</label>
+              <select id="sPreset"><option value="lin">示範：林先生</option><option value="elder">長輩版填寫的資料</option><option value="blank">空白客戶</option></select></div>
+            <div class="f"><label for="sHealth">健康狀態</label>
+              <select id="sHealth"><option value="early_cognitive">已確診認知退化初期</option><option value="healthy">健康</option><option value="unknown">尚未確認</option></select></div>
+            <div class="f"><label for="sSpouse">配偶</label><select id="sSpouse"><option value="1">有</option><option value="0">無</option></select></div>
+            <div class="f"><label for="sKids">子女人數</label><input id="sKids" type="number" min="0" max="15" step="1" inputmode="numeric"></div>
+            <div class="f"><label for="sDebt">負債（萬）</label><input id="sDebt" type="number" min="0" step="10" inputmode="numeric"></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>資產<small>單位：萬元</small></h3>
+          <table class="at"><colgroup><col class="c-name"><col class="c-kind"><col class="c-v"><col class="c-v"><col class="c-x"></colgroup><thead><tr><th>名稱</th><th>類別</th><th>市值</th><th>課稅價值</th><th><span class="sr">刪除</span></th></tr></thead><tbody id="sAssets"></tbody></table>
+          <button type="button" class="add" id="sAdd">新增一筆資產</button>
+          <p class="hint" id="sAssetHint"></p>
+        </div>
+        <div class="card">
+          <h3>客戶目標</h3>
+          <div class="grid2">
+            <div class="f"><label for="gMonthly">每月照護與生活費（萬）</label><input id="gMonthly" type="number" min="1" max="500" step="1"></div>
+            <div class="f"><label for="gYears">希望撐幾年</label><input id="gYears" type="number" min="1" max="25" step="1"></div>
+            <div class="f"><label for="gProb">達成機率（%）</label><input id="gProb" type="number" min="50" max="99" step="1"></div>
+            <div class="f"><label for="gBuf">信託內現金（月數）</label><input id="gBuf" type="number" min="0" max="60" step="1"></div>
+            <div class="f"><label for="gHome">自住房屋</label><select id="gHome"><option value="1">保留自住</option><option value="0">可出租</option></select></div>
+          </div>
+        </div>
+        <div class="card">
+          <h3>假設值<small>請依華南實際條件調整</small></h3>
+          <div class="grid2">
+            <div class="f"><label for="aInf">照護費年漲幅（%）<span class="assume">假設</span></label><input id="aInf" type="number" step="0.1" min="0" max="10"></div>
+            <div class="f"><label for="aRet">基金年報酬（%）<span class="assume">假設</span></label><input id="aRet" type="number" step="0.1" min="-5" max="15"></div>
+            <div class="f"><label for="aVol">基金波動度（%）<span class="assume">假設</span></label><input id="aVol" type="number" step="0.5" min="0" max="40"></div>
+            <div class="f"><label for="aCash">現金年利率（%）<span class="assume">假設</span></label><input id="aCash" type="number" step="0.1" min="0" max="5"></div>
+            <div class="f"><label for="aTrust">信託管理費率（%／年）<span class="assume">假設</span></label><input id="aTrust" type="number" step="0.05" min="0" max="3"></div>
+            <div class="f"><label for="aFund">基金收益率（%／年）<span class="assume">假設</span></label><input id="aFund" type="number" step="0.05" min="0" max="3"></div>
+          </div>
+        </div>
+        <button class="run" type="submit">AI 規劃方案</button>
+        <p class="hint" id="sErr" role="alert"></p>
+      </form>
+
+      <div id="sOut">
+        <div class="card empty" id="sEmpty">在左邊確認客戶資料後，按「AI 規劃方案」。</div>
+        <div id="sRes" hidden>
+          <div class="card">
+            <h3>Agent 試算紀錄<small>每一步都是呼叫計算工具的結果</small></h3>
+            <ol class="trace" id="sTrace"></ol>
+          </div>
+          <div class="card">
+            <p class="verdict" id="sVerdict"></p>
+            <div class="kpis num" id="sKpis"></div>
+          </div>
+          <div class="card">
+            <h3>信託餘額的可能走勢<small id="sFigCap"></small></h3>
+            <div class="fig" id="sFig"><svg role="img" aria-label="信託餘額分位數區間圖"></svg></div>
+            <p class="cap">灰帶是各種市場情境中間 80% 的範圍，綠線是中位數，紅色虛線是客戶希望撐到的年數。</p>
+          </div>
+          <div class="card">
+            <h3>建議的華南產品組合</h3>
+            <table class="prod"><thead><tr><th>產品</th><th>說明</th><th>金額</th></tr></thead><tbody id="sProd"></tbody></table>
+          </div>
+          <div class="two">
+            <div class="card">
+              <h3>如果客戶明天失能</h3>
+              <div id="sStress"></div>
+              <div class="legend"><span style="--c:var(--jade)">依約運作</span><span style="--c:var(--jade-soft)">可維持</span><span style="--c:var(--ochre)">凍結成長</span><span style="--c:var(--brick)">需監護人或法院</span></div>
+            </div>
+            <div class="card">
+              <h3>遺產稅與稅源<small>依 2026 年稅率</small></h3>
+              <dl class="kv num" id="sTax"></dl>
+              <div id="sLint"></div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:14px">
+            <h3>對華南的價值<small>費率為可調整的假設值</small></h3>
+            <dl class="kv num" id="sRev"></dl>
+          </div>
+          <p class="no-print" style="margin-top:14px"><button class="btn" id="sPrint" type="button">列印方案給客戶</button></p>
+        </div>
       </div>
     </div>
+  </div>
 
-    <div class="controls">
-      <div class="slider">
-        <label for="fund">基金放入信託 <output id="fundOut" class="num">0 萬</output></label>
-        <input id="fund" type="range" min="0" max="60000000" step="10000000" value="0">
-        <p>基金組合共 6,000 萬，放進信託後受託人可依約繼續管理。</p>
-      </div>
-      <div class="slider">
-        <label for="dep">存款放入信託 <output id="depOut" class="num">0 萬</output></label>
-        <input id="dep" type="range" min="0" max="30000000" step="10000000" value="0">
-        <p>臺幣存款共 3,000 萬，用來支付每月 30 萬的照護與生活費。</p>
-      </div>
-    </div>
-    <p class="lead" style="font-size:.85rem">不動產與公司股權也能交付信託，但牽涉稅務與登記，這個 Demo 先示範基金與存款。</p>
-
-    <div class="readout">
-      <p class="verdict" id="verdict"></p>
-      <ul class="reasons" id="reasons"></ul>
-    </div>
-  </section>
-
-  <!-- 畫面二 -->
-  <section id="s2" role="tabpanel" aria-labelledby="t2" hidden>
-    <h1>不看年齡，只看事件。<br>文件加上多方確認，計畫才會啟動。</h1>
-    <p class="lead">點左邊的事件，或按「下一個事件」，看系統在每個時間點做了什麼、沒做什麼。</p>
+  <div id="tFlow" role="tabpanel" hidden>
     <div class="flow">
       <ol class="timeline" id="timeline"></ol>
       <div>
-        <div class="panel">
-          <div id="stateLine"></div>
-          <p id="stateWhy" class="lead" style="margin-top:10px"></p>
-          <ul class="missing" id="missing"></ul>
-          <div id="signals"></div>
-        </div>
-        <div class="panel">
-          <h3>系統產出的待辦（全部需要人員審核）</h3>
-          <ul class="tasks" id="tasks"></ul>
-          <button class="next" id="next">下一個事件</button>
-        </div>
-        <div class="panel">
-          <h3>試試看：林先生失能後，這些事可以做嗎？</h3>
+        <div class="card"><div id="stateLine"></div><p id="stateWhy" style="color:var(--ink-2)"></p><ul class="missing" id="missing"></ul><div id="signals"></div></div>
+        <div class="card"><h3>系統產出的待辦<small>全部需要人員審核</small></h3><ul class="tasks" id="tasks"></ul><button class="btn dark" id="next" type="button" style="margin-top:12px">下一個事件</button></div>
+        <div class="card"><h3>客戶失能後，這些事可以做嗎？</h3>
           <div class="try" id="try">
-            <button data-a="gift" data-t="0">把錢贈與子女節稅</button>
-            <button data-a="new_fund_purchase" data-t="0">用他的錢申購基金</button>
-            <button data-a="new_fund_purchase" data-t="1">信託內基金繼續管理</button>
-            <button data-a="buy_insurance" data-t="0">現在幫他投保</button>
-            <button data-a="sell_real_estate" data-t="0">賣掉自住房屋</button>
-            <button data-a="monthly_payout" data-t="1">每月撥付照護費</button>
-          </div>
-          <div id="tryOut"></div>
-        </div>
+            <button type="button" class="btn" data-a="gift" data-t="0">贈與子女節稅</button>
+            <button type="button" class="btn" data-a="new_fund_purchase" data-t="0">用他的錢申購基金</button>
+            <button type="button" class="btn" data-a="new_fund_purchase" data-t="1">信託內基金繼續管理</button>
+            <button type="button" class="btn" data-a="buy_insurance" data-t="0">現在幫他投保</button>
+            <button type="button" class="btn" data-a="sell_real_estate" data-t="0">賣掉自住房屋</button>
+            <button type="button" class="btn" data-a="monthly_payout" data-t="1">每月撥付照護費</button>
+          </div><div id="tryOut"></div></div>
       </div>
     </div>
-  </section>
+  </div>
 
-  <!-- 畫面三 -->
-  <section id="s3" role="tabpanel" aria-labelledby="t3" hidden>
-    <h1>理專會談前，先讓 AI 把功課做完。</h1>
-    <p class="lead">所有金額都由計算引擎算出，AI 只負責整理與解釋，每個回答都標出它用了哪些工具。</p>
-    <div class="desk">
-      <div>
-        <div class="panel">
-          <h3>林先生（虛構客戶）</h3>
-          <dl class="kv num" id="profile"></dl>
-        </div>
-        <div class="panel">
-          <h3>遺產稅與稅源</h3>
-          <dl class="kv num" id="tax"></dl>
-        </div>
-        <div class="panel">
-          <h3>稅務風險自檢</h3>
-          <div id="lint"></div>
-        </div>
-      </div>
-      <div class="panel chat">
-        <div class="log" id="log" aria-live="polite"></div>
-        <div class="chips" id="chips"></div>
-        <form class="ask" id="ask">
-          <label for="q" class="sr" style="position:absolute;left:-9999px">提問</label>
-          <input id="q" placeholder="輸入問題，例如：他的基金在失能後會怎樣？" autocomplete="off">
-          <button type="submit">送出</button>
-        </form>
-      </div>
+  <div id="tAI" role="tabpanel" hidden>
+    <div class="card">
+      <h3>AI 助理<small id="aiMode"></small></h3>
+      <div class="log" id="log" aria-live="polite"></div>
+      <div class="chips" id="chips"></div>
+      <form class="ask" id="ask"><label for="q" class="sr">提問</label><input id="q" placeholder="例如：如果每月改成 15 萬，要放多少？" autocomplete="off"><button class="btn dark" type="submit">送出</button></form>
     </div>
-  </section>
-</main>
+  </div>
+</section>
+
 <footer>2026 臺大 × 華南金融科技黑客松參賽作品。全部為虛構資料；稅務與法律結果僅供討論，須由會計師、律師確認。</footer>
 
+<script src="engine.js"></script>
 <script src="snapshot.js"></script>
 <script>
-const S = window.WB_SNAPSHOT;
-let LIVE = false, AGENT = false;
+{
+const WB = window.WB, S = window.WB_SNAPSHOT;
 const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const wan = (x) => `${Math.round(x / 1e4).toLocaleString()} 萬`;
-const big = (x) => x >= 1e8 ? `${(x / 1e8).toFixed(2).replace(/\.?0+$/, "")} 億` : wan(x);
-const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-const ROLE = { trust_supervisor: "信託監察人", designated_contact: "指定聯絡人", bank_trust_officer: "銀行信託專員" };
+const big = (x) => Math.abs(x) >= 1e8 ? `${(x / 1e8).toFixed(2).replace(/\.?0+$/, "")} 億` : wan(x);
+const pc = (x) => `${Math.round(x * 100)}%`;
+const AS_OF = "2026-12-01";
+const KIND = { deposit: "存款", fund: "基金", foreign_bond: "債券", real_estate: "不動產", private_equity: "股權" };
 
-async function api(name, args) {
-  if (!LIVE) return null;
-  try {
-    const r = await fetch("/api/tool", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name, args }) });
-    if (!r.ok) throw 0;
-    return await r.json();
-  } catch { return null; }
+/* ---------- 版本切換 ---------- */
+function go(view) {
+  ["home", "elder", "staff"].forEach((v) => { $(v).hidden = v !== view; });
+  document.querySelectorAll(".switch [data-go]").forEach((b) => b.setAttribute("aria-pressed", b.dataset.go === view));
+  const want = view === "home" ? "" : "#" + view;
+  if (location.hash !== want) { try { history.replaceState(null, "", want || location.pathname); } catch (e) { /* 預覽環境 */ } }
+  window.scrollTo(0, 0);
+  if (view === "elder") renderElder();
+  if (view === "staff" && fanData) requestAnimationFrame(() => drawFan(...fanData));
 }
-async function detect() {
-  try {
-    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500);
-    const r = await fetch("/api/tool", { signal: ctl.signal });
-    LIVE = r.ok && (await r.json()).ok === true;
-  } catch { LIVE = false; }
-  if (LIVE) {
-    try { AGENT = (await (await fetch("/api/agent")).json()).online === true; } catch { AGENT = false; }
-  }
-  const m = $("mode");
-  m.classList.toggle("live", LIVE);
-  m.querySelector("span").textContent = LIVE ? (AGENT ? "即時計算＋Bedrock" : "即時計算（AI 離線）") : "離線 Demo 資料";
-}
+document.querySelectorAll("[data-go]").forEach((b) => b.addEventListener("click", () => go(b.dataset.go)));
+$("toHome").addEventListener("click", () => go("home"));
+window.addEventListener("hashchange", () => { const h = location.hash.slice(1); go(h === "elder" || h === "staff" ? h : "home"); });
 
-/* 分頁 */
-const tabs = [...document.querySelectorAll('[role="tab"]')];
-tabs.forEach((t, i) => {
-  t.addEventListener("click", () => select(i));
-  t.addEventListener("keydown", (e) => {
-    if (e.key === "ArrowRight") { select((i + 1) % tabs.length); tabs[(i + 1) % tabs.length].focus(); }
-    if (e.key === "ArrowLeft") { select((i + tabs.length - 1) % tabs.length); tabs[(i + tabs.length - 1) % tabs.length].focus(); }
-  });
+/* ================= 長輩版 ================= */
+const E = { deposit: null, fund: null, bond: null, monthly: null, years: null, keepHome: null };
+const MONEY_PICKS = [0, 500, 1000, 3000, 5000];
+const Q = [
+  { key: "deposit", type: "money", q: "您在銀行的存款，大約有多少？", help: "臺幣、外幣定存都算。不確定的話，抓個大概就好。" },
+  { key: "fund", type: "money", q: "基金、股票這些投資，大約有多少？", help: "沒有的話，直接選「沒有／0」。" },
+  { key: "bond", type: "money", q: "債券或其他理財商品，大約有多少？", help: "沒有的話，直接選「沒有／0」。" },
+  { key: "monthly", type: "choice", q: "如果以後需要有人照顧，每個月想準備多少錢？", help: "包含看護、醫療和生活費。之後可以和理專再調整。",
+    options: [[50000, "每月 5 萬"], [80000, "每月 8 萬"], [120000, "每月 12 萬"], [200000, "每月 20 萬"], [300000, "每月 30 萬"]] },
+  { key: "years", type: "choice", q: "希望這筆照顧費，至少能用幾年？", help: "年數越長，需要準備的錢越多。",
+    options: [[5, "5 年"], [10, "10 年"], [15, "15 年"], [20, "20 年"]] },
+  { key: "keepHome", type: "choice", q: "現在住的房子，要一直留著自己住嗎？", help: "這題只是了解您的想法，不會影響房子。",
+    options: [[true, "要，留著自己住"], [false, "不一定，之後可以出租"]] },
+];
+let eIdx = 0, eDraft = 0;
+$("eSize").addEventListener("click", () => {
+  const on = $("elder").classList.toggle("xl");
+  $("eSize").setAttribute("aria-pressed", on);
+  $("eSize").textContent = on ? "字小一點" : "字再大一點";
 });
-function select(i) {
-  tabs.forEach((t, j) => { t.setAttribute("aria-selected", i === j); $(t.getAttribute("aria-controls")).hidden = i !== j; });
+function setProg(n, total, label) { $("eProg").style.width = `${(n / total) * 100}%`; $("eStep").textContent = label; }
+function renderElder() {
+  const total = Q.length + 2;
+  if (eIdx < Q.length) {
+    const x = Q[eIdx];
+    setProg(eIdx + 1, total, `第 ${eIdx + 1} 題，共 ${Q.length} 題`);
+    let body = `<h2 class="e-q" tabindex="-1" id="eHead">${esc(x.q)}</h2><p class="e-help">${esc(x.help)}</p>`;
+    if (x.type === "money") {
+      eDraft = E[x.key] ?? 0;
+      body += `<div class="stepper"><button type="button" id="eMinus" aria-label="減少 100 萬">−</button>
+        <output id="eVal" class="num" aria-live="polite">${eDraft.toLocaleString()} 萬</output>
+        <button type="button" id="ePlus" aria-label="增加 100 萬">＋</button></div>
+        <p class="e-help" style="margin:10px 0 0">按一次＋或−，增減 100 萬。也可以直接選：</p>
+        <div class="picks">${MONEY_PICKS.map((v) => `<button type="button" data-v="${v}" aria-pressed="${v === eDraft}">${v === 0 ? "沒有／0" : v.toLocaleString() + " 萬"}</button>`).join("")}</div>`;
+    } else {
+      body += `<div class="choices">${x.options.map(([v, t], i) => `<button type="button" data-i="${i}" aria-pressed="${E[x.key] === v}">${esc(t)}</button>`).join("")}</div>`;
+    }
+    body += `<p class="warn" id="eWarn" role="alert"></p><div class="nav"><button class="back" type="button" id="eBack">${eIdx === 0 ? "回首頁" : "上一步"}</button><button class="go" type="button" id="eNext">下一步</button></div>`;
+    $("eBody").innerHTML = body;
+    if (x.type === "money") {
+      const show = () => { $("eVal").textContent = `${eDraft.toLocaleString()} 萬`; $("eBody").querySelectorAll(".picks button").forEach((b) => b.setAttribute("aria-pressed", +b.dataset.v === eDraft)); };
+      $("eMinus").onclick = () => { eDraft = Math.max(0, eDraft - 100); $("eWarn").textContent = ""; show(); };
+      $("ePlus").onclick = () => { if (eDraft >= 100000) { $("eWarn").textContent = "金額已經很大了，請和理專當面確認。"; return; } eDraft += 100; show(); };
+      $("eBody").querySelector(".picks").onclick = (e) => { const b = e.target.closest("button"); if (b) { eDraft = +b.dataset.v; $("eWarn").textContent = ""; show(); } };
+    } else {
+      $("eBody").querySelector(".choices").onclick = (e) => {
+        const b = e.target.closest("button"); if (!b) return;
+        E[x.key] = x.options[+b.dataset.i][0];
+        $("eBody").querySelectorAll(".choices button").forEach((c) => c.setAttribute("aria-pressed", c === b));
+        $("eWarn").textContent = "";
+      };
+    }
+    $("eBack").onclick = () => { if (eIdx === 0) go("home"); else { eIdx--; renderElder(); } };
+    $("eNext").onclick = () => {
+      if (x.type === "money") E[x.key] = eDraft;
+      else if (E[x.key] === null) { $("eWarn").textContent = "請先點選一個答案，再按「下一步」。"; return; }
+      if (eIdx === 2 && E.deposit + E.fund + E.bond === 0) { $("eWarn").textContent = "存款、投資、債券都是 0，沒辦法試算。請回上一步確認，或直接請理專協助。"; return; }
+      eIdx++; renderElder();
+    };
+  } else if (eIdx === Q.length) {
+    setProg(Q.length + 1, total, "最後確認");
+    const lbl = (k) => { const q = Q.find((y) => y.key === k); return q.options.find(([v]) => v === E[k])[1]; };
+    const rows = [["存款", `${E.deposit.toLocaleString()} 萬`, 0], ["基金、股票", `${E.fund.toLocaleString()} 萬`, 1], ["債券等", `${E.bond.toLocaleString()} 萬`, 2],
+      ["每月照顧費", lbl("monthly"), 3], ["準備年數", lbl("years"), 4], ["房子", lbl("keepHome"), 5]];
+    $("eBody").innerHTML = `<h2 class="e-q" tabindex="-1" id="eHead">請確認您填的內容</h2><p class="e-help">有填錯的地方，按「修改」回到那一題。</p>
+      <ul class="review">${rows.map(([k, v, i]) => `<li><span>${k}：<b>${esc(v)}</b></span><button type="button" data-i="${i}">修改</button></li>`).join("")}</ul>
+      <div class="nav"><button class="back" type="button" id="eBack">上一步</button><button class="go" type="button" id="eNext">看試算結果</button></div>`;
+    $("eBody").querySelector(".review").onclick = (e) => { const b = e.target.closest("button"); if (b) { eIdx = +b.dataset.i; renderElder(); } };
+    $("eBack").onclick = () => { eIdx--; renderElder(); };
+    $("eNext").onclick = () => { eIdx++; renderElder(); };
+  } else {
+    setProg(total, total, "試算結果");
+    const r = WB.plan(elderClient(), { care_monthly: E.monthly, care_years: E.years, keep_home: E.keepHome }, {}, "unknown", AS_OF, false);
+    const on = Math.round(r.simulation.success_prob * 100);
+    const head = r.met
+      ? `建議把 <b>${wan(r.trust_total)}</b> 放進華南的安養信託。<br>這樣大約有 <b>${on}%</b> 的機會，可以每月付 ${wan(E.monthly)}、付滿 ${E.years} 年。`
+      : `您目前的存款和投資，全部放進信託，大約只有 <b>${on}%</b> 的機會付滿 ${E.years} 年。<br>理專可以幫您一起調整，例如每月金額或年數。`;
+    $("eBody").innerHTML = `<h2 class="e-q" tabindex="-1" id="eHead">試算結果</h2><p class="answer">${head}</p>
+      <div class="dots" role="img" aria-label="100 種未來裡，有 ${on} 種錢夠用">${Array.from({ length: 100 }, (_, i) => `<i class="${i < on ? "on" : ""}"></i>`).join("")}</div>
+      <p class="dots-cap">每一個點是一種未來的市場狀況。綠點代表錢夠用。</p>
+      <h3 style="margin-bottom:8px">這代表什麼？</h3>
+      <ul class="plain">
+        <li>錢放在華南的信託裡，<b>專款專用</b>，別人不能隨便領走。</li>
+        <li>萬一以後您沒辦法自己處理，信託還是會<b>每月撥付照顧費</b>，家人不用先墊錢。</li>
+        ${r.fund > 0 ? `<li>其中 ${wan(r.fund)} 放在基金，<b>不用先賣掉</b>，可以直接轉進信託繼續投資。</li>` : ""}
+      </ul>
+      <div class="nav"><button class="back" type="button" id="eBack">重新填寫</button><button class="go" type="button" id="eNext">請理專幫我看</button></div>
+      <p class="e-help" style="margin-top:16px">按「請理專幫我看」，理專會在同一台平板上看到您的資料，和您當面確認。</p>`;
+    $("eBack").onclick = () => { Object.keys(E).forEach((k) => (E[k] = null)); eIdx = 0; renderElder(); };
+    $("eNext").onclick = () => { $("sPreset").value = "elder"; loadPreset("elder"); go("staff"); runPlan(); };
+  }
+  const h = $("eHead"); if (h) h.focus({ preventScroll: true });
+}
+function elderClient() {
+  const a = [];
+  const add = (id, name, kind, v) => { if (v > 0) a.push({ id, name, kind, market_value: v * 1e4, taxable_value: v * 1e4, institution: "華南銀行", in_trust: false, liquid: true }); };
+  add("E1", "存款", "deposit", E.deposit); add("E2", "基金、股票", "fund", E.fund); add("E3", "債券等", "foreign_bond", E.bond);
+  return { id: "E", name: "長輩自填", family: { spouse: false, children: 0 }, assets: a, liabilities: 0, policies: [], gifts: [],
+    wishes: { monthly_care_budget: E.monthly || 0, voluntary_guardian: null, trust_supervisor: null, designated_contacts: [] } };
 }
 
-/* 畫面一 */
-const CLS = { "依約運作": "st-ok", "可維持": "st-keep", "凍結成長": "st-slow" };
-const cls = (s) => CLS[s] || "st-block";
-async function renderStress() {
-  const f = +$("fund").value, d = +$("dep").value;
-  $("fundOut").textContent = wan(f); $("depOut").textContent = wan(d);
-  const res = (await api("incapacity_stress_test", { move_to_trust: { A2: f, A1: d } })) || S.stress[`${f}|${d}`];
-  const bar = $("bar");
-  bar.innerHTML = res.assets.map((a) => `
-    <div class="seg ${cls(a.status)}" style="--w:${a.market_value};--share:${(a.market_value / res.total_value).toFixed(4)}" title="${esc(a.asset)}：${esc(a.status)}">
-      <div class="n">${esc(a.asset)}</div><div class="s">${esc(a.status)}</div><div class="v num">${wan(a.market_value)}</div>
-    </div>`).join("");
-  const ok = res.total_value - res.affected_value;
-  const adv = res.family_advance_needed;
-  $("verdict").innerHTML = ok === 0
-    ? `能照他意思運作的：<em>0 元</em>。<br>法院宣告監護要等 ${esc(res.guardianship_wait_months)}，這段時間家屬要先墊 <em>${wan(adv.low)}–${wan(adv.high)}</em> 照護費。`
-    : `能照他意思運作的：<b>${big(ok)}</b>（${Math.round((1 - res.affected_share) * 100)}%）。<br>` +
-      (res.care_funded_by_trust ? `照護費由信託每月撥付，家屬<b>不用先墊錢</b>。` : `信託還不夠支付一年照護費，家屬仍需先墊 <em>${wan(adv.low)}–${wan(adv.high)}</em>。`);
-  $("reasons").innerHTML = res.assets.map((a) => `
-    <li><b>${esc(a.asset)}</b><span>${esc(a.reason)}</span></li>`).join("");
+/* ================= 行員版：方案設計 ================= */
+let staffBase = null;
+const tabs = [...document.querySelectorAll("#staff [role=tab]")];
+tabs.forEach((t) => t.addEventListener("click", () => {
+  tabs.forEach((x) => { x.setAttribute("aria-selected", x === t); $(x.dataset.tab).hidden = x !== t; });
+  if (t.dataset.tab === "tPlan" && fanData) requestAnimationFrame(() => drawFan(...fanData));
+}));
+function assetRow(a) {
+  return `<tr><td><input aria-label="名稱" value="${esc(a.name)}" data-k="name"></td>
+    <td><select aria-label="類別" data-k="kind">${Object.entries(KIND).map(([k, v]) => `<option value="${k}" ${k === a.kind ? "selected" : ""}>${v}</option>`).join("")}</select></td>
+    <td><input aria-label="市值（萬）" type="number" min="0" step="10" value="${a.market_value / 1e4}" data-k="mv" class="num"></td>
+    <td><input aria-label="課稅價值（萬）" type="number" min="0" step="10" value="${a.taxable_value / 1e4}" data-k="tv" class="num"></td>
+    <td class="x"><button type="button" aria-label="刪除這筆資產">×</button></td></tr>`;
 }
-$("fund").addEventListener("input", renderStress);
-$("dep").addEventListener("input", renderStress);
+function loadPreset(p) {
+  let c, goals = {};
+  if (p === "lin") { c = JSON.parse(JSON.stringify(S.client)); $("sHealth").value = "early_cognitive"; $("srcNote").textContent = "林先生（虛構示範客戶）"; }
+  else if (p === "elder") {
+    if (E.monthly === null) { $("sErr").textContent = "還沒有長輩版的填寫資料，已改為載入示範客戶。"; $("sPreset").value = "lin"; return loadPreset("lin"); }
+    c = elderClient(); $("sHealth").value = "unknown"; $("srcNote").textContent = "來自長輩版（請當面確認家庭、保單與不動產）";
+    goals = { care_monthly: E.monthly, care_years: E.years, keep_home: E.keepHome };
+  } else {
+    c = { family: { spouse: false, children: 0 }, assets: [{ id: "B1", name: "存款", kind: "deposit", market_value: 0, taxable_value: 0 }], liabilities: 0, policies: [], gifts: [], wishes: { monthly_care_budget: 100000 } };
+    $("sHealth").value = "unknown"; $("srcNote").textContent = "空白客戶";
+  }
+  staffBase = c;
+  $("sSpouse").value = c.family.spouse ? "1" : "0"; $("sKids").value = c.family.children; $("sDebt").value = c.liabilities / 1e4;
+  $("sAssets").innerHTML = c.assets.map(assetRow).join("");
+  const g = { ...WB.DEFAULT_GOALS, care_monthly: c.wishes.monthly_care_budget || WB.DEFAULT_GOALS.care_monthly, ...goals };
+  $("gMonthly").value = g.care_monthly / 1e4; $("gYears").value = g.care_years; $("gProb").value = Math.round(g.success_target * 100);
+  $("gBuf").value = g.cash_buffer_months; $("gHome").value = g.keep_home ? "1" : "0";
+  const a = WB.DEFAULT_ASSUMPTIONS, f = (v) => +(v * 100).toFixed(2);
+  $("aInf").value = f(a.care_inflation); $("aRet").value = f(a.fund_return); $("aVol").value = f(a.fund_vol);
+  $("aCash").value = f(a.cash_return); $("aTrust").value = f(a.trust_fee_rate); $("aFund").value = f(a.fund_fee_rate);
+  checkAssets(); $("sRes").hidden = true; $("sEmpty").hidden = false; lastPlan = null; fanData = null;
+}
+$("sPreset").addEventListener("change", (e) => { $("sErr").textContent = ""; loadPreset(e.target.value); });
+$("sAdd").addEventListener("click", () => { $("sAssets").insertAdjacentHTML("beforeend", assetRow({ name: "新資產", kind: "deposit", market_value: 0, taxable_value: 0 })); checkAssets(); });
+$("sAssets").addEventListener("click", (e) => { if (e.target.closest(".x button")) { e.target.closest("tr").remove(); checkAssets(); } });
+$("sAssets").addEventListener("input", (e) => {
+  const tr = e.target.closest("tr");
+  if (e.target.dataset.k === "mv" && tr.querySelector("[data-k=kind]").value !== "real_estate") tr.querySelector("[data-k=tv]").value = e.target.value;
+  checkAssets();
+});
+$("sAssets").addEventListener("change", checkAssets);
+function checkAssets() {
+  const rows = [...$("sAssets").querySelectorAll("tr")];
+  const re = rows.some((tr) => tr.querySelector("[data-k=kind]").value === "real_estate" && +tr.querySelector("[data-k=mv]").value > 0
+    && +tr.querySelector("[data-k=tv]").value === +tr.querySelector("[data-k=mv]").value);
+  $("sAssetHint").textContent = re ? "不動產的課稅價值請填公告現值或評定標準價格，通常低於市價。" : "";
+}
+function readStaff() {
+  const errs = [], num = (id) => Number($(id).value);
+  const rows = [...$("sAssets").querySelectorAll("tr")];
+  const assets = rows.map((tr, i) => {
+    const v = (k) => tr.querySelector(`[data-k=${k}]`).value;
+    const mv = Number(v("mv")) * 1e4, tv = Number(v("tv")) * 1e4;
+    if (!(mv >= 0) || !(tv >= 0) || v("mv") === "" || v("tv") === "") errs.push(`第 ${i + 1} 筆資產的金額需為 0 以上的數字`);
+    return { id: `S${i + 1}`, name: v("name").trim() || `資產 ${i + 1}`, kind: v("kind"), market_value: Math.max(0, mv) || 0, taxable_value: Math.max(0, tv) || 0, institution: "華南銀行", in_trust: false, liquid: true };
+  });
+  if (!assets.some((a) => ["deposit", "fund", "foreign_bond"].includes(a.kind) && a.market_value > 0)) errs.push("至少需要一筆大於 0 的存款、基金或外國債券，才能規劃信託");
+  const m = num("gMonthly"), y = num("gYears"), p = num("gProb"), kids = num("sKids"), buf = num("gBuf");
+  if (!(m >= 1 && m <= 500)) errs.push("每月照護費請填 1 到 500 萬");
+  if (!(y >= 1 && y <= 25 && Number.isInteger(y))) errs.push("年數請填 1 到 25 的整數");
+  if (!(p >= 50 && p <= 99)) errs.push("達成機率請填 50 到 99");
+  if (!(buf >= 0 && buf <= 60)) errs.push("信託內現金月數請填 0 到 60");
+  if (!(kids >= 0 && kids <= 15 && Number.isInteger(kids))) errs.push("子女人數請填 0 到 15 的整數");
+  const ass = { aInf: [0, 10], aRet: [-5, 15], aVol: [0, 40], aCash: [0, 5], aTrust: [0, 3], aFund: [0, 3] };
+  for (const [id, [lo, hi]] of Object.entries(ass)) { const v = num(id); if ($(id).value === "" || !(v >= lo && v <= hi)) errs.push(`「${$(id).previousElementSibling.firstChild.textContent}」請填 ${lo} 到 ${hi}`); }
+  const client = { ...staffBase, family: { ...staffBase.family, spouse: $("sSpouse").value === "1", children: kids }, assets, liabilities: Math.max(0, num("sDebt") || 0) * 1e4,
+    wishes: { ...staffBase.wishes, monthly_care_budget: m * 1e4 } };
+  const goals = { care_monthly: m * 1e4, care_years: y, success_target: p / 100, cash_buffer_months: buf, keep_home: $("gHome").value === "1" };
+  const pct = (id) => num(id) / 100;
+  const assumptions = { care_inflation: pct("aInf"), fund_return: pct("aRet"), fund_vol: pct("aVol"), cash_return: pct("aCash"), trust_fee_rate: pct("aTrust"), fund_fee_rate: pct("aFund") };
+  return { errs, client, goals, assumptions, health: $("sHealth").value };
+}
+let lastPlan = null, fanData = null;
+$("sForm").addEventListener("submit", (e) => { e.preventDefault(); runPlan(); });
+function runPlan() {
+  const { errs, client, goals, assumptions, health } = readStaff();
+  $("sErr").textContent = errs.join("；");
+  if (errs.length) return;
+  const r = WB.plan(client, goals, assumptions, health, AS_OF, true);
+  lastPlan = { r, client, goals };
+  $("sEmpty").hidden = true; $("sRes").hidden = false;
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  $("sTrace").innerHTML = "";
+  r.trace.forEach((t, i) => setTimeout(() => {
+    $("sTrace").insertAdjacentHTML("beforeend", `<li class="new"><code>${esc(t.tool)}</code><span>${esc(t.msg)}</span></li>`);
+  }, reduce ? 0 : i * 260));
+  const sim = r.simulation, g = r.goals;
+  $("sVerdict").innerHTML = r.met
+    ? `建議 <b>好好安養信託 ${wan(r.trust_total)}</b>：現金 ${wan(r.cash)}、基金直接轉入 ${wan(r.fund)}${r.reserve ? `、預留稅源 ${wan(r.reserve)}` : ""}。每月 ${wan(g.care_monthly)} 的照護費，撐滿 ${g.care_years} 年的機率 <b>${pc(sim.success_prob)}</b>。`
+    : `可用的存款、基金與債券全部放入，撐滿 ${g.care_years} 年的機率只有 <em>${pc(sim.success_prob)}</em>，未達 ${pc(g.success_target)}。建議與客戶討論降低每月金額、縮短年數，或評估不動產信託。`;
+  const H = r.assumptions.horizon_years;
+  $("sKpis").innerHTML = [["期初所需本金（現值）", wan(r.need_pv)], ["建議信託金額", wan(r.trust_total)], [`撐滿 ${g.care_years} 年機率`, pc(sim.success_prob)],
+    ["中位數可撐年數", sim.median_years >= H ? `${H} 年以上` : `${sim.median_years} 年`],
+    ["失能時受限資產", `${pc(r.stress_before.affected_share)} → ${pc(r.stress_after.affected_share)}`]]
+    .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  $("sFigCap").textContent = `模擬 ${r.assumptions.sims.toLocaleString()} 種市場情境`;
+  fanData = [sim.bands, g.care_years];
+  requestAnimationFrame(() => drawFan(...fanData));
+  $("sProd").innerHTML = r.products.map((p) => `<tr><td>${esc(p.product)}</td><td>${esc(p.detail)}</td><td class="n num">${p.amount ? wan(p.amount) : "—"}</td></tr>`).join("");
+  const bar = (st) => {
+    const cls = { "依約運作": "c-ok", "可維持": "c-keep", "凍結成長": "c-slow" };
+    return `<div class="sbar">${st.assets.map((a) => `<i class="${cls[a.status] || "c-block"}" style="width:${st.total_value ? (a.market_value / st.total_value) * 100 : 0}%" title="${esc(a.asset)}：${esc(a.status)}"></i>`).join("")}</div>`;
+  };
+  const adv = r.stress_before.family_advance_needed;
+  $("sStress").innerHTML = `<div style="font-size:.85rem">沒有規劃：${pc(r.stress_before.affected_share)} 的資產受限</div>${bar(r.stress_before)}
+    <div style="font-size:.85rem">照建議放入信託：${pc(r.stress_after.affected_share)} 受限</div>${bar(r.stress_after)}
+    <p class="cap">沒有規劃時，等待監護宣告常需 3–6 個月以上${adv.high ? `，家屬需先墊 ${wan(adv.low)}–${wan(adv.high)} 照護費` : ""}。</p>`;
+  const t = r.tax;
+  $("sTax").innerHTML = [["遺產稅估算", wan(t.estate_tax)], ["保守情境（高風險保單計入）", wan(t.estate_tax_conservative)], ["低風險保單可領保險金", wan(t.safe_insurance_cash)],
+    ["稅源缺口", t.gap ? wan(t.gap) : "無"]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
+  $("sLint").innerHTML = `<p class="cap" style="margin:8px 0">${esc(t.how)}</p>` + t.lint.map((l) => `<div class="risk">${esc(l.policy)}：風險 <b class="${l.risk}">${l.risk}</b>${l.flags.length ? `<br><small>${esc(l.flags.join("、"))}</small>` : ""}</div>`).join("")
+    + t.gifts.map((x) => `<div class="risk">${esc(x.gift)}<br><small>${esc(x.warning)}</small></div>`).join("");
+  const v = r.revenue;
+  $("sRev").innerHTML = [["新增信託資產", wan(v.trust_aum)], ["其中基金（不用贖回，留在華南）", wan(v.fund_aum_in_trust)],
+    [`信託管理費（${(v.assumptions.trust_fee_rate * 100).toFixed(2)}%／年）`, `${wan(v.trust_fee)}／年`],
+    [`基金收益（${(v.assumptions.fund_fee_rate * 100).toFixed(2)}%／年）`, `${wan(v.fund_fee)}／年`], ["合計", `<b>${wan(v.total_annual)}／年</b>`]]
+    .map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join("");
+}
+function drawFan(bands, target) {
+  const fig = $("sFig"), svg = fig.querySelector("svg"), W = fig.clientWidth, H = fig.clientHeight;
+  if (!W || !bands) return;
+  const L = 64, Rr = 16, T = 14, B = 34, iw = W - L - Rr, ih = H - T - B, n = bands.length - 1;
+  const maxV = Math.max(1, ...bands.map((b) => b.p90)) * 1.05;
+  const x = (yr) => L + (yr / n) * iw, y = (v) => T + ih - (v / maxV) * ih;
+  const area = bands.map((b) => `${x(b.year)},${y(b.p90)}`).join(" ") + " " + [...bands].reverse().map((b) => `${x(b.year)},${y(b.p10)}`).join(" ");
+  const line = bands.map((b) => `${x(b.year)},${y(b.p50)}`).join(" ");
+  const step = W < 520 ? 10 : 5, ticksX = []; for (let i = 0; i <= n; i += step) ticksX.push(i);
+  const ticksY = [0, 0.25, 0.5, 0.75, 1].map((f) => (maxV / 1.05) * f);
+  const tx = Math.min(x(target) + 6, W - 70);
+  svg.innerHTML = ticksY.map((v) => `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--ink-2)">${big(v)}</text>`).join("")
+    + ticksX.map((t) => `<text x="${x(t)}" y="${H - 12}" text-anchor="${t === n ? "end" : t === 0 ? "start" : "middle"}" font-size="12" fill="var(--ink-2)">第 ${t} 年</text>`).join("")
+    + `<polygon points="${area}" fill="var(--ink)" fill-opacity=".12"/><polyline points="${line}" fill="none" stroke="var(--jade)" stroke-width="2.5"/>`
+    + `<line x1="${x(target)}" x2="${x(target)}" y1="${T}" y2="${T + ih}" stroke="var(--brick)" stroke-dasharray="5 4" stroke-width="1.5"/>`
+    + `<text x="${tx}" y="${T + 14}" font-size="12" fill="var(--brick)">目標 ${target} 年</text>`;
+}
+const ro = new ResizeObserver(() => { if (fanData) drawFan(...fanData); }); ro.observe($("sFig"));
+$("sPrint").addEventListener("click", () => { try { window.print(); } catch (e) { /* 預覽環境不支援列印 */ } });
 
-/* 畫面二 */
+/* ================= 行員版：失能啟動流程 ================= */
+const ROLE = { trust_supervisor: "信託監察人", designated_contact: "指定聯絡人", bank_trust_officer: "銀行信託專員" };
+const STATE_TXT = { PLANNED: "規劃完成，待命中", CARE_CHECK: "關懷確認", VERIFYING: "等待確認", ACTIVATED: "計畫已啟動", DECEASED: "傳承交棒" };
 const STEPS = [
   { k: "none", d: "清醒時", t: "簽好信託、意定監護，指定三位聯絡人" },
   { k: "behavior_only", d: "12/2", t: "一筆 450 萬匯給從沒出現過的收款人" },
@@ -340,103 +642,64 @@ const STEPS = [
   { k: "activated", d: "12/4", t: "長女、信託監察人、信託專員完成確認" },
   { k: "deceased", d: "2027/3/1", t: "林先生過世" },
 ];
-const STATE_TXT = { PLANNED: "規劃完成，待命中", CARE_CHECK: "關懷確認", VERIFYING: "等待確認", ACTIVATED: "計畫已啟動", DECEASED: "傳承交棒" };
 let step = 0;
-async function renderStep() {
-  $("timeline").innerHTML = STEPS.map((s, i) => `
-    <li class="${i < step ? "done" : i === step ? "now" : ""}"><span class="dot"></span>
-      <button data-i="${i}" aria-current="${i === step ? "step" : "false"}"><div class="d">${esc(s.d)}</div><div class="t">${esc(s.t)}</div></button></li>`).join("");
-  const r = (await api("trigger_verify", { scenario: STEPS[step].k })) || S.triggers[STEPS[step].k];
-  const dcs = r.decision;
-  $("stateLine").innerHTML = `<span class="state ${dcs.state}">${STATE_TXT[dcs.state] || dcs.state}</span>`;
-  $("stateWhy").textContent = dcs.reasons.join("；");
-  $("missing").innerHTML = dcs.missing.map((m) => {
-    const role = Object.keys(ROLE).find((k) => m.startsWith(k));
-    return `<li>${esc(role ? m.replace(role, ROLE[role]) : m)}</li>`;
-  }).join("");
-  $("signals").innerHTML = STEPS[step].k === "behavior_only"
-    ? S.behavior.signals.map((s) => `<div class="signal"><b>${esc(s.transaction.date)}　${esc(s.transaction.payee)}　${s.transaction.amount.toLocaleString()} 元</b><br>${esc(s.reasons.join("、"))}<br>→ ${esc(s.action)}</div>`).join("")
-    : "";
-  $("tasks").innerHTML = r.execution_plan.map((t) => `<li><span class="who">${esc(t.owner)}</span><span>${esc(t.task)}</span><span class="need">待審核</span></li>`).join("");
-  $("next").disabled = step === STEPS.length - 1;
-  $("tryOut").innerHTML = "";
+function renderStep() {
+  $("timeline").innerHTML = STEPS.map((s, i) => `<li class="${i < step ? "done" : i === step ? "now" : ""}"><span class="dot"></span><button type="button" data-i="${i}" aria-current="${i === step ? "step" : "false"}"><div class="d">${esc(s.d)}</div><div class="t">${esc(s.t)}</div></button></li>`).join("");
+  const r = S.triggers[STEPS[step].k], d = r.decision;
+  $("stateLine").innerHTML = `<span class="state ${d.state}">${STATE_TXT[d.state]}</span>`;
+  $("stateWhy").textContent = d.reasons.join("；");
+  $("missing").innerHTML = d.missing.map((m) => { const k = Object.keys(ROLE).find((x) => m.startsWith(x)); return `<li>${esc(k ? m.replace(k, ROLE[k]) : m)}</li>`; }).join("");
+  $("signals").innerHTML = STEPS[step].k === "behavior_only" ? S.behavior.signals.map((s) => `<div class="risk"><b>${esc(s.transaction.date)} ${esc(s.transaction.payee)} ${s.transaction.amount.toLocaleString()} 元</b><br>${esc(s.reasons.join("、"))} → ${esc(s.action)}</div>`).join("") : "";
+  $("tasks").innerHTML = r.execution_plan.map((t) => `<li><span style="color:var(--ink-2)">${esc(t.owner)}</span><span>${esc(t.task)}</span><span class="need">待審核</span></li>`).join("");
+  $("next").disabled = step === STEPS.length - 1; $("tryOut").innerHTML = "";
 }
 $("timeline").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) { step = +b.dataset.i; renderStep(); } });
 $("next").addEventListener("click", () => { if (step < STEPS.length - 1) { step++; renderStep(); } });
-$("try").addEventListener("click", async (e) => {
+$("try").addEventListener("click", (e) => {
   const b = e.target.closest("button"); if (!b) return;
-  const a = b.dataset.a, t = b.dataset.t === "1";
-  const r = (await api("check_action", { action: a, incapacitated: true, in_trust: t })) || S.actions[`${a}|${+t}`];
+  const r = WB.checkAction(b.dataset.a, true, b.dataset.t === "1");
   $("tryOut").innerHTML = `<div class="result ${r.allowed ? "yes" : "no"}"><b>${r.allowed ? "可以" : "不行"}</b>：${esc(r.reason)}${r.ref ? `<br><small>依據：${esc(r.ref)}</small>` : ""}</div>`;
 });
 
-/* 畫面三 */
-function renderDesk() {
-  const c = S.client, total = c.assets.reduce((s, a) => s + a.market_value, 0);
-  const kv = (rows) => rows.map(([k, v]) => `<dt>${esc(k)}</dt><dd>${v}</dd>`).join("");
-  $("profile").innerHTML = kv([
-    ["資產總市值", big(total)], ["負債", wan(c.liabilities)],
-    ["家庭", `配偶、子女 ${c.family.children} 人`], ["意定監護人", esc(c.wishes.voluntary_guardian)],
-    ["信託監察人", esc(c.wishes.trust_supervisor)], ["每月照護預算", wan(c.wishes.monthly_care_budget)],
-  ]);
-  const t = S.estate.estate_tax, l = S.estate.liquidity, cv = S.estate.conservative;
-  $("tax").innerHTML = kv([
-    ["遺產總額（課稅價值）", wan(t.gross_estate)], ["併入 2 年內贈與", wan(t.deemed_gifts_added)],
-    ["課稅淨額", wan(t.net_taxable)], ["估算遺產稅", `<b>${wan(t.tax)}</b>`],
-    ["保守情境再增加", wan(cv.extra_tax)], ["繼承人可領保險金", wan(l.insurance_cash_to_heirs)],
-    ["稅源", l.covered ? "足夠" : `缺 ${wan(l.gap)}`],
-  ]);
-  $("lint").innerHTML = S.lint.policies.map((p) => `<div class="risk">${esc(p.policy)}：風險 <b class="${p.risk}">${p.risk}</b>${p.flags.length ? `<br><small>${esc(p.flags.join("、"))}</small>` : ""}</div>`).join("")
-    + S.lint.gifts.map((g) => `<div class="risk">${esc(g.gift)}<br><small>${esc(g.warning)}</small></div>`).join("");
-}
-
-const QA = [
-  { q: "如果他明天失能，會發生什麼事？", tools: ["incapacity_stress_test"], a: () => {
-      const r = S.stress["0|0"], p = S.stress["40000000|10000000"];
-      return `沒有事先規劃的話，${big(r.affected_value)} 全部會受限：基金和債券不能再投資，自住房屋要法院許可才能處分，公司股權的接班安排也會停擺。等待監護宣告要 ${r.guardianship_wait_months}，家屬要先墊 ${wan(r.family_advance_needed.low)}–${wan(r.family_advance_needed.high)} 照護費。\n\n如果清醒時先把 4,000 萬基金和 1,000 萬存款放進信託，受限比例會降到 ${Math.round(p.affected_share * 100)}%，照護費改由信託支付。`; } },
-  { q: "遺產稅大概多少？稅源夠不夠？", tools: ["estate_tax_estimate"], a: () => {
-      const t = S.estate.estate_tax, l = S.estate.liquidity, cv = S.estate.conservative;
-      return `假設 2027 年 3 月過世，依 2026 年稅率估算遺產稅約 ${wan(t.tax)}，邊際稅率 ${Math.round(t.marginal_rate * 100)}%。其中已併入 2 年內贈與長子的 ${wan(t.deemed_gifts_added)}。\n\n繼承人可以直接領 ${wan(l.insurance_cash_to_heirs)} 保險金，${l.covered ? "足以繳稅" : `還缺 ${wan(l.gap)}`}。保守情境：躉繳保單若被依實質課稅計入遺產，稅額再增加約 ${wan(cv.extra_tax)}。\n\n以上需由會計師確認。`; } },
-  { q: "他的保單和贈與有稅務風險嗎？", tools: ["tax_risk_lint"], a: () =>
-      S.lint.policies.map((p) => `${p.policy}：風險${p.risk}${p.flags.length ? `（${p.flags.join("、")}）` : ""}`).join("\n")
-      + "\n" + S.lint.gifts.map((g) => `${g.gift}：${g.warning}`).join("\n")
-      + "\n\n建議清醒時就跟會計師討論，避免繼承時被補稅。" },
-  { q: "失能後可以把錢贈與子女節稅嗎？", tools: ["check_action"], a: () => {
-      const r = S.actions["gift|0"];
-      return `不行。${r.reason}。\n\n節稅與傳承安排要在清醒時做完；失能後只能依當初簽好的信託和意定監護執行。依據：${r.ref}。`; } },
-  { q: "最近有需要關懷的交易嗎？", tools: ["behavior_scan"], a: () =>
-      S.behavior.signals.map((s) => `${s.transaction.date} 匯給「${s.transaction.payee}」${s.transaction.amount.toLocaleString()} 元：${s.reasons.join("、")}。`).join("\n")
-      + "\n\n這只會啟動關懷確認並通知所有指定聯絡人，不會阻擋本人，也不會啟動計畫。系統只跟他自己過去的習慣比，不看年齡。" },
-];
+/* ================= 行員版：AI 助理 ================= */
+let AGENT = false;
 function say(who, text, tools) {
-  const el = document.createElement("div");
-  el.className = `msg ${who}`;
-  el.innerHTML = esc(text) + (tools && tools.length ? `<div class="tools">呼叫工具：${tools.map((t) => `<code>${esc(t)}</code>`).join(" ")}</div>` : "");
-  $("log").appendChild(el); $("log").scrollTop = $("log").scrollHeight;
+  const el = document.createElement("div"); el.className = `msg ${who}`;
+  el.innerHTML = esc(text) + (tools && tools.length ? `<div class="tools">呼叫工具：${tools.map(esc).join("、")}</div>` : "");
+  $("log").appendChild(el); $("log").scrollTop = $("log").scrollHeight; return el;
 }
-$("chips").innerHTML = QA.map((x, i) => `<button data-i="${i}">${esc(x.q)}</button>`).join("");
+const need = () => { if (!lastPlan) runPlan(); return lastPlan; };
+const QA = [
+  { q: "這個方案的金額是怎麼算出來的？", a: () => need().r.trace.map((t, i) => `${i + 1}. ${t.msg}`).join("\n"), tools: () => [...new Set(need().r.trace.map((t) => t.tool))] },
+  { q: "稅源夠不夠？要不要加保險？", a: () => { const t = need().r.tax; return `遺產稅估算 ${wan(t.estate_tax)}，保守情境 ${wan(t.estate_tax_conservative)}；低風險保單可領 ${wan(t.safe_insurance_cash)}，缺口 ${t.gap ? wan(t.gap) : "0"}。\n${t.how}\n\n稅務結論需會計師確認。`; }, tools: () => ["tax_source_plan", "tax_risk_lint"] },
+  { q: "客戶失能後，哪些事還能做？", a: () => ["gift", "new_fund_purchase", "buy_insurance", "sell_real_estate"].map((k) => { const x = WB.checkAction(k, true, false); return `${{ gift: "贈與節稅", new_fund_purchase: "申購基金", buy_insurance: "新投保", sell_real_estate: "賣自住房屋" }[k]}：${x.allowed ? "可以" : "不行"}，${x.reason}`; }).join("\n") + "\n信託內基金：可以，依信託契約由受託人運用。", tools: () => ["check_action"] },
+];
+$("chips").innerHTML = QA.map((x, i) => `<button type="button" data-i="${i}">${esc(x.q)}</button>`).join("");
 $("chips").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return;
-  const x = QA[+b.dataset.i]; say("me", x.q); say("ai", x.a(), x.tools);
+  const b = e.target.closest("button"); if (!b) return; const x = QA[+b.dataset.i]; say("me", x.q);
+  if (!need()) { say("ai", "方案設計的資料還有錯誤，請先回「方案設計」修正。"); return; }
+  say("ai", x.a(), x.tools());
 });
 $("ask").addEventListener("submit", async (e) => {
-  e.preventDefault();
-  const q = $("q").value.trim(); if (!q) return;
-  $("q").value = ""; say("me", q);
-  if (!AGENT) { say("ai", "目前是離線模式，請先點上面的問題。接上 Amazon Bedrock 之後就能自由提問。"); return; }
-  say("ai", "分析中…");
-  const pending = $("log").lastChild;
+  e.preventDefault(); const q = $("q").value.trim(); if (!q) return; $("q").value = ""; say("me", q);
+  if (!AGENT) { say("ai", "AI 自由提問需要連上 Amazon Bedrock，目前未開通。可以先點上面的問題，答案由計算引擎產生。"); return; }
+  const p = say("ai", "Agent 正在呼叫工具試算…");
   try {
     const r = await (await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: q }) })).json();
-    pending.remove();
-    if (r.error) throw new Error(r.error);
-    say("ai", r.answer, (r.trace || []).map((t) => t.tool));
-  } catch (err) { pending.remove(); say("ai", `AI 暫時無法回應（${err.message}）。可以先點上面的問題，用離線資料回答。`); }
+    p.remove(); if (r.error) throw new Error(r.error); say("ai", r.answer, (r.trace || []).map((t) => t.tool));
+  } catch (err) { p.remove(); say("ai", `AI 暫時無法回應（${err.message}）。可以先點上面的問題。`); }
 });
-say("ai", "我是 WillBridge。點下面的問題，看我怎麼幫理專準備林先生的會談。");
+(async () => {
+  try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500); AGENT = (await (await fetch("/api/agent", { signal: ctl.signal })).json()).online === true; } catch (e) { AGENT = false; }
+  $("aiMode").textContent = AGENT ? "已連上 Amazon Bedrock" : "Bedrock 未開通，使用計算引擎回答";
+})();
+say("ai", "我是 WillBridge 助理。點下面的問題，或先在「方案設計」跑一次規劃。");
 
-renderStress(); renderStep(); renderDesk();
-detect().then(() => { if (LIVE) { renderStress(); } });
+/* ---------- 啟動 ---------- */
+loadPreset("lin"); renderStep();
+const h0 = location.hash.slice(1);
+go(h0 === "elder" || h0 === "staff" ? h0 : "home");
+}
 </script>
 </body>
 </html>

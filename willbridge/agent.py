@@ -18,7 +18,8 @@ from .models import Client, TriggerEvent, Approval
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-SYSTEM_PROMPT = """你是 WillBridge AI，協助華南銀行理專與信託專員，替客戶在清醒時規劃「失能但仍在世」期間的財產與傳承安排。
+SYSTEM_PROMPT = """你是 WillBridge AI，華南銀行理專的信託方案設計助理。客戶多為確診認知退化初期、仍有意思能力的高資產長者。
+你的工作：依客戶目標呼叫 plan_trust 等工具，試算信託本金、現金流、稅源與失能風險，並把結果對應到華南現有產品（安養信託、好好安養信託、保險金信託、以租養老信託、指定聯絡人）。
 規則：
 1. 所有金額、稅額、狀態一律呼叫工具取得，不可自行計算或猜測。
 2. 不以年齡判斷客戶是否失能；不從交易推論任何疾病。
@@ -27,6 +28,14 @@ SYSTEM_PROMPT = """你是 WillBridge AI，協助華南銀行理專與信託專�
 5. 所有執行項目都標示為「待人員審核」。用繁體中文回答，簡潔、口語。"""
 
 TOOL_SPECS = [
+    {"toolSpec": {"name": "plan_trust",
+                  "description": "目標導向規劃：依每月照護費、年數與達成機率，反覆試算信託本金與配置，產出華南產品組合、稅源與銀行收益。回傳 trace 為每一步試算紀錄。",
+                  "inputSchema": {"json": {"type": "object", "properties": {
+                      "care_monthly": {"type": "number", "description": "失能後每月照護與生活費（元，今日幣值）"},
+                      "care_years": {"type": "number", "description": "希望撐的年數"},
+                      "success_target": {"type": "number", "description": "希望達成的機率，例如 0.9"},
+                      "keep_home": {"type": "boolean"},
+                      "health": {"type": "string", "enum": ["healthy", "early_cognitive", "unknown"]}}}}}},
     {"toolSpec": {"name": "incapacity_stress_test",
                   "description": "模擬客戶明天失能：每項資產受到的限制、受影響比例、等待監護期間家屬須墊付的費用。",
                   "inputSchema": {"json": {"type": "object", "properties": {
@@ -72,6 +81,12 @@ def scenario_events(name: str) -> tuple[list[TriggerEvent], list[Approval]]:
 
 def dispatch(name: str, args: dict) -> dict:
     c = load_client()
+    if name == "plan_trust":
+        from .planning import plan
+        goals = {k: args[k] for k in ("care_monthly", "care_years", "success_target", "keep_home") if k in args}
+        r = plan(c, goals=goals, health=args.get("health", "early_cognitive"), assumptions={"sims": 500})
+        r["simulation"] = {k: v for k, v in r["simulation"].items() if k != "bands"}
+        return r
     if name == "incapacity_stress_test":
         if args.get("move_to_trust"):
             moves = {k: int(v) for k, v in args["move_to_trust"].items()}
