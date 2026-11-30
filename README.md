@@ -21,6 +21,20 @@ python -m willbridge.demo        # 跑完整情境：壓力測試 → 稅務自�
 python -m unittest -v            # 11 個測試
 ```
 
+## 展示網站（Vercel）
+
+```bash
+python scripts/dev_server.py     # 本機預覽 http://localhost:8000
+python scripts/build_snapshot.py # 改了引擎或 data/ 之後重產離線資料
+```
+
+部署：在 Vercel 匯入這個 GitHub repo，Framework 選 Other，其他保持預設，按 Deploy。之後每次 push 到 main 都會自動更新。
+
+- `public/`：前端（三個畫面：如果明天失能、啟動流程、理專工作台）
+- `api/tool.py`：計算引擎 API；`api/agent.py`：Bedrock Agent API
+- 網站右上角會顯示模式：API 不通時自動改用 `public/snapshot.js` 的離線資料，現場網路不穩也能 Demo
+- 要開啟 AI 自由提問：在 Vercel 的 Environment Variables 設定 `BEDROCK_MODEL_ID`、`AWS_REGION`、`AWS_ACCESS_KEY_ID`、`AWS_SECRET_ACCESS_KEY`（臨時憑證另加 `AWS_SESSION_TOKEN`）
+
 ## 接上 Amazon Bedrock
 
 ```bash

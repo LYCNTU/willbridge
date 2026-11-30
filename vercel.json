@@ -1,0 +1,9 @@
+{
+  "outputDirectory": "public",
+  "functions": {
+    "api/*.py": {
+      "includeFiles": "{willbridge,data}/**",
+      "maxDuration": 60
+    }
+  }
+}

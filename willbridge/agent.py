@@ -30,7 +30,8 @@ TOOL_SPECS = [
     {"toolSpec": {"name": "incapacity_stress_test",
                   "description": "模擬客戶明天失能：每項資產受到的限制、受影響比例、等待監護期間家屬須墊付的費用。",
                   "inputSchema": {"json": {"type": "object", "properties": {
-                      "with_plan": {"type": "boolean", "description": "是否套用清醒時的信託規劃"}}}}}},
+                      "with_plan": {"type": "boolean", "description": "是否套用清醒時的信託規劃"},
+                      "move_to_trust": {"type": "object", "description": "自訂放入信託的金額，資產 id -> 元，例如 {\"A2\": 40000000}"}}}}}},
     {"toolSpec": {"name": "estate_tax_estimate",
                   "description": "依 2026 年稅率估算遺產稅，並檢查保險金是否足以預留稅源。",
                   "inputSchema": {"json": {"type": "object", "properties": {
@@ -72,6 +73,9 @@ def scenario_events(name: str) -> tuple[list[TriggerEvent], list[Approval]]:
 def dispatch(name: str, args: dict) -> dict:
     c = load_client()
     if name == "incapacity_stress_test":
+        if args.get("move_to_trust"):
+            moves = {k: int(v) for k, v in args["move_to_trust"].items()}
+            return incapacity.stress_test(incapacity.apply_plan(c, moves))
         return incapacity.stress_test(planned_client(c) if args.get("with_plan") else c)
     if name == "estate_tax_estimate":
         d = date.fromisoformat(args["death_date"]) if args.get("death_date") else date.today()
@@ -96,7 +100,7 @@ def dispatch(name: str, args: dict) -> dict:
     return {"error": f"unknown tool {name}"}
 
 
-def run(user_message: str, max_turns: int = 8) -> str:
+def run(user_message: str, max_turns: int = 8, trace: list | None = None) -> str:
     import boto3  # 僅在呼叫 Bedrock 時需要
     client = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "us-east-1"))
     model_id = os.environ["BEDROCK_MODEL_ID"]
@@ -113,6 +117,8 @@ def run(user_message: str, max_turns: int = 8) -> str:
             if "toolUse" in block:
                 tu = block["toolUse"]
                 out = dispatch(tu["name"], tu.get("input", {}))
+                if trace is not None:
+                    trace.append({"tool": tu["name"], "input": tu.get("input", {})})
                 results.append({"toolResult": {"toolUseId": tu["toolUseId"], "content": [{"json": out}]}})
         messages.append({"role": "user", "content": results})
     return "（已達最大回合數）"
