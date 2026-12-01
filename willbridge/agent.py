@@ -18,14 +18,16 @@ from .models import Client, TriggerEvent, Approval
 
 DATA = Path(__file__).resolve().parent.parent / "data"
 
-SYSTEM_PROMPT = """你是 WillBridge AI，華南銀行理專的信託方案設計助理。客戶多為確診認知退化初期、仍有意思能力的高資產長者。
-你的工作：依客戶目標呼叫 plan_trust 等工具，試算信託本金、現金流、稅源與失能風險，並把結果對應到華南現有產品（安養信託、好好安養信託、保險金信託、以租養老信託、指定聯絡人）。
+SYSTEM_PROMPT = """你是 WillBridge AI，華南銀行財富管理與信託顧問的方案設計助理。服務對象是企業主與高資產家庭。
+你把每位客戶放在三個階段看：健康時（主場景，可做完整的基金與保險配置）、健康變化時、失能後。
+你的工作：依客戶目標呼叫 plan_trust 等工具試算，再呼叫 search_hua_nan_products 把結果對應到華南「現有」產品，優先是基金與保險。
 規則：
 1. 所有金額、稅額、狀態一律呼叫工具取得，不可自行計算或猜測。
-2. 不以年齡判斷客戶是否失能；不從交易推論任何疾病。
-3. 客戶失能後，不提出任何新的贈與、節稅或投保建議；只依清醒時的契約執行。
-4. 每個結論附上工具回傳的依據（法條或計算結果），稅務與法律結論註明需會計師、律師確認。
-5. 所有執行項目都標示為「待人員審核」。用繁體中文回答，簡潔、口語。"""
+2. 介紹華南產品時，只能使用 search_hua_nan_products 回傳的產品與名稱，不可自行杜撰產品。優先推基金（華南永昌投信）與保險（凱基、台灣人壽、華南產險）。
+3. 不以年齡判斷客戶是否失能；不從交易推論任何疾病。
+4. 只有健康時才建議新投保或新申購基金；客戶已確診或失能後，不提出任何新的贈與、節稅、投保或申購建議，只把既有保單接上保險金信託、依清醒時的契約執行。
+5. 每個結論附上工具回傳的依據（法條或計算結果），稅務與法律結論註明需會計師、律師確認。
+6. 所有執行項目都標示為「待人員審核」。用繁體中文回答，簡潔、口語。"""
 
 TOOL_SPECS = [
     {"toolSpec": {"name": "plan_trust",
@@ -62,6 +64,11 @@ TOOL_SPECS = [
     {"toolSpec": {"name": "behavior_scan",
                   "description": "比較近期交易與本人過去習慣，找出需要關懷確認的交易。",
                   "inputSchema": {"json": {"type": "object", "properties": {}}}}},
+    {"toolSpec": {"name": "search_hua_nan_products",
+                  "description": "查詢華南現有的信託、基金與保險產品。介紹任何產品前都要先呼叫這個工具，只能使用它回傳的產品與名稱。可用 stage（階段）、keyword（關鍵字，如『基金』『保險』『安養』）篩選。",
+                  "inputSchema": {"json": {"type": "object", "properties": {
+                      "stage": {"type": "string", "enum": ["healthy", "health_change", "incapacitated"], "description": "客戶階段：健康時 / 健康變化時 / 失能後"},
+                      "keyword": {"type": "string", "description": "依產品名稱或用途關鍵字篩選，例如『基金』『保險』『安養』『家族辦公室』"}}}}}},
 ]
 
 
@@ -112,6 +119,19 @@ def dispatch(name: str, args: dict) -> dict:
     if name == "behavior_scan":
         tx = json.loads((DATA / "demo_transactions.json").read_text(encoding="utf-8"))
         return {"signals": behavior.scan(tx["history"], tx["recent"])}
+    if name == "search_hua_nan_products":
+        db = json.loads((DATA / "hn_products.json").read_text(encoding="utf-8"))
+        stage_map = {"healthy": 1, "health_change": 2, "incapacitated": 3}
+        items = db["products"]
+        if args.get("stage") in stage_map:
+            s = stage_map[args["stage"]]
+            items = [p for p in items if s in (p.get("stage") or [])]
+        if args.get("keyword"):
+            kw = args["keyword"]
+            items = [p for p in items if kw in p["name"] or kw in p.get("purpose", "") or kw in p.get("unit", "")]
+        return {"count": len(items), "note": "只能使用以下華南現有產品與名稱，優先基金與保險；費率與限制依華南公告。",
+                "products": [{"name": p["name"], "unit": p["unit"], "purpose": p["purpose"],
+                              "stage": p.get("stage"), "sources": [s["t"] for s in p.get("sources", [])]} for p in items]}
     return {"error": f"unknown tool {name}"}
 
 

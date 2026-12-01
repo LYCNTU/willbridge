@@ -1,0 +1,25 @@
+{
+  "id": "C-0002",
+  "name": "陳先生（虛構）",
+  "family": {"spouse": true, "children": 3, "parents": 0, "disabled_dependents": 0},
+  "assets": [
+    {"id": "A1", "name": "臺幣存款", "kind": "deposit", "market_value": 90000000, "taxable_value": 90000000, "liquid": true},
+    {"id": "A2", "name": "基金組合", "kind": "fund", "market_value": 5000000, "taxable_value": 5000000, "liquid": true},
+    {"id": "A3", "name": "自住不動產", "kind": "real_estate", "market_value": 60000000, "taxable_value": 30000000, "institution": "—"},
+    {"id": "A4", "name": "未上市公司股權", "kind": "private_equity", "market_value": 150000000, "taxable_value": 150000000, "institution": "—"}
+  ],
+  "liabilities": 0,
+  "policies": [
+    {"id": "P1", "name": "定期壽險（期繳）", "sum_assured": 5000000, "premium_paid": 1200000, "single_premium": false,
+     "issue_date": "2008-05-01", "insured_age_at_issue": 40, "ill_at_issue": false, "financed_by_loan": false,
+     "beneficiaries": ["配偶"]}
+  ],
+  "gifts": [],
+  "wishes": {
+    "monthly_care_budget": 250000,
+    "voluntary_guardian": "配偶",
+    "designated_contacts": ["配偶", "長女"],
+    "business_succession": "還沒決定接班人",
+    "notes": "希望在家照護；想先把錢和公司的事安排好"
+  }
+}

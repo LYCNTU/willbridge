@@ -99,6 +99,8 @@ header.top { display: flex; align-items: center; justify-content: space-between;
 .mhead h2 { font-size: 1.35rem; margin: 0; } .mhead p { margin: 4px 0 0; color: var(--ink-2); font-size: .9rem; }
 .mhead .kpis { margin: 0; }
 .mgrid { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.fplan { display: grid; gap: 12px; } .fseg h4 { margin: 0 0 6px; font-size: .95rem; }
+.mcontrib .kpis div { border-left-color: var(--brick); }
 .mgrid > div > .card + .card, .mgrid > div > details { margin-top: 14px; }
 .ev { width: 100%; border-collapse: collapse; font-size: .86rem; }
 .ev th { text-align: left; font-weight: 400; color: var(--ink-2); font-size: .76rem; padding: 4px 6px; border-bottom: 1px solid var(--line); }
@@ -463,7 +465,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
           <h3>客戶<small id="srcNote">林董，65 歲，ＯＯ精密創辦人（虛構示範客戶）</small></h3>
           <div class="grid2">
             <div class="f"><label for="sPreset">載入資料</label>
-              <select id="sPreset"><option value="lin">示範：林董（企業主）</option><option value="elder">長輩版填寫的資料</option><option value="agent">Agent 建檔的資料</option><option value="blank">空白客戶</option></select></div>
+              <select id="sPreset"><option value="lin">示範：林董（已確診，第三階段）</option><option value="chen">示範：陳董（健康企業主，第一階段）</option><option value="elder">長輩版填寫的資料</option><option value="agent">Agent 建檔的資料</option><option value="blank">空白客戶</option></select></div>
             <div class="f"><label for="sHealth">健康狀態</label>
               <select id="sHealth"><option value="early_cognitive">已確診認知退化初期</option><option value="healthy">健康</option><option value="unknown">尚未確認</option></select></div>
             <div class="f"><label for="sSpouse">配偶</label><select id="sSpouse"><option value="1">有</option><option value="0">無</option></select></div>
@@ -549,9 +551,11 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
     <div class="mgrid">
       <div>
         <div class="card"><h3>人生事件壓力測試<small>沿用方案設計的試算，數字會跟著客戶資料變</small></h3><div id="mEvents"></div></div>
+        <div class="card"><h3>基金與保險配置<small>這位客戶的錢，具體要放進華南哪些基金與保險</small></h3><div id="mFund"></div></div>
         <div class="card"><h3>需求、華南服務與承接單位<small>勾選要轉介的項目</small></h3><div id="mNeeds"></div></div>
       </div>
       <div>
+        <div class="card mcontrib"><h3>這位客戶對華南的貢獻<small id="mContribN"></small></h3><div id="mContrib"></div></div>
         <div class="card mtodo"><h3>轉介待辦<small id="mTodoN"></small></h3><div id="mTodo"></div>
           <label class="mconsent"><input type="checkbox" id="mOk"> 已向客戶說明並取得同意，將必要資料提供給承接單位</label>
           <button type="button" class="btn dark" id="mSend" disabled>建立轉介（示範，不會送出）</button>
@@ -618,6 +622,8 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 <script>
 {
 const WB = window.WB, S = window.WB_SNAPSHOT;
+// 健康企業主（第一階段）示範客戶：存款多、稅源有缺口，可展示新申購基金＋美元利變壽險
+const CHEN = {"id":"C-0002","name":"陳先生（虛構）","family":{"spouse":true,"children":3,"parents":0,"disabled_dependents":0},"assets":[{"id":"A1","name":"臺幣存款","kind":"deposit","market_value":90000000,"taxable_value":90000000,"liquid":true},{"id":"A2","name":"基金組合","kind":"fund","market_value":5000000,"taxable_value":5000000,"liquid":true},{"id":"A3","name":"自住不動產","kind":"real_estate","market_value":60000000,"taxable_value":30000000,"institution":"—"},{"id":"A4","name":"未上市公司股權","kind":"private_equity","market_value":150000000,"taxable_value":150000000,"institution":"—"}],"liabilities":0,"policies":[{"id":"P1","name":"定期壽險（期繳）","sum_assured":5000000,"premium_paid":1200000,"single_premium":false,"issue_date":"2008-05-01","insured_age_at_issue":40,"ill_at_issue":false,"financed_by_loan":false,"beneficiaries":["配偶"]}],"gifts":[],"wishes":{"monthly_care_budget":250000,"voluntary_guardian":"配偶","designated_contacts":["配偶","長女"],"business_succession":"還沒決定接班人","notes":"希望在家照護；想先把錢和公司的事安排好"}};
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const wan = (x) => `${Math.round(x / 1e4).toLocaleString()} 萬`;
@@ -839,7 +845,7 @@ function renderLead(r) {
   box.innerHTML = `<div class="lead"><h3 style="margin:0">留下聯絡方式</h3>
     <label class="t" for="cName">怎麼稱呼${C.who === "family" ? "您（家人）" : "您"}</label><input type="text" id="cName" autocomplete="name" placeholder="例如：林先生">
     <label class="t" for="cTel">手機或市話</label><input type="tel" id="cTel" autocomplete="tel" inputmode="tel" placeholder="例如：0912345678">
-    <label class="t">${C.who === "family" ? "長輩" : "您"}在銀行的存款與投資，大約多少？（用來安排合適的顧問）</label><div class="picks" id="cAsset">${["未滿 3,000 萬", "3,000 萬到 1 億", "1 億以上", "不想說"].map((t) => `<button type="button" aria-pressed="false">${t}</button>`).join("")}</div>
+    <label class="t">${C.who === "family" ? "長輩" : "您"}在各金融機構的投資資產（存款、基金、保險等），大約多少？（3,000 萬以上為高資產財管、1 億以上為私人銀行）</label><div class="picks" id="cAsset">${["未滿 3,000 萬", "3,000 萬到 1 億", "1 億以上", "不想說"].map((t) => `<button type="button" aria-pressed="false">${t}</button>`).join("")}</div>
     <label class="t">方便接電話的時段</label><div class="picks" id="cTime">${["上午", "下午", "晚上"].map((t) => `<button type="button" aria-pressed="false">${t}</button>`).join("")}</div>
     <label class="opt"><input type="checkbox" id="cOk"> 同意華南銀行的顧問為了照顧費與傳承規劃打電話給我</label>
     ${C.nhi ? `<label class="opt"><input type="checkbox" id="cShare"> 也同意把這次健保紀錄的「是／否」結果交給顧問，之後建檔時不用再跑醫院開證明（選填，可隨時撤回）</label>` : ""}
@@ -875,9 +881,23 @@ function renderMatch() {
   const key = JSON.stringify([client.assets.map((a) => a.market_value), health, r.trust_total]);
   if (key !== M.key) { M.key = key; M.sent = false; M.picked = new Set(m.needs.filter((n) => n.priority === "高").map((n) => n.key)); }
   const high = m.needs.filter((n) => n.priority === "高").length;
-  $("mHead").innerHTML = `<div><h2>${esc($("srcNote").textContent)}</h2><p>${m.profile.hnw ? "可投資資產 1 億以上，屬高資產客戶，由私人銀行顧問主責" : "可投資資產未達 1 億，由分行財富管理與信託部承接"}</p></div>
+  const tierTxt = m.profile.tier === "private_bank" ? `可投資資產淨值＋保險 ${big(m.profile.pb_assets)}（達 1 億），屬私人銀行客戶，由私人銀行顧問主責` : m.profile.tier === "wealth" ? `往來投資資產 ${big(m.profile.invest)}（達 3,000 萬），屬財富管理高資產客戶，由分行財富管理與信託部承接` : `往來投資資產 ${big(m.profile.invest)}（未達 3,000 萬），一般財管客戶`;
+  $("mHead").innerHTML = `<div><h2>${esc($("srcNote").textContent)}</h2><p>${tierTxt}</p></div>
     <div class="kpis num">${[["總資產", big(m.profile.total)], ["可動用的存款、基金、債券", `${big(m.profile.liquid)}（${pc(m.profile.liquid_share)}）`], ["未上市股權", m.profile.equity ? big(m.profile.equity) : "無"], ["待處理需求", `${m.needs.length} 項，高 ${high}`]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   $("mEvents").innerHTML = `<table class="ev"><thead><tr><th>情境</th><th>沒有規劃</th><th>照建議規劃後</th><th>風險</th></tr></thead><tbody>${ev.map((e) => `<tr><td><b>${esc(e.title)}</b><small>${esc(e.q)}</small></td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td><span class="pri ${e.risk}">${e.risk}</span></td></tr>`).join("")}</tbody></table>`;
+  // 基金與保險配置
+  const fp = MP.fundInsurancePlan(client, r, health);
+  $("mFund").innerHTML = `<div class="fplan"><div class="fseg"><h4>基金 ${wan(fp.fund)}</h4>
+    <p class="hint">既有基金轉入信託繼續投資 ${wan(fp.fromExisting)}；由存款新申購 <b>${wan(fp.newSub)}</b></p>
+    <table class="db"><tbody>${fp.funds.map((b) => `<tr><td>${esc(b.bucket)}</td><td style="text-align:right"><b>${wan(b.amount)}</b></td><td>${esc(b.product ? b.product.name : "—")}</td></tr>`).join("")}</tbody></table></div>
+    <div class="fseg"><h4>保險</h4>${fp.ins.length ? `<table class="db"><tbody>${fp.ins.map((i) => `<tr><td>${esc(i.action)}${i.alt ? `<br><small>（或 ${esc(i.alt.name)}）</small>` : ""}</td><td style="text-align:right">${i.amount ? wan(i.amount) : "—"}</td><td>${esc(i.product ? i.product.name : "")}</td></tr>`).join("")}</tbody></table>` : "<p class=hint>—</p>"}
+    ${fp.noNew ? `<p class="warn">${esc(fp.noNew)}</p>` : ""}</div></div>`;
+  // 這位客戶對華南的貢獻
+  const cc = MP.clientContribution(client, r, health);
+  $("mContribN").textContent = `首年約 ${wan(cc.new_first)}，其中基金＋保險 ${wan(cc.fund_insurance)}`;
+  $("mContrib").innerHTML = `<div class="kpis num"><div><span>首年新增收益</span><b>${wan(cc.new_first)}</b></div><div><span>其中基金＋保險</span><b>${wan(cc.fund_insurance)}</b></div><div><span>每年可續收</span><b>${wan(cc.new_recurring)}</b></div><div><span>既有資產保全（每年）</span><b>${wan(cc.kept)}</b></div></div>
+    <table class="db"><thead><tr><th>項目</th><th>基準</th><th style="text-align:right">估算收益</th><th>類別</th></tr></thead><tbody>${cc.rows.filter((x) => x.fee > 0).map((x) => `<tr><td>${esc(x.product)}</td><td>${x.unit === "張" ? x.base + " 張" : wan(x.base)}</td><td style="text-align:right"><b>${x.fee >= 1e4 ? wan(x.fee) : x.fee.toLocaleString() + " 元"}</b></td><td><small>${esc(x.kind)}</small></td></tr>`).join("")}</tbody></table>
+    <p class="hint">費率為示範假設（管理費 0.3%、基金通路費 0.5%、申購費 1%、壽險首年佣金 5%），實際依華南公告與個案。</p>`;
   $("mNeeds").innerHTML = m.needs.map((n) => `<div class="need-row"><input type="checkbox" data-k="${n.key}" aria-label="轉介：${esc(n.need)}" ${M.picked.has(n.key) ? "checked" : ""}>
     <div><h4><span class="pri ${n.priority}">${n.priority}</span>${esc(n.need)}</h4><div class="evd">依據：${esc(n.evidence)}</div>
     <div class="prods">${n.products.map((p) => `<span class="prod">${esc(p.name)}<br><small>${esc(p.unit)}</small></span>`).join("")}</div>
@@ -902,7 +922,7 @@ $("mSend").addEventListener("click", () => { M.sent = true; renderMatch(); });
 /* ================= 行員版：導入效益 ================= */
 const ROI_F = [["clients", "高資產客戶數（戶）", 1], ["coverage", "顧問用工作台服務的比例（%）", 100],
   ["trust_rate", "開安養信託的比例（%）", 100], ["avg_trust", "每戶信託金額（萬）", 1e-4], ["trust_fee_rate", "信託管理費率（%／年）", 100],
-  ["fund_share", "信託內基金比例（%）", 100], ["fund_fee_rate", "基金收益率（%／年）", 100],
+  ["fund_share", "信託內基金比例（%）", 100], ["new_fund_share", "其中由存款新申購的比例（%）", 100], ["fund_sub_fee", "基金申購手續費（%，首年）", 100], ["fund_fee_rate", "基金通路服務費（%／年）", 100],
   ["ins_trust_rate", "保險金信託比例（%）", 100], ["life_rate", "新買期繳壽險比例（%）", 100], ["avg_premium", "每戶年繳保費（萬）", 1e-4], ["life_commission", "首年佣金率（%）", 100],
   ["owner_share", "有公司股權的比例（%）", 100], ["fo_rate", "其中轉介家辦的比例（%）", 100], ["fo_fee", "家辦諮詢費每戶（萬）", 1e-4],
   ["minutes_saved", "每位客戶省下的建檔時間（分鐘）", 1], ["hourly_cost", "每小時人力成本（元）", 1]];
@@ -913,7 +933,7 @@ function renderROI() {
     $("rIn").addEventListener("input", (e) => { const k = e.target.dataset.k; if (!k) return; const v = parseFloat(e.target.value); if (!isNaN(v) && v >= 0) { ROI[k] = v / +e.target.dataset.f; renderROI(); } });
   }
   const o = MP.roi(ROI), sc = MP.scenarios(ROI);
-  $("rOut").innerHTML = [["新增收入", `${big(o.new_fee)}／年`], ["既有收入保全", `${big(o.kept_fee)}／年`], ["新增產品往來", `${o.accounts.toLocaleString()} 件`],
+  $("rOut").innerHTML = [["新增收入", `${big(o.new_fee)}／年`], ["其中基金＋保險", `${big(o.fund_ins)}（${pc(o.fund_ins_share)}）`], ["既有收入保全", `${big(o.kept_fee)}／年`], ["新增產品往來", `${o.accounts.toLocaleString()} 件`],
     ["新增信託資產", big(o.trust_aum)], ["接觸第二代客戶", `${o.heirs} 位`], ["省下的建檔工時", `${o.hours.toLocaleString()} 小時`]]
     .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
   $("rRows").innerHTML = `<table class="db"><thead><tr><th>華南產品</th><th>客戶數</th><th>規模</th><th>年收益</th><th>性質</th></tr></thead><tbody>${o.rows.map((r) => `<tr><td><b>${esc(r.product)}</b><br><small>${esc(r.unit)}｜${esc(r.basis)}</small></td><td>${r.n}</td><td>${r.scale ? `${esc(r.scale_label)} ${big(r.scale)}` : esc(r.scale_label)}</td><td>${r.fee ? big(r.fee) : "不估"}</td><td>${esc(r.kind)}</td></tr>`).join("")}</tbody></table>`;
@@ -939,7 +959,8 @@ function assetRow(a) {
 }
 function loadPreset(p) {
   let c, goals = {};
-  if (p === "lin") { c = JSON.parse(JSON.stringify(S.client)); $("sHealth").value = "early_cognitive"; $("srcNote").textContent = "林董，65 歲，ＯＯ精密創辦人（虛構示範客戶）"; }
+  if (p === "lin") { c = JSON.parse(JSON.stringify(S.client)); $("sHealth").value = "early_cognitive"; $("srcNote").textContent = "林董，65 歲，ＯＯ精密創辦人（已確診失智初期，虛構示範客戶）"; }
+  else if (p === "chen") { c = JSON.parse(JSON.stringify(CHEN)); $("sHealth").value = "healthy"; $("srcNote").textContent = "陳董，55 歲，健康企業主（存款多、有稅源缺口，虛構示範客戶）"; goals = { care_monthly: 250000, care_years: 20 }; }
   else if (p === "agent") {
     if (!ag.client) { $("sErr").textContent = "Agent 還沒有建檔資料，已改為載入示範客戶。"; $("sPreset").value = "lin"; return loadPreset("lin"); }
     c = JSON.parse(JSON.stringify(ag.client)); $("sHealth").value = ag.health; $("srcNote").textContent = "來自 Agent 建檔（請核對）"; goals = ag.goals;
@@ -1401,16 +1422,43 @@ async function finish() {
   ag.health = ans.health;
   ag.client = AG.buildClient(ag.profile, ans, ag.goals.care_monthly);
   await sleep(300);
+  // 判斷客戶目前在哪個階段
+  const s0 = addStep("判斷客戶目前所在階段", "stage_check");
+  const stageTxt = ag.health === "healthy" ? "第一階段（健康時）：主場景，可做基金與保險的完整配置" : ag.health === "early_cognitive" ? "第二／三階段（健康變化或已失能）：不新投保，以既有資產保全為主" : "階段尚未確認：先完成健康與資產核對";
+  s0.subs.push({ t: stageTxt, ok: ag.health === "healthy", w: ag.health === "early_cognitive" });
+  s0.state = "done"; drawSteps();
+  await sleep(300);
   const s4 = addStep("試算信託方案，未達標就加碼重算", "plan_trust");
   const r = WB.plan(ag.client, ag.goals, {}, ag.health, AS_OF, true);
   for (const t of r.trace) { await sleep(230); s4.subs.push({ t: `${t.tool}：${t.msg}` }); drawSteps(); }
   s4.state = "done"; drawSteps(); ag.plan = r;
+  await sleep(350);
+  // 人生事件壓力測試
+  const sS = addStep("人生事件壓力測試", "stress_test");
+  MP.lifeEvents(ag.client, r, ag.health, AS_OF).forEach((e) => sS.subs.push({ t: `${e.title}：${e.after}`, w: e.risk === "高" }));
+  sS.state = "done"; drawSteps();
   await sleep(350);
   const sM = addStep("辨識需求、媒合華南服務與承接單位", "match_products");
   ag.match = MP.match(ag.client, r, ag.health, ag.docs);
   ag.match.needs.forEach((n) => sM.subs.push({ t: `[${n.priority}] ${n.need} → ${n.products.map((p) => p.name).join("、")}（主責：${n.unit}）`, w: n.priority === "高" }));
   sM.subs.push({ t: `共 ${ag.match.needs.length} 項需求，涉及 ${ag.match.units.length} 個承接單位；到「需求媒合與轉介」頁勾選並建立轉介`, ok: true });
   sM.state = "done"; drawSteps();
+  await sleep(350);
+  // 基金與保險配置（華南產品）
+  const sF = addStep("配置華南基金與保險", "allocate_fund_insurance");
+  const fp = MP.fundInsurancePlan(ag.client, r, ag.health);
+  fp.funds.forEach((b) => b.amount > 0 && sF.subs.push({ t: `${b.bucket}：${wan(b.amount)} → ${b.product ? b.product.name : ""}` }));
+  if (fp.newSub > 0) sF.subs.push({ t: `其中由存款新申購基金 ${wan(fp.newSub)}`, ok: true });
+  fp.ins.forEach((i) => sF.subs.push({ t: `${i.action}${i.product ? "：" + i.product.name : ""}`, w: i.kind === "保額" }));
+  if (fp.noNew) sF.subs.push({ t: fp.noNew, w: true });
+  sF.state = "done"; drawSteps();
+  await sleep(350);
+  // 這位客戶對華南的貢獻
+  const sC = addStep("估算這位客戶對華南的貢獻", "client_contribution");
+  const cc = MP.clientContribution(ag.client, r, ag.health);
+  sC.subs.push({ t: `首年新增收益約 ${wan(cc.new_first)}，其中基金＋保險 ${wan(cc.fund_insurance)}`, ok: true });
+  sC.subs.push({ t: `每年可續收約 ${wan(cc.new_recurring)}；既有資產保全（每年）${wan(cc.kept)}` });
+  sC.state = "done"; drawSteps();
   await sleep(350);
   const s5 = addStep("法規與開辦檢核", "compliance_check");
   const ck = AG.checklist(ag.client, r, ag.health, ag.docs, [...ag.na], ag.issues);
