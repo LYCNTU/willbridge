@@ -568,6 +568,8 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
         <p class="hint">高資產客戶數取自華南金控 2026 年第三季法說會；其他都是假設，正式導入前需以華南內部資料校正。</p></div>
       <div>
         <div class="card"><h3>試算結果</h3><div class="kpis num" id="rOut"></div></div>
+        <div class="card"><h3>依華南產品拆開<small>新增與保全分開算</small></h3><div id="rRows"></div></div>
+        <div class="card"><h3>三種情境</h3><div id="rScen"></div></div>
         <div class="card"><h3>怎麼驗證</h3><ul class="plain" style="font-size:.9rem;margin:0">
           <li>先在 1 家分行、20 位高資產客戶試辦 3 個月</li>
           <li>比較試辦前後：每位客戶建檔與規劃時間、轉介件數、信託與保險轉換率、客戶留存</li>
@@ -898,19 +900,24 @@ $("mOk").addEventListener("change", () => { if (lastPlan) renderMatch(); });
 $("mSend").addEventListener("click", () => { M.sent = true; renderMatch(); });
 
 /* ================= 行員版：導入效益 ================= */
-const ROI_F = [["clients", "高資產客戶數（戶）", 1], ["coverage", "使用 WillBridge 的比例（%）", 100], ["conversion", "新增信託案件的轉換率（%）", 100],
-  ["avg_trust", "每案平均信託金額（萬）", 1e-4], ["trust_fee_rate", "信託管理費率（%／年）", 100], ["fund_share", "信託內基金比例（%）", 100],
-  ["fund_fee_rate", "基金收益率（%／年）", 100], ["minutes_saved", "每位客戶省下的建檔時間（分鐘）", 1], ["hourly_cost", "每小時人力成本（元）", 1]];
+const ROI_F = [["clients", "高資產客戶數（戶）", 1], ["coverage", "顧問用工作台服務的比例（%）", 100],
+  ["trust_rate", "開安養信託的比例（%）", 100], ["avg_trust", "每戶信託金額（萬）", 1e-4], ["trust_fee_rate", "信託管理費率（%／年）", 100],
+  ["fund_share", "信託內基金比例（%）", 100], ["fund_fee_rate", "基金收益率（%／年）", 100],
+  ["ins_trust_rate", "保險金信託比例（%）", 100], ["life_rate", "新買期繳壽險比例（%）", 100], ["avg_premium", "每戶年繳保費（萬）", 1e-4], ["life_commission", "首年佣金率（%）", 100],
+  ["owner_share", "有公司股權的比例（%）", 100], ["fo_rate", "其中轉介家辦的比例（%）", 100], ["fo_fee", "家辦諮詢費每戶（萬）", 1e-4],
+  ["minutes_saved", "每位客戶省下的建檔時間（分鐘）", 1], ["hourly_cost", "每小時人力成本（元）", 1]];
 const ROI = { ...MP.ROI_DEFAULTS };
 function renderROI() {
   if (!$("rIn").children.length) {
     $("rIn").innerHTML = ROI_F.map(([k, l, f]) => `<div class="f"><label for="r_${k}">${l}</label><input id="r_${k}" type="number" min="0" step="any" data-k="${k}" data-f="${f}" value="${+(ROI[k] * f).toFixed(4)}"></div>`).join("");
     $("rIn").addEventListener("input", (e) => { const k = e.target.dataset.k; if (!k) return; const v = parseFloat(e.target.value); if (!isNaN(v) && v >= 0) { ROI[k] = v / +e.target.dataset.f; renderROI(); } });
   }
-  const o = MP.roi(ROI);
-  $("rOut").innerHTML = [["使用的客戶", `${o.served.toLocaleString()} 戶`], ["新增信託案件", `${o.cases.toLocaleString()} 件`], ["新增信託資產", big(o.trust_aum)],
-    ["新增收入：信託管理費", `${big(o.new_fee)}／年`], ["既有收入保全：信託內基金", `${big(o.kept_aum)}，收益 ${big(o.kept_fee)}／年`], ["省下的建檔工時", `${o.hours.toLocaleString()} 小時`], ["工時價值", big(o.hour_value)]]
+  const o = MP.roi(ROI), sc = MP.scenarios(ROI);
+  $("rOut").innerHTML = [["新增收入", `${big(o.new_fee)}／年`], ["既有收入保全", `${big(o.kept_fee)}／年`], ["新增產品往來", `${o.accounts.toLocaleString()} 件`],
+    ["新增信託資產", big(o.trust_aum)], ["接觸第二代客戶", `${o.heirs} 位`], ["省下的建檔工時", `${o.hours.toLocaleString()} 小時`]]
     .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
+  $("rRows").innerHTML = `<table class="db"><thead><tr><th>華南產品</th><th>客戶數</th><th>規模</th><th>年收益</th><th>性質</th></tr></thead><tbody>${o.rows.map((r) => `<tr><td><b>${esc(r.product)}</b><br><small>${esc(r.unit)}｜${esc(r.basis)}</small></td><td>${r.n}</td><td>${r.scale ? `${esc(r.scale_label)} ${big(r.scale)}` : esc(r.scale_label)}</td><td>${r.fee ? big(r.fee) : "不估"}</td><td>${esc(r.kind)}</td></tr>`).join("")}</tbody></table>`;
+  $("rScen").innerHTML = `<table class="db"><thead><tr><th></th><th>保守</th><th>基本</th><th>樂觀</th></tr></thead><tbody>${[["服務客戶", (x) => `${x.served} 戶`], ["新增產品往來", (x) => `${x.accounts} 件`], ["新增收入／年", (x) => big(x.new_fee)], ["既有收入保全／年", (x) => big(x.kept_fee)], ["新增信託資產", (x) => big(x.trust_aum)]].map(([k, f]) => `<tr><td>${k}</td><td>${f(sc.low)}</td><td><b>${f(sc.base)}</b></td><td>${f(sc.high)}</td></tr>`).join("")}</tbody></table><p class="hint" style="margin:6px 0 0">保守：使用比例少 10 個百分點、各產品轉換率減半；樂觀：多 10 個百分點、轉換率 1.5 倍。</p>`;
 }
 
 /* ================= 行員版：方案設計 ================= */

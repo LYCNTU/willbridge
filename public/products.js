@@ -128,22 +128,48 @@
     ].map((x) => ({ ...x, liquid }));
   }
 
-  /* ---------- 4. 導入效益試算（全部是可調整的假設） ---------- */
-  const ROI_DEFAULTS = { clients: 3700, coverage: 0.3, conversion: 0.1, avg_trust: 50000000, trust_fee_rate: 0.003, fund_share: 0.9, fund_fee_rate: 0.005,
+  /* ---------- 4. 導入效益試算（全部是可調整的假設，依華南產品拆開） ---------- */
+  const ROI_DEFAULTS = { clients: 3700, coverage: 0.3,
+    trust_rate: 0.10, avg_trust: 50000000, trust_fee_rate: 0.003, fund_share: 0.9, fund_fee_rate: 0.005,
+    ins_trust_rate: 0.15, avg_insured: 20000000, ins_trust_setup: 5000,
+    life_rate: 0.08, avg_premium: 3000000, life_commission: 0.05,
+    owner_share: 0.4, fo_rate: 0.10, avg_equity: 50000000, fo_fee: 300000, heirs_per_family: 1.5,
     minutes_saved: 60, hourly_cost: 1000 };
   function roi(x = {}) {
     const a = { ...ROI_DEFAULTS, ...x };
     const served = Math.round(a.clients * a.coverage);
-    const cases = Math.round(served * a.conversion);
-    // 新增收入只算信託管理費；信託內基金若原本就在華南，算「既有收入保全」，不算新增
-    const new_per_case = Math.round(a.avg_trust * a.trust_fee_rate);
-    const kept_per_case = Math.round(a.avg_trust * a.fund_share * a.fund_fee_rate);
+    const n = (r) => Math.round(served * r);
+    const trustN = n(a.trust_rate), insN = n(a.ins_trust_rate), lifeN = n(a.life_rate), foN = n(a.owner_share * a.fo_rate);
+    const rows = [
+      { id: "care_trust", product: "安養信託（含預開型）", unit: "信託部", rate: a.trust_rate, n: trustN, scale: trustN * a.avg_trust, scale_label: "信託資產",
+        fee: Math.round(trustN * a.avg_trust * a.trust_fee_rate), kind: "新增", basis: `每戶 ${a.avg_trust / 1e4} 萬 × 管理費 ${a.trust_fee_rate * 100}%／年` },
+      { id: "fund_keep", product: "基金轉入信託繼續投資", unit: "財富管理部", rate: a.trust_rate, n: trustN, scale: Math.round(trustN * a.avg_trust * a.fund_share), scale_label: "基金規模",
+        fee: Math.round(trustN * a.avg_trust * a.fund_share * a.fund_fee_rate), kind: "保全", basis: `信託內 ${a.fund_share * 100}% 為基金 × ${a.fund_fee_rate * 100}%／年；原本就在華南，不算新增` },
+      { id: "ins_trust", product: "保險金信託", unit: "信託部", rate: a.ins_trust_rate, n: insN, scale: insN * a.avg_insured, scale_label: "保險金",
+        fee: insN * a.ins_trust_setup, kind: "新增（一次）", basis: `每戶保險金 ${a.avg_insured / 1e4} 萬；簽約費每件 ${a.ins_trust_setup.toLocaleString()} 元` },
+      { id: "life", product: "期繳壽險補稅源（限健康客戶）", unit: "財富管理部", rate: a.life_rate, n: lifeN, scale: lifeN * a.avg_premium, scale_label: "年繳保費",
+        fee: Math.round(lifeN * a.avg_premium * a.life_commission), kind: "新增（首年）", basis: `每戶年繳 ${a.avg_premium / 1e4} 萬 × 首年佣金 ${a.life_commission * 100}%` },
+      { id: "family_office", product: "家族辦公室、接班規劃", unit: "私人銀行", rate: a.owner_share * a.fo_rate, n: foN, scale: foN * a.avg_equity, scale_label: "股權",
+        fee: foN * a.fo_fee, kind: "新增", basis: `有公司股權者 ${a.owner_share * 100}% × 轉介 ${a.fo_rate * 100}%；諮詢費每戶 ${a.fo_fee / 1e4} 萬` },
+      { id: "sme", product: "企金營運週轉與授權安排", unit: "企業金融部", rate: a.owner_share * a.fo_rate, n: foN, scale: 0, scale_label: "既有授信",
+        fee: 0, kind: "保全", basis: "創辦人失能時授信不中斷；不估金額" },
+    ];
+    const sum = (f) => rows.filter(f).reduce((s, r) => s + r.fee, 0);
+    const new_fee = sum((r) => r.kind.startsWith("新增")), kept_fee = sum((r) => r.kind === "保全");
+    const accounts = trustN + insN + lifeN + foN;
+    const heirs = Math.round(foN * a.heirs_per_family);
     const hours = Math.round((served * a.minutes_saved) / 60);
-    return { a, served, cases, per_case: new_per_case + kept_per_case, new_fee: cases * new_per_case, kept_fee: cases * kept_per_case,
-      kept_aum: Math.round(cases * a.avg_trust * a.fund_share), annual_fee: cases * (new_per_case + kept_per_case), trust_aum: cases * a.avg_trust, hours, hour_value: hours * a.hourly_cost };
+    return { a, served, cases: trustN, rows, new_fee, kept_fee, kept_aum: rows[1].scale, trust_aum: rows[0].scale, accounts, heirs,
+      products_per_client: accounts / served, hours, hour_value: hours * a.hourly_cost,
+      new_trust_fee: rows[0].fee + rows[2].fee };
+  }
+  function scenarios(x = {}) {
+    const base = { ...ROI_DEFAULTS, ...x };
+    const k = (m, cov) => roi({ ...base, coverage: cov, trust_rate: base.trust_rate * m, ins_trust_rate: base.ins_trust_rate * m, life_rate: base.life_rate * m, fo_rate: base.fo_rate * m });
+    return { low: k(0.5, Math.max(base.coverage - 0.1, 0)), base: roi(base), high: k(1.5, Math.min(base.coverage + 0.1, 1)) };
   }
 
-  const api = { SRC, PRODUCTS, byId, match, lifeEvents, roi, ROI_DEFAULTS };
+  const api = { SRC, PRODUCTS, byId, match, lifeEvents, roi, scenarios, ROI_DEFAULTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBProducts = api;
 })(typeof window !== "undefined" ? window : globalThis);
