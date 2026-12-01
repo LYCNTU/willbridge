@@ -34,7 +34,26 @@
     hn_balanced: { t: "Yahoo 股市：華南永昌多重資產入息平衡基金（月配新台幣）", u: "https://tw.stock.yahoo.com/fund/F00000UMXN:FO/basic-info" },
     hn_009808: { t: "證交所 e添富：華南永昌台灣優選50 ETF（009808）", u: "https://www.twse.com.tw/zh/ETFortune/etfInfo/009808" },
     hn_nasdaq: { t: "證交所 e添富：華南永昌 NASDAQ 100 科技 ETF", u: "https://www.twse.com.tw/zh/ETFortune/newsDetail/8a8216d69d04cf46019d0a45da120027" },
+    fund_nav: { t: "華南銀行 財富管理－基金淨值查詢（摩根等境外基金淨值，淨值日 2026-11-30）", u: "https://www.hncb.com.tw/wps/portal/HNCB/wealth/invest/fund/funds_inquiry" },
+    fund_channel: { t: "華南銀行 基金通路報酬揭露：代銷國內外各系列基金（01摩根、008/8B華南永昌、014凱基、016/8S貝萊德、035/8Z富邦等）", u: "https://www.hncb.com.tw/wps/portal/HNCB/wealth/invest/fund/funds_inquiry" },
+    ins_online: { t: "華南銀行 保險專區－商品介紹（小額終身壽險、定期壽險、年金險樂活人生、傷害/旅行平安險、健康險）", u: "https://www.hncb.com.tw/wps/portal/HNCB/wealth/insurance/online_insurance/InsuranceRecommend" },
+    trust_fee: { t: "華南銀行 特定金錢信託業務共通性費用收費標準：餘額證明、印鑑變更/掛失、對帳單補發、調閱影印 目前暫不收費", u: "https://www.hncb.com.tw/wps/portal/HNCB/wealth/invest/fund/funds_inquiry" },
   };
+  // 真實華南代銷基金（摘自華南基金淨值查詢與通路報酬揭露；淨值日 2026-11-30，美元匯率 32.95）。桶別：income 收益月配｜bond 穩健債券｜growth 成長股票｜etf 國內 ETF
+  const HN_FUNDS = [
+    { code: "01G2", name: "摩根亞太入息基金－美元Ｆ月派息", bucket: "income", ccy: "USD", nav: 98.73, fee: 0.015 },
+    { code: "0192", name: "摩根多重收益基金－美元對沖Ａ月派息", bucket: "income", ccy: "USD", nav: 124.85, fee: 0.015 },
+    { code: "01G7", name: "摩根環球債券收益基金－美元Ａ月派息", bucket: "income", ccy: "USD", nav: 7.41, fee: 0.015 },
+    { code: "01C1", name: "摩根環球策略債券基金－美元Ａ累計", bucket: "bond", ccy: "USD", nav: 131.86, fee: 0.015 },
+    { code: "0183", name: "摩根環球企業債券基金－美元Ａ累計", bucket: "bond", ccy: "USD", nav: 20.36, fee: 0.015 },
+    { code: "01H9", name: "摩根美國科技基金－美元Ａ累積", bucket: "growth", ccy: "USD", nav: 127.93, fee: 0.02 },
+    { code: "01K8", name: "摩根環球智選基金－美元Ａ累計", bucket: "growth", ccy: "USD", nav: 611.21, fee: 0.02 },
+    { code: "01I7", name: "摩根基金－全球成長基金美元Ａ累計", bucket: "growth", ccy: "USD", nav: 35.05, fee: 0.02 },
+    { code: "009808", name: "華南永昌台灣優選50 ETF", bucket: "etf", ccy: "TWD", nav: null, fee: 0.001425 },
+    { code: "00981A", name: "華南永昌 NASDAQ 100 科技 ETF", bucket: "etf", ccy: "TWD", nav: null, fee: 0.001425 },
+    { code: "TWD-bal", name: "華南永昌多重資產入息平衡基金（月配新台幣）", bucket: "income", ccy: "TWD", nav: null, fee: 0.015 },
+  ];
+  const FX = { USD: 32.95, TWD: 1, EUR: 35.975, AUD: 21.839, JPY: 0.207, HKD: 4.216 };
   // stage：1 健康時｜2 健康出現變化｜3 失能之後（依既有契約執行）
   const P = (id, o) => ({ id, fee: "依契約，待華南確認", stage: [1, 2], ...o });
   const PRODUCTS = [
@@ -156,6 +175,19 @@
   }
 
   /* ---------- 2b. 基金與保險配置（華南財管的兩大動能） ---------- */
+  // 從真實華南基金裡挑出具體標的，並做購買試算（投入金額、申購手續費、估算單位）
+  function pickFunds(buckets, amount) {
+    const pool = HN_FUNDS.filter((f) => buckets.includes(f.bucket));
+    if (!pool.length || amount <= 0) return [];
+    const picks = pool.slice(0, Math.min(2, pool.length));
+    const each = Math.round(amount / picks.length);
+    return picks.map((f, i) => {
+      const amt = i === picks.length - 1 ? amount - each * (picks.length - 1) : each;
+      const feeCost = Math.round(amt * f.fee);
+      const units = f.nav ? +(amt / (f.nav * FX[f.ccy])).toFixed(0) : null;
+      return { code: f.code, name: f.name, ccy: f.ccy, nav: f.nav, fee_rate: f.fee, amount: amt, fee_cost: feeCost, units };
+    });
+  }
   // 信託內的基金依「什麼時候要用」分兩桶；保險依健康階段決定能不能新投保
   function fundInsurancePlan(c, r, health = "unknown") {
     const existing = c.assets.filter((a) => a.kind === "fund").reduce((s, a) => s + a.market_value, 0);
@@ -163,16 +195,18 @@
     const fromExisting = Math.min(existing, fund), newSub = Math.max(0, fund - existing);
     const income = Math.round(fund * 0.4), growth = fund - income;
     const funds = [
-      { bucket: "收益型（3 到 10 年要用）", amount: income, product: byId.fund_income },
-      { bucket: "成長型（10 年後才用）", amount: growth, product: byId.fund_growth },
+      { bucket: "收益型（3 到 10 年要用）", amount: income, picks: pickFunds(["income", "bond"], income) },
+      { bucket: "成長型（10 年後才用）", amount: growth, picks: pickFunds(["growth", "etf"], growth) },
     ];
+    const buyFee = funds.reduce((s, b) => s + b.picks.reduce((t, p) => t + p.fee_cost, 0), 0); // 首年申購手續費合計
     const ins = [];
     if (c.policies.length) ins.push({ action: `既有 ${c.policies.length} 張保單放進保險金信託`, amount: c.policies.reduce((s, p) => s + (p.sum_assured || 0), 0), product: byId.insurance_trust, kind: "保險金" });
     const gap = r.tax && !r.tax.skipped ? r.tax.gap : 0;
-    if (health === "healthy" && gap > 0) ins.push({ action: `用美元利變壽險補足稅源缺口`, amount: gap, product: byId.kgi_life, kind: "保額", alt: byId.twlife_par });
-    if (health === "healthy") ins.push({ action: "評估醫療與意外保障", amount: 0, product: byId.hn_fire_health, kind: "" });
+    let lifePremium = 0;
+    if (health === "healthy" && gap > 0) { lifePremium = Math.round(gap / 6); ins.push({ action: "利變型壽險補足稅源缺口（顧問通路，6 年繳）", amount: gap, premium: lifePremium, product: byId.kgi_life, kind: "保額", alt: byId.twlife_par }); }
+    if (health === "healthy") ins.push({ action: "線上投保：定期壽險、健康險、傷害/旅平險", amount: 0, product: byId.hn_fire_health, kind: "線上" });
     const noNew = health !== "healthy" ? "已確診或健康狀況不明：不建議新投保，只把既有保單接上保險金信託" : "";
-    return { fund, fromExisting, newSub, funds, ins, noNew };
+    return { fund, fromExisting, newSub, funds, buyFee, ins, lifePremium, noNew };
   }
   // 這位客戶對華南的貢獻（同一套假設，套在這位客戶的實際數字上）
   function clientContribution(c, r, health = "unknown", x = {}) {
@@ -265,7 +299,7 @@
     return { low: k(0.5, Math.max(base.coverage - 0.1, 0)), base: roi(base), high: k(1.5, Math.min(base.coverage + 0.1, 1)) };
   }
 
-  const api = { SRC, PRODUCTS, byId, match, fundInsurancePlan, clientContribution, lifeEvents, roi, scenarios, ROI_DEFAULTS };
+  const api = { SRC, PRODUCTS, HN_FUNDS, byId, match, fundInsurancePlan, clientContribution, lifeEvents, roi, scenarios, ROI_DEFAULTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBProducts = api;
 })(typeof window !== "undefined" ? window : globalThis);
