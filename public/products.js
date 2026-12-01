@@ -135,10 +135,12 @@
     const a = { ...ROI_DEFAULTS, ...x };
     const served = Math.round(a.clients * a.coverage);
     const cases = Math.round(served * a.conversion);
-    const per_case = Math.round(a.avg_trust * a.trust_fee_rate + a.avg_trust * a.fund_share * a.fund_fee_rate);
-    const fee = cases * per_case;
+    // 新增收入只算信託管理費；信託內基金若原本就在華南，算「既有收入保全」，不算新增
+    const new_per_case = Math.round(a.avg_trust * a.trust_fee_rate);
+    const kept_per_case = Math.round(a.avg_trust * a.fund_share * a.fund_fee_rate);
     const hours = Math.round((served * a.minutes_saved) / 60);
-    return { a, served, cases, per_case, annual_fee: fee, trust_aum: cases * a.avg_trust, hours, hour_value: hours * a.hourly_cost };
+    return { a, served, cases, per_case: new_per_case + kept_per_case, new_fee: cases * new_per_case, kept_fee: cases * kept_per_case,
+      kept_aum: Math.round(cases * a.avg_trust * a.fund_share), annual_fee: cases * (new_per_case + kept_per_case), trust_aum: cases * a.avg_trust, hours, hour_value: hours * a.hourly_cost };
   }
 
   const api = { SRC, PRODUCTS, byId, match, lifeEvents, roi, ROI_DEFAULTS };

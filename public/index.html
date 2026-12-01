@@ -572,7 +572,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
           <li>先在 1 家分行、20 位高資產客戶試辦 3 個月</li>
           <li>比較試辦前後：每位客戶建檔與規劃時間、轉介件數、信託與保險轉換率、客戶留存</li>
           <li>同時追蹤法遵指標：同意紀錄完整率、人工覆核比例、資料外洩事件數</li></ul>
-          <p class="hint">這是情境試算，不是營收預測；尚未扣除系統建置、維運、法遵與資安成本。省下的工時也不等於現金成本。</p></div>
+          <p class="hint">這是情境試算，不是營收預測；尚未扣除系統建置、維運、法遵與資安成本。信託內的基金若原本就在華南，只算「保全」不算新增；每案金額以示範客戶為準，實際客戶規模不同。省下的工時也不等於現金成本。</p></div>
       </div>
     </div>
   </div>
@@ -909,7 +909,7 @@ function renderROI() {
   }
   const o = MP.roi(ROI);
   $("rOut").innerHTML = [["使用的客戶", `${o.served.toLocaleString()} 戶`], ["新增信託案件", `${o.cases.toLocaleString()} 件`], ["新增信託資產", big(o.trust_aum)],
-    ["每案年收益（假設費率）", wan(o.per_case)], ["年增手續費收益", big(o.annual_fee)], ["省下的建檔工時", `${o.hours.toLocaleString()} 小時`], ["工時價值", big(o.hour_value)]]
+    ["新增收入：信託管理費", `${big(o.new_fee)}／年`], ["既有收入保全：信託內基金", `${big(o.kept_aum)}，收益 ${big(o.kept_fee)}／年`], ["省下的建檔工時", `${o.hours.toLocaleString()} 小時`], ["工時價值", big(o.hour_value)]]
     .map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("");
 }
 
