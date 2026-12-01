@@ -1,0 +1,23 @@
+// 驗證華南服務資料庫、需求媒合、人生事件壓力測試與效益試算。用法：node scripts/products_check.js
+const path = require("path");
+global.WB = require(path.join(__dirname, "..", "public", "engine.js"));
+const M = require(path.join(__dirname, "..", "public", "products.js"));
+const client = require(path.join(__dirname, "..", "data", "demo_client.json"));
+let ok = true;
+const expect = (label, got, want) => { const pass = JSON.stringify(got) === JSON.stringify(want); ok = ok && pass; console.log(`${pass ? "OK " : "BAD"} ${label}: ${JSON.stringify(got)}${pass ? "" : " (want " + JSON.stringify(want) + ")"}`); };
+expect("every product has unit, purpose, limits", M.PRODUCTS.every((p) => p.unit && p.purpose && p.limits && p.fee), true);
+expect("sourced products point to known sources", M.PRODUCTS.every((p) => p.src.every((s) => M.SRC[s])), true);
+const r = WB.plan(client, {}, {}, "early_cognitive", "2026-12-01", true);
+const m = M.match(client, r, "early_cognitive");
+expect("needs", m.needs.map((n) => n.key), ["freeze", "policy_risk", "succession", "care_growth", "tax", "company", "legal"]);
+expect("no new insurance or lending when diagnosed", m.needs.flatMap((n) => n.products.map((p) => p.id)).some((id) => ["hnw_insurance", "lombard"].includes(id)), false);
+const healthy = M.match(client, WB.plan(client, {}, {}, "healthy", "2026-12-01", true), "healthy");
+expect("healthy adds insurance option", healthy.needs.find((n) => n.key === "tax").products.map((p) => p.id), ["insurance_trust", "hnw_insurance"]);
+expect("units", m.units.length >= 5, true);
+const ev = M.lifeEvents(client, r, "early_cognitive");
+expect("life events", ev.map((e) => [e.key, e.risk]), [["tomorrow", "高"], ["longcare", "中"], ["market", "高"], ["death", "低"], ["company", "高"]]);
+expect("no NaN", JSON.stringify(ev).includes("NaN") || JSON.stringify(m).includes("NaN"), false);
+const R = M.roi();
+expect("roi", [R.served, R.cases, R.per_case, R.annual_fee, R.hours], [1110, 111, 325000, 36075000, 1110]);
+console.log(ok ? "PRODUCTS OK" : "PRODUCTS FAILED");
+process.exit(ok ? 0 : 1);

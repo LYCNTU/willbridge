@@ -97,7 +97,7 @@
     if (f("cognitive_dx") || f("dementia_med")) advice.push(`健保紀錄顯示${p}已經在看記憶相關的門診。趁現在還能自己簽名、自己決定，把照顧費放進信託，是最能保護${p}的時間點。`);
     else if (mem.length) advice.push(`建議${p === "您" ? "" : "陪長輩"}找神經內科或家醫科做一次記憶檢查。各縣市也有失智共同照護中心可以諮詢。`);
     if (rf.size) advice.push("控制血壓、血糖，聽力變差就配助聽器，這些都是醫學上建議、可以改善的事。");
-    advice.push(level === "learn" ? "現在不急著做決定，可以先試算看看，以後需要時要準備多少錢。" : "下一步：試算以後的照顧費要準備多少，再請華南理專一起看。");
+    advice.push(level === "learn" ? "現在不急著做決定，可以先試算看看，以後需要時要準備多少錢。" : "下一步：試算以後的照顧費要準備多少，再請華南顧問一起看。");
     advice.push("想先問長照服務，可以撥長照專線 1966。");
     return { level, ...LEVEL[level], reasons, advice, unsure, memCount: mem.length, riskCount: rf.size };
   }

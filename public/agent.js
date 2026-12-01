@@ -72,7 +72,7 @@
       where: "華南網銀下載綜合對帳單；在其他銀行的存款也請一起上傳", tip: "存摺請拍封面戶名頁與最近一頁餘額", accept: DOC, fmt: "照片、PDF、文字檔" },
     { id: "fund", group: "財產", expect: "fund", need: "if_any", title: "基金庫存明細",
       why: "基金可以直接轉進信託繼續投資，不用先賣掉",
-      where: "華南網銀「基金庫存」頁面，或請理專列印", tip: "要有單位數與淨值，Agent 會逐檔驗算市值", accept: DOC, fmt: "照片、PDF、文字檔" },
+      where: "華南網銀「基金庫存」頁面，或請顧問列印", tip: "要有單位數與淨值，Agent 會逐檔驗算市值", accept: DOC, fmt: "照片、PDF、文字檔" },
     { id: "bond", group: "財產", expect: "bond", need: "if_any", title: "海外債券庫存",
       why: "外幣資產需要換算臺幣並納入遺產估算",
       where: "華南網銀或複委託對帳單", tip: "請確認上面有參考匯率", accept: DOC, fmt: "照片、PDF、文字檔" },
@@ -93,7 +93,7 @@
       where: "神經內科或精神科門診申請診斷證明書", tip: "已確診或疑似認知退化時必備；上傳前需客戶同意", accept: DOC, fmt: "照片、PDF", consent: true },
     { id: "wish", group: "健康與意願", expect: "wish", need: "optional", title: "意願錄音或錄影",
       why: "讓客戶用自己的話說出想怎麼被照顧。Agent 會整理出每月花費、監護人人選與聯絡人，直接帶入規劃",
-      where: "在理專陪同下用手機錄 1 到 3 分鐘；也可以在這裡直接錄音", tip: "錄音錄影不是遺囑。要指定財產給誰，仍需另立自書或公證遺囑",
+      where: "在顧問陪同下用手機錄 1 到 3 分鐘；也可以在這裡直接錄音", tip: "錄音錄影不是遺囑。要指定財產給誰，仍需另立自書或公證遺囑",
       accept: "audio/*,video/*,.txt,text/plain", fmt: "錄音（mp3、m4a、wav）、錄影（mp4、mov）、逐字稿", media: true },
     { id: "people", group: "健康與意願", expect: "people", need: "required", title: "信託監察人與指定聯絡人資料",
       why: "啟動信託要由監察人和聯絡人共同確認，避免單一家屬自己決定",
@@ -151,12 +151,12 @@
 醫院：ＯＯ醫院神經內科（虛構）` },
     wish: { name: "意願錄音逐字稿.txt", text:
 `意願錄音逐字稿（範例，虛構資料）　錄製日期：2026-11-20　長度 3 分 10 秒
-在場：林ＯＯ（本人）、理專
-理專：您以後希望怎麼被照顧？
+在場：林ＯＯ（本人）、顧問
+顧問：您以後希望怎麼被照顧？
 林ＯＯ：我想住在家裡，請看護就好，每個月大概 20 萬，不要讓孩子先出錢。
-理專：如果您沒辦法自己做決定，希望誰幫您？
+顧問：如果您沒辦法自己做決定，希望誰幫您？
 林ＯＯ：監護人我想請我太太。
-理專：有事情要通知誰？
+顧問：有事情要通知誰？
 林ＯＯ：太太、大兒子、女兒都要通知。
 林ＯＯ：現在住的房子不要賣。` },
     people: { name: "監察人與聯絡人資料.txt", text:
@@ -279,14 +279,14 @@
       F.recorded = isoDate((t.match(/錄製日期[：:]\s*([\d\/\-.]+)/) || [])[1]);
       F.present = field("在場");
       const mm = t.match(/每個月[^\d\n]{0,8}([\d.]+)\s*萬/); F.monthly = mm ? Math.round(num(mm[1]) * 1e4) : 0;
-      const gl = t.split("\n").find((l) => /監護人/.test(l) && !/^理專/.test(l)) || ""; F.guardian = rels(gl)[0] || "";
-      const cl = t.split("\n").find((l) => /通知/.test(l) && !/^理專/.test(l)) || ""; F.contacts = rels(cl);
+      const gl = t.split("\n").find((l) => /監護人/.test(l) && !/^顧問/.test(l)) || ""; F.guardian = rels(gl)[0] || "";
+      const cl = t.split("\n").find((l) => /通知/.test(l) && !/^顧問/.test(l)) || ""; F.contacts = rels(cl);
       F.keep_home = /房子不要賣|不要賣[^。\n]*房|房[^。\n]*不要賣/.test(t);
       F.family_present = rels(F.present.replace(/本人/g, "")).length > 0;
       const got = [F.monthly && `每月約 ${wan(F.monthly)}`, F.guardian && `意定監護人選：${F.guardian}`, F.contacts.length && `聯絡人：${F.contacts.join("、")}`, F.keep_home && "希望保留自住房屋"].filter(Boolean);
       got.length ? ok(`整理出 ${got.length} 項意願：${got.join("；")}`) : warn("沒有聽到每月花費、監護人或聯絡人，可以請客戶再錄一段");
       if (F.recorded) ok(`錄製日期 ${F.recorded}`);
-      F.present && !F.family_present ? ok("在場只有本人與理專，沒有利害關係人") : F.family_present && info("錄音時有家屬在場；若家屬也是受益人，建議另錄一段只有本人與理專的版本");
+      F.present && !F.family_present ? ok("在場只有本人與顧問，沒有利害關係人") : F.family_present && info("錄音時有家屬在場；若家屬也是受益人，建議另錄一段只有本人與顧問的版本");
       info("錄音錄影不是法律上的遺囑；要指定財產給誰，需另立自書或公證遺囑");
     } else if (/信託監察人/.test(head)) {
       out.type = "people";
@@ -308,12 +308,12 @@
         if (!p.beneficiaries.length) out.warnings.push(`「${p.name}」未載明身故受益人，保險金可能併入遺產`);
         out.policies.push(p);
       });
-      out.checks.push(`找到 ${out.policies.length} 張保單；投保時健康狀況文件未載明，先視為「否」，請理專確認`);
+      out.checks.push(`找到 ${out.policies.length} 張保單；投保時健康狀況文件未載明，先視為「否」，請顧問確認`);
     } else if (/房屋評定現值|公告現值/.test(t)) {
       out.type = "tax";
       const h = t.match(/房屋評定現值：\s*NT\$\s*([\d,]+)/), l = t.match(/公告現值[^：]*：\s*NT\$\s*([\d,]+)/);
       out.taxable_real_estate = (h ? num(h[1]) : 0) + (l ? num(l[1]) : 0);
-      out.checks.push(`不動產課稅價值 ${fmt(out.taxable_real_estate)} 元（房屋評定現值＋土地公告現值）；稅單沒有市價，需向理專確認`);
+      out.checks.push(`不動產課稅價值 ${fmt(out.taxable_real_estate)} 元（房屋評定現值＋土地公告現值）；稅單沒有市價，需向顧問確認`);
     } else if (/基金名稱\s*\|/.test(t)) {
       out.type = "fund";
       t.split("\n").filter((l) => l.includes("|") && !/基金名稱/.test(l)).forEach((l) => {
@@ -416,7 +416,7 @@
     return { status: L.some((x) => x.lv === "warn") ? "issue" : "ok", lines: L };
   }
 
-  /* ---------- 1c. 從文件帶入資訊，少問理專 ---------- */
+  /* ---------- 1c. 從文件帶入資訊，少問顧問 ---------- */
   function prefill(all) {
     const a = {}, src = {}, hint = {}, goals = {};
     const f = (id) => (all[id] && all[id].fields) || {};
@@ -505,11 +505,11 @@
     const opt = (id, label, note, missing) => [label, has(id) ? "完成" : no(id) ? "不適用" : "待補", has(id) ? note : no(id) ? "客戶表示沒有" : missing];
     const items = [
       ["身分證明文件（雙證件）", has("id") && F("id").second_id ? "完成" : "待補", has("id") ? (F("id").second_id ? `已核對：身分證、${F("id").second_id}` : "缺第二證件") : "尚未上傳"],
-      ["戶籍謄本", has("household") ? "完成" : "待補", has("household") ? `配偶 ${F("household").spouse ? "1 位" : "無"}、同戶子女 ${F("household").children} 位，已帶入` : "尚未上傳；配偶與子女改由理專填寫"],
+      ["戶籍謄本", has("household") ? "完成" : "待補", has("household") ? `配偶 ${F("household").spouse ? "1 位" : "無"}、同戶子女 ${F("household").children} 位，已帶入` : "尚未上傳；配偶與子女改由顧問填寫"],
       opt("assets_list", "國稅局財產歸屬資料清單", "已核對，並用來找出文件沒提到的財產", "建議上傳，用來找出漏報的不動產與公司投資"),
       ["財力資料：存款", has("deposit") ? "完成" : "待補", has("deposit") ? "已由對帳單建檔" : "未上傳存款對帳單"],
       ["財力資料：基金與債券", has("fund") || has("bond") ? "完成" : no("fund") && no("bond") ? "不適用" : "待補", has("fund") || has("bond") ? "已由庫存明細建檔" : no("fund") && no("bond") ? "客戶表示沒有" : "未上傳"],
-      ["不動產課稅價值與市價", has("tax") || F("assets_list").real_estate ? "完成" : no("tax") ? "不適用" : "待補", has("tax") ? "課稅價值取自稅單，市價由理專確認" : F("assets_list").real_estate ? "課稅價值取自財產歸屬資料清單，市價由理專確認" : no("tax") ? "客戶表示沒有不動產" : "未上傳稅單"],
+      ["不動產課稅價值與市價", has("tax") || F("assets_list").real_estate ? "完成" : no("tax") ? "不適用" : "待補", has("tax") ? "課稅價值取自稅單，市價由顧問確認" : F("assets_list").real_estate ? "課稅價值取自財產歸屬資料清單，市價由顧問確認" : no("tax") ? "客戶表示沒有不動產" : "未上傳稅單"],
       ["保單資料", client.policies.length ? "完成" : no("policy") ? "不適用" : "待補", client.policies.length ? `${client.policies.length} 張保單已建檔` : no("policy") ? "客戶表示沒有保單" : "未上傳保單明細"],
       ["客戶風險屬性（KYC 問卷）", "待補", "基金轉入信託前需完成，並確認適合度"],
     ];
@@ -561,7 +561,7 @@ ${todo.filter((t) => t.status === "待補").map((t) => `　・${t.item}`).join("
 
 四、提醒
 這份是草稿，不是合約。數字是依假設試算，實際條件以華南正式文件為準。
-華南銀行 理專 敬上　${asOf}`;
+華南銀行 顧問 敬上　${asOf}`;
 
     const trustDoc = `信託指示書草稿（需華南信託部與法務審閱）
 ${basis}
