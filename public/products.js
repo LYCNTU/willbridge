@@ -129,7 +129,7 @@
   }
 
   /* ---------- 4. 導入效益試算（全部是可調整的假設） ---------- */
-  const ROI_DEFAULTS = { clients: 3700, coverage: 0.3, conversion: 0.1, avg_trust: 50000000, trust_fee_rate: 0.003, fund_share: 0.7, fund_fee_rate: 0.005,
+  const ROI_DEFAULTS = { clients: 3700, coverage: 0.3, conversion: 0.1, avg_trust: 50000000, trust_fee_rate: 0.003, fund_share: 0.9, fund_fee_rate: 0.005,
     minutes_saved: 60, hourly_cost: 1000 };
   function roi(x = {}) {
     const a = { ...ROI_DEFAULTS, ...x };

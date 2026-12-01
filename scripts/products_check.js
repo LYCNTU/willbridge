@@ -18,6 +18,6 @@ const ev = M.lifeEvents(client, r, "early_cognitive");
 expect("life events", ev.map((e) => [e.key, e.risk]), [["tomorrow", "高"], ["longcare", "中"], ["market", "高"], ["death", "低"], ["company", "高"]]);
 expect("no NaN", JSON.stringify(ev).includes("NaN") || JSON.stringify(m).includes("NaN"), false);
 const R = M.roi();
-expect("roi", [R.served, R.cases, R.per_case, R.annual_fee, R.hours], [1110, 111, 325000, 36075000, 1110]);
+expect("roi", [R.served, R.cases, R.per_case, R.annual_fee, R.hours], [1110, 111, 375000, 41625000, 1110]);
 console.log(ok ? "PRODUCTS OK" : "PRODUCTS FAILED");
 process.exit(ok ? 0 : 1);
