@@ -39,7 +39,9 @@
    "age": 3,
    "role": "dependent",
    "note": "由媳婦照顧",
-   "source": "P.52"
+   "source": "P.52",
+   "heir_by_representation": true,
+   "heir_note": "已故長子之子，代位繼承（需確認）"
   },
   {
    "id": "daughter",
@@ -180,7 +182,8 @@
    "type": "capital_gains_dividends",
    "amount_twd": 5000000,
    "reliable": false,
-   "source": "P.54、P.60"
+   "source": "P.54、P.60",
+   "asset_derived": true
   },
   {
    "id": "mrs_salary",
@@ -198,7 +201,8 @@
    "amount_twd": 3000000,
    "reliable": true,
    "source": "P.60（P.54 文字未列）",
-   "single_source": true
+   "single_source": true,
+   "asset_derived": true
   },
   {
    "id": "mrs_rent",
@@ -276,7 +280,8 @@
    "value_basis": "today_value_assumed",
    "priority": 1,
    "flexibility": "hard",
-   "source": "P.56、P.61"
+   "source": "P.56、P.61",
+   "basis_note": "講義 P.61 目標 500 萬／年；是否為今日幣值講義未載明，模型假設為今日幣值"
   },
   {
    "id": "grandson_education",
@@ -306,7 +311,8 @@
    "label": "長照安排及安養信託",
    "priority": 1,
    "flexibility": "hard",
-   "source": "P.57、P.61、P.65"
+   "source": "P.57、P.61、P.65",
+   "note": "照護金額來自模擬情境（simulation_overlays），講義未提供個人照護需求"
   },
   {
    "id": "estate_tax",
@@ -372,76 +378,200 @@
  "simulation_overlays": [
   {
    "id": "sim_mr_dementia_at_70",
-   "label": "模擬假設：張先生 70 歲起中度失智，80 歲起需機構照護",
+   "label": "模擬假設：張先生 70 歲起中度失智（聘外籍看護），80 歲起入住護理之家雙人房，85 歲後情境未定義",
    "not_in_handout": true,
    "member": "mr",
+   "capacity_now": "capable",
+   "cost_basis": "care_costs_tw.json 有來源項目（外籍看護薪資＋就業安定費；護理之家雙人房）；公共長照給付未經核定不計入 baseline",
    "care_phases": [
     {
      "phase_id": "healthy_60_70",
      "months": 120,
-     "gross_care_monthly": 0,
      "facts": {
       "basis": "scenario_assumption"
-     }
+     },
+     "gross_care_monthly": 0
     },
     {
      "phase_id": "moderate_70_80",
      "months": 120,
-     "gross_care_monthly": 100000,
      "facts": {
       "basis": "scenario_assumption",
       "cdr": 2
-     }
+     },
+     "care_cost_items": [
+      {
+       "id": "migrant_wage_total",
+       "quantity": 1
+      },
+      {
+       "id": "migrant_employment_fee",
+       "quantity": 1
+      }
+     ]
     },
     {
      "phase_id": "facility_80_85",
      "months": 60,
-     "gross_care_monthly": 120000,
      "facts": {
       "basis": "scenario_assumption",
       "cdr": 3
-     }
+     },
+     "care_cost_items": [
+      {
+       "id": "nursing_double",
+       "quantity": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "sim_mr_dementia_at_70_to_90",
+   "label": "模擬假設：張先生 70 歲起中度失智（聘外籍看護），80 歲起入住護理之家雙人房並持續至 90 歲（涵蓋整個規劃期間）",
+   "not_in_handout": true,
+   "member": "mr",
+   "capacity_now": "capable",
+   "cost_basis": "care_costs_tw.json 有來源項目（外籍看護薪資＋就業安定費；護理之家雙人房）；公共長照給付未經核定不計入 baseline",
+   "care_phases": [
+    {
+     "phase_id": "healthy_60_70",
+     "months": 120,
+     "facts": {
+      "basis": "scenario_assumption"
+     },
+     "gross_care_monthly": 0
+    },
+    {
+     "phase_id": "moderate_70_80",
+     "months": 120,
+     "facts": {
+      "basis": "scenario_assumption",
+      "cdr": 2
+     },
+     "care_cost_items": [
+      {
+       "id": "migrant_wage_total",
+       "quantity": 1
+      },
+      {
+       "id": "migrant_employment_fee",
+       "quantity": 1
+      }
+     ]
+    },
+    {
+     "phase_id": "facility_80_90",
+     "months": 120,
+     "facts": {
+      "basis": "scenario_assumption",
+      "cdr": 3
+     },
+     "care_cost_items": [
+      {
+       "id": "nursing_double",
+       "quantity": 1
+      }
+     ]
     }
    ],
+   "note": "Demo 用完整照護情境，非講義資料；與 sim_mr_dementia_at_70（只定義到 85 歲）並列比較"
+  },
+  {
+   "id": "sim_mr_dementia_at_70_upper",
+   "label": "壓力測試假設：同上時程，照護費取講義 P.65 費用區間上限（每月 10 萬、12 萬）",
+   "not_in_handout": true,
+   "member": "mr",
    "capacity_now": "capable",
-   "cost_basis": "講義 P.65 範圍上限（保守）"
+   "cost_basis": "講義 P.65 教學數字上限，僅作額外壓力測試，不取代 care_costs_tw.json",
+   "care_phases": [
+    {
+     "phase_id": "healthy_60_70",
+     "months": 120,
+     "facts": {
+      "basis": "scenario_assumption"
+     },
+     "gross_care_monthly": 0
+    },
+    {
+     "phase_id": "moderate_70_80",
+     "months": 120,
+     "facts": {
+      "basis": "scenario_assumption",
+      "cdr": 2
+     },
+     "gross_care_monthly": 100000
+    },
+    {
+     "phase_id": "facility_80_85",
+     "months": 60,
+     "facts": {
+      "basis": "scenario_assumption",
+      "cdr": 3
+     },
+     "gross_care_monthly": 120000
+    }
+   ]
   },
   {
    "id": "sim_mr_diagnosed_now",
    "label": "模擬假設：張先生已確診失智初期，意思能力有疑義",
    "not_in_handout": true,
    "member": "mr",
+   "capacity_now": "questioned",
+   "cost_basis": "care_costs_tw.json 有來源項目（日間照顧全日 8 日／月、外籍看護、護理之家雙人房）",
    "care_phases": [
     {
      "phase_id": "early_now",
      "months": 60,
-     "gross_care_monthly": 30000,
      "facts": {
       "basis": "scenario_assumption",
       "cdr": 1
-     }
+     },
+     "care_cost_items": [
+      {
+       "id": "day_private_full",
+       "quantity": 8
+      }
+     ]
     },
     {
      "phase_id": "moderate",
      "months": 120,
-     "gross_care_monthly": 100000,
      "facts": {
       "basis": "scenario_assumption",
       "cdr": 2
-     }
+     },
+     "care_cost_items": [
+      {
+       "id": "migrant_wage_total",
+       "quantity": 1
+      },
+      {
+       "id": "migrant_employment_fee",
+       "quantity": 1
+      }
+     ]
     },
     {
      "phase_id": "facility",
      "months": 60,
-     "gross_care_monthly": 120000,
      "facts": {
       "basis": "scenario_assumption",
       "cdr": 3
-     }
+     },
+     "care_cost_items": [
+      {
+       "id": "nursing_double",
+       "quantity": 1
+      }
+     ]
     }
-   ],
-   "capacity_now": "questioned",
-   "cost_basis": "講義 P.65 範圍（保守）"
+   ]
   }
- ]
+ ],
+ "insurance_quotes": [],
+ "insurance_quotes_note": "講義未提供任何新保單的核保結果或報價",
+ "client_cost_quotes": [],
+ "client_cost_quotes_note": "講義未提供信託管理費、申購手續費或基金內扣費率；以 requires_quote 標示，不自行假設華南費率"
 }
