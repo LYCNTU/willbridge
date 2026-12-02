@@ -1,0 +1,387 @@
+{
+ "version": "2026-12-02",
+ "scope": "STEP 4 金融產品 Set 生成與比較規則。講義經驗法則僅為可調整參考；資產類別風險等級、流動性與報酬假設為模型假設，非個別商品之 KYC 商品風險等級（RR）。正式建議須經理專、KYC、核保、法務與稅務人員確認。",
+ "sources": {
+  "handout_2026": {
+   "title": "高資產客戶財富管理（亞洲資產管理中心系列大師講座）",
+   "issuer": "台灣金融研訓院 2026 菁英講座，講師麥瑋玲",
+   "kind": "training_handout",
+   "pages_used": "P.13–17、P.18–50、P.51–67、P.69–89",
+   "note": "教學講義：可佐證理專工作內容與規劃流程，不可作為華南現有系統、理專工時或競品之證據；稅務與信託試算為教學舉例，正式計算須依現行法規。"
+  },
+  "engine_planning": {
+   "title": "willbridge/planning.py（原金融引擎）",
+   "kind": "internal_engine",
+   "use": "simulate_trust 蒙地卡羅、care_fund_requirement 現值、DEFAULT_ASSUMPTIONS 報酬與費率假設"
+  },
+  "engine_estate": {
+   "title": "willbridge/estate.py、rules_2026.py（原金融引擎）",
+   "kind": "internal_engine",
+   "use": "遺產稅估算與稅源流動性檢查；2026 年參數"
+  },
+  "engine_tax_risk": {
+   "title": "willbridge/tax_risk.py（原金融引擎）",
+   "kind": "internal_engine",
+   "use": "失能後禁止動作檢查（check_action）"
+  },
+  "step3": {
+   "title": "willbridge/insurance_analysis.py（STEP 3 v1.2）",
+   "kind": "internal_module",
+   "use": "照護情境逐月現金流與時間敏感資金缺口"
+  },
+  "insurance_act_107_1": {
+   "title": "保險法第107-1條",
+   "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL006746",
+   "kind": "statute",
+   "use": "受監護宣告者為被保險人之人壽保險，除喪葬費用外死亡給付部分無效"
+  },
+  "estate_act_16_9": {
+   "title": "遺產及贈與稅法第16條第9款（講義 P.36 引用）",
+   "kind": "statute",
+   "verification": "requires_verification",
+   "use": "指定受益人之人壽保險金不計入遺產；仍受實質課稅原則限制"
+  }
+ },
+ "asset_classes": {
+  "demand_deposit": {
+   "label": "活期存款",
+   "risk": 1,
+   "liquidity": "immediate",
+   "mc_bucket": "cash",
+   "kyc_required": false,
+   "liquid": true
+  },
+  "time_deposit": {
+   "label": "定期存款",
+   "risk": 1,
+   "liquidity": "days",
+   "mc_bucket": "cash",
+   "kyc_required": false,
+   "liquid": true,
+   "note": "可提前解約，利息打折"
+  },
+  "fx_deposit": {
+   "label": "外幣存款",
+   "risk": 2,
+   "liquidity": "immediate",
+   "mc_bucket": "cash",
+   "kyc_required": false,
+   "liquid": true,
+   "note": "匯率風險"
+  },
+  "government_bond": {
+   "label": "政府公債",
+   "risk": 1,
+   "liquidity": "days",
+   "mc_bucket": "cash",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "bond": {
+   "label": "債券（含外國債券）",
+   "risk": 2,
+   "liquidity": "days",
+   "mc_bucket": "cash",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "bond_fund": {
+   "label": "債券型基金",
+   "risk": 2,
+   "liquidity": "days",
+   "mc_bucket": "cash",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "balanced_fund": {
+   "label": "平衡型基金",
+   "risk": 3,
+   "liquidity": "days",
+   "mc_bucket": "fund",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "equity_fund": {
+   "label": "股票型基金",
+   "risk": 4,
+   "liquidity": "days",
+   "mc_bucket": "fund",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "equity_etf": {
+   "label": "股票型 ETF",
+   "risk": 4,
+   "liquidity": "days",
+   "mc_bucket": "fund",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "stock": {
+   "label": "個股",
+   "risk": 4,
+   "liquidity": "days",
+   "mc_bucket": "fund",
+   "kyc_required": true,
+   "liquid": true
+  },
+  "real_estate_invest": {
+   "label": "投資用不動產",
+   "risk": 3,
+   "liquidity": "illiquid",
+   "mc_bucket": null,
+   "kyc_required": false,
+   "liquid": false
+  },
+  "real_estate_self": {
+   "label": "自用住宅",
+   "risk": null,
+   "liquidity": "illiquid",
+   "mc_bucket": null,
+   "kyc_required": false,
+   "liquid": false
+  },
+  "insurance_cash_value": {
+   "label": "保單價值準備金",
+   "risk": 1,
+   "liquidity": "months",
+   "mc_bucket": null,
+   "kyc_required": false,
+   "liquid": false
+  },
+  "business_equity": {
+   "label": "未上市股權",
+   "risk": 5,
+   "liquidity": "illiquid",
+   "mc_bucket": null,
+   "kyc_required": false,
+   "liquid": false
+  }
+ },
+ "asset_class_note": "風險 1–5 為本模組的類別層級假設，用來與客戶 KYC 風險承受度比較；實際商品以銀行商品風險等級為準。",
+ "horizon_matrix": {
+  "source": "handout_2026",
+  "page": "P.17",
+  "note": "講義風險矩陣：資金運用期 × 風險偏好 → 工具類型（教學參考，非強制）",
+  "short": {
+   "low": "demand_deposit",
+   "mid": "bond_fund",
+   "high": "fx_deposit"
+  },
+  "mid": {
+   "low": "government_bond",
+   "mid": "bond",
+   "high": "bond"
+  },
+  "long": {
+   "low": "balanced_fund",
+   "mid": "equity_fund",
+   "high": "equity_etf"
+  },
+  "mapping_note": "講義原文：短期 存款／國內債券基金／外幣保本定存；中期 政府公債／保本結構債券／高收益債券；長期 平衡式基金／大型價值股／中小型成長股。本模組以通用類別近似，結構型商品與高收益債不自動產生。"
+ },
+ "parameters": {
+  "emergency_months": {
+   "default": 6,
+   "reference_range": [
+    3,
+    6
+   ],
+   "type": "soft",
+   "source": "handout_2026",
+   "page": "P.14、P.16",
+   "note": "緊急預備金 3–6 個月支出，可依客戶調整"
+  },
+  "equity_share_rule": {
+   "default": "100_minus_age",
+   "enabled": true,
+   "type": "soft",
+   "source": "handout_2026",
+   "page": "P.15",
+   "note": "100－年齡估算股票比重，僅作參考偏離提示"
+  },
+  "max_class_concentration": {
+   "default": 0.35,
+   "type": "soft",
+   "source": "model_assumption"
+  },
+  "preservation_max_risk": {
+   "default": 2.5,
+   "type": "direction_parameter",
+   "source": "model_assumption",
+   "note": "資產保全方向的加權風險上限"
+  },
+  "liquidity_first_retirement_months": {
+   "default": 24,
+   "type": "direction_parameter",
+   "source": "model_assumption"
+  },
+  "success_target": {
+   "default": 0.9,
+   "type": "soft",
+   "source": "engine_planning",
+   "note": "沿用 planning.DEFAULT_GOALS"
+  },
+  "mc_sims": {
+   "default": 500,
+   "source": "engine_planning"
+  },
+  "max_replans": {
+   "default": 3,
+   "source": "model_assumption"
+  }
+ },
+ "constraints": {
+  "hard": [
+   {
+    "code": "conservation",
+    "rule": "重新配置前後資產總額一致；信託只標示底層資產的管理架構，不增加資產",
+    "source": "使用者規格；信託法第1條（講義 P.20）"
+   },
+   {
+    "code": "liquidity_committed_12m",
+    "rule": "低風險流動資產 ≥ 未來12個月確定支出扣除穩定收入後的缺口 ＋ 12個月內開始的照護支出"
+   },
+   {
+    "code": "suitability_kyc",
+    "rule": "新申購需 KYC 之商品時，KYC 必須已確認且商品類別風險 ≤ 客戶風險承受度；KYC 未確認只能使用存款類"
+   },
+   {
+    "code": "capacity",
+    "rule": "本人意思能力有疑義或失能時，不得新增贈與、新投保、新申購（沿用 tax_risk.check_action）"
+   },
+   {
+    "code": "insurance_eligibility",
+    "rule": "新保單只有在客戶有意願且核保已確認時才可計入保障或稅源；否則只能列為待核保選項"
+   },
+   {
+    "code": "keep_home",
+    "rule": "客戶要求保留自用住宅時，不得以自用住宅支應任何需求"
+   },
+   {
+    "code": "catalog_only",
+    "rule": "具名商品須存在於 data/hn_products.json；其餘只能使用通用類別"
+   },
+   {
+    "code": "hard_goals_funded",
+    "rule": "客戶標示為 hard 的目標必須有指定資金來源（earmark）"
+   },
+   {
+    "code": "resources_sufficient",
+    "rule": "指定資金來源總額不得超過可用金融資產"
+   }
+  ],
+  "soft": [
+   {
+    "code": "emergency_months",
+    "rule": "流動資產 ≥ 緊急預備金月數 × 月支出（預設6個月）",
+    "source": "handout_2026",
+    "page": "P.14、P.16"
+   },
+   {
+    "code": "horizon_matching_5y",
+    "rule": "低風險資產（扣除稅源預留）≥ 未來5年照護（STEP 3 逐月現金流）、退休與教育需求",
+    "source": "handout_2026",
+    "page": "P.16、P.17"
+   },
+   {
+    "code": "equity_share_guide",
+    "rule": "股票類比重接近 100－年齡（偏離時提示，不強制）",
+    "source": "handout_2026",
+    "page": "P.15"
+   },
+   {
+    "code": "concentration",
+    "rule": "單一資產類別占金融資產比重 ≤ 35%",
+    "source": "model_assumption"
+   },
+   {
+    "code": "success_target",
+    "rule": "退休（含照護壓力）蒙地卡羅成功率 ≥ 目標",
+    "source": "engine_planning"
+   },
+   {
+    "code": "willingness_unknown",
+    "rule": "信託或保險意願未確認時提示"
+   }
+  ],
+  "objectives": [
+   "retirement_success_prob",
+   "care_stress_success_prob",
+   "goal_protection",
+   "liquidity_months",
+   "estate_tax_liquidity_coverage",
+   "weighted_risk",
+   "annual_cost_twd",
+   "turnover_twd"
+  ],
+  "objective_note": "銀行收益不作為最佳化目標。",
+  "human_review": [
+   "KYC 風險屬性與商品適合度",
+   "核保與新保單保費報價",
+   "信託契約條款（撥付、監察人、稅源支付）",
+   "遺產稅與贈與稅正式試算（會計師）",
+   "資料矛盾與單一來源數據",
+   "模擬情境假設（失智失能）",
+   "境外保單合法性（講義 P.67 僅列議題）"
+  ]
+ },
+ "directions": {
+  "A": {
+   "name": "baseline_no_new_products",
+   "label": "維持現有資產，不購買新商品",
+   "weights": {}
+  },
+  "B": {
+   "name": "liquidity_first",
+   "label": "流動性優先",
+   "weights": {
+    "liquidity_months": 0.4,
+    "weighted_risk": -0.2,
+    "retirement_success_prob": 0.2,
+    "turnover_twd": -0.2
+   }
+  },
+  "C": {
+   "name": "care_first",
+   "label": "安養保障優先",
+   "weights": {
+    "care_stress_success_prob": 0.3,
+    "goal_protection": 0.3,
+    "liquidity_months": 0.1,
+    "retirement_success_prob": 0.1,
+    "annual_cost_twd": -0.2
+   }
+  },
+  "D": {
+   "name": "preservation_first",
+   "label": "資產保全優先",
+   "weights": {
+    "weighted_risk": -0.4,
+    "goal_protection": 0.2,
+    "liquidity_months": 0.2,
+    "turnover_twd": -0.2
+   }
+  },
+  "E": {
+   "name": "legacy_first",
+   "label": "財富傳承優先",
+   "weights": {
+    "estate_tax_liquidity_coverage": 0.5,
+    "retirement_success_prob": 0.2,
+    "annual_cost_twd": -0.1,
+    "turnover_twd": -0.2
+   }
+  }
+ },
+ "objective_definitions": {
+  "retirement_success_prob": "planning.simulate_trust 退休月需求達標機率",
+  "care_stress_success_prob": "退休＋照護（STEP 3 for_existing_engine.care_monthly）壓力情境達標機率",
+  "goal_protection": "硬性目標（照護、教育）需求中，已放入信託專款專用的比例；信託金額只指向底層資產",
+  "liquidity_months": "未指定用途之低風險資產可支應月數",
+  "estate_tax_liquidity_coverage": "兩位當事人各自先身故時，指定稅源（生存配偶預留＋已核保計入之保險）占估算遺產稅比例之最小值",
+  "weighted_risk": "金融資產加權類別風險（1–5，模型假設）",
+  "annual_cost_twd": "信託管理費＋基金費用（planning.DEFAULT_ASSUMPTIONS 費率假設）；保費待報價不計",
+  "turnover_twd": "重新配置移轉金額（交易成本與稅負代理指標）"
+ }
+}

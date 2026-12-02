@@ -1,4 +1,4 @@
-# WillBridge STEP 3：保險保障缺口分析 v1.1（2026-12-01）
+# WillBridge STEP 3：保險保障缺口分析 v1.2（2026-12-02）
 
 這是一個獨立模組，**不修改**原金融引擎（`planning.py`、`models.py`）、Agent 架構（`agent.py`、`api/`）、前端或前三個醫療模組，只用到 Python 標準函式庫。
 
@@ -6,9 +6,20 @@
 |---|---|
 | `data/insurance_rules_tw.json` | 保單類型的比對要點、觸發條件種類、資格與理賠狀態定義、三種現金流情境、規劃規則、資料來源。這是參考資料，不是任何一張保單的條款 |
 | `willbridge/insurance_analysis.py` | 驗證保單結構、比對條款、判斷資格與理賠狀態、處理同一保單的逐月事件、產生逐月現金流與資金缺口、提供 Agent 工具規格 |
-| `tests/test_insurance_analysis.py` | 51 項測試（v1.0 有 23 項，v1.1 新增 28 項） |
+| `tests/test_insurance_analysis.py` | 66 項測試（v1.0 有 23 項，v1.1 新增 28 項，v1.2 新增 15 項） |
 
 和既有 `models.Policy` 的關係：`models.Policy` 是稅務自檢用的，沒有理賠條件欄位。本模組另外建立理賠用的保單格式，可以用 `policy_id` 對應到同一張保單。
+
+## v1.2 修正摘要（2026-12-02）
+
+| 問題 | v1.1 行為 | v1.2 修正 |
+|---|---|---|
+| 1. 公共長照給付可能重複扣除 | 階段的舊欄位 `confirmed_public_offset_monthly` 和 `public_benefits` 的 `service_offset` 會相加。毛照護費 50,000 元、兩邊各填 10,000 元時，每月抵減 20,000 元，6 個月 baseline 缺口 180,000 元 | 同一月份只要同時出現舊欄位與任何一筆 `service_offset`（不論是否核定）就拋出 `ValueError`，訊息列出重疊的項目，請使用者只保留一種。期間不重疊時可以並存，每個月只會計一次 |
+| 1. `estimate_service` 未確認也進 baseline | `module_status` 沒填時視為已確認，同一案例 baseline 第 1 個月抵減 10,000 元 | 來源為 `ltc_benefits.estimate_service` 或 `ltc_benefits.residential_month` 時，`module_status` 必須是 `estimate_from_confirmed_inputs` 才能列入 baseline 和 expected_claims，沒填或其他值都改列 pending（只進 with_potential），並在 `warnings` 說明。`approval_status` 沒填也改列 pending，填了不合法的值仍然報錯 |
+| 2. 核准金額未確認仍進 baseline | 只要理賠狀態是 approved／paid 且有下次給付月份，就用條款金額計入 baseline。兩項給付都只填 `approved` 時，baseline 計入 360,000 元定期給付和 300,000 元一次金，缺口 0 | baseline 必須同時有：已核准或給付中、`next_payment_month`、已確認的金額。金額可以是 `claim.approved_amount_twd`，或人員核對後明確設定 `claim.amount_verified_equals_clause: true`（必須是布林值），才可用條款金額。只有核准狀態不夠，這類給付改列 `expected_claims`，並在 `cashflow_detail` 註明「核准金額未確認」。同一案例 v1.2 的 baseline 缺口是 600,000 元，expected_claims 仍是 0 |
+| 自我檢查：錨定階段 | 前一階段是情境假設、後一階段才是已核對文件時，後面階段的給付不會進入 expected／baseline | 每種情境各自找第一個符合該情境條件的階段當起點（`V12AnchorTests`） |
+
+範例資料中原本只寫 `{"status": "approved"}` 的已核准 fixture，v1.2 補上 `approved_amount_twd`（300,000／30,000），失能險 fixture 改用 `amount_verified_equals_clause: true`，分別測試兩種確認方式。
 
 ## v1.1 修正摘要（對應獨立審查）
 
@@ -73,12 +84,14 @@
     "requires_status_continuation": true,
     "paid_to_date_twd": 0, "payments_made": 0,
     "exclusive_group": null, "terminates_policy_on_payment": false,
-    "claim": {"status": "approved", "approved_amount_twd": 30000, "next_payment_month": 2},
+    "claim": {"status": "approved", "approved_amount_twd": 30000, "next_payment_month": 2,
+              "amount_verified_equals_clause": null},
     "exclusions": ["依條款原文逐條輸入"]
   }]
 }
 ```
 
+- baseline 只採用 `claim.approved_amount_twd`。沒有核准金額時，只有在理專或核保人員核對過核准函、確認核准金額等於條款金額，並設定 `amount_verified_equals_clause: true` 時，才會用 `payment.amount_twd`（v1.2）。
 - 定期給付必須填 `max_payments`、`max_total_twd`、`benefit_period_months` 其中之一，或明確填 `unlimited_while_eligible: true`，否則不能列為 `confirmed`。
 - 免責期換算成月份時，以 30 日為一個月、無條件進位。
 - 觸發條件種類：`adl_min_count`、`cdr_min`、`mmse_max`（`max_exclusive`）、`diagnosis_any`（`icd_prefixes`／`terms`）、`disability_grade_max`（1 為最重）、`nhi_catastrophic_certificate`（`excluded_categories`）、`hospitalized`、`death`、`other`（一律需要人工判斷）。任何條件都可以加上 `requires_specialist`。
@@ -105,7 +118,7 @@
  "care_cost_basis": "gross", "facts": {}}
 ```
 
-`gross_care_monthly` 是必填欄位。`confirmed_public_offset_monthly` 仍然可以用（為了和 v1.0 相容），會被視為整個階段都已核定的服務抵減。
+`gross_care_monthly` 是必填欄位。`confirmed_public_offset_monthly` 仍然可以用（為了和 v1.0 相容），會被視為整個階段都已核定的服務抵減。**v1.2：同一月份不能同時使用這個舊欄位和 `public_benefits` 的 `service_offset`，否則直接報錯**；新資料建議只用 `public_benefits`，因為它可以記錄來源、核定狀態和模組狀態。
 
 ```json
 [{"benefit_id": "ltc_care", "kind": "service_offset", "source": "ltc_benefits.estimate_service",
@@ -114,6 +127,8 @@
  {"benefit_id": "residential", "kind": "cash_subsidy", "source": "ltc_benefits.residential_month",
   "approval_status": "pending", "payments": [{"month": 19, "amount_twd": 90000}]}]
 ```
+
+`ltc_benefits` 來源的項目必須同時是 `approval_status: "approved"` 和 `module_status: "estimate_from_confirmed_inputs"` 才會進入 baseline；兩者缺一就只進 with_potential。
 
 ## 4. 計算邏輯
 
@@ -137,7 +152,7 @@ funding_gap_twd      = max(0, 累積淨需求的最高點)  → 期初需要準�
 
 ## 5. 範例（實際執行結果）
 
-虛構的長照險（測試用的 fixture）設定：每月 30,000 元已核准、第 2 個月開始給付；一次金 300,000 元審查中。
+虛構的長照險（測試用的 fixture）設定：每月 30,000 元已核准（`approved_amount_twd` 30,000）、第 2 個月開始給付；一次金 300,000 元審查中。v1.2 起，如果只填 `status: approved` 而沒有核准金額，定期給付會移到 expected_claims，baseline 缺口變成 2,134,136 元。
 - 第一階段：已核對文件的 CDR 2，共 12 個月，居家日照毛額 22,990 元，生活費 30,000 元，`estimate_service` 已核定的服務抵減 19,312 元。
 - 第二階段：情境假設的 CDR 3，共 24 個月，住宿機構費用 60,000 元，生活費 10,000 元；住宿補助待核定，第 19、25、31 個月各撥付 90,000 元。
 - 第 1 個月有一筆輔具支出 50,000 元。
@@ -199,7 +214,7 @@ if name.startswith("insurance_"): out = ins.dispatch(name, args)
 | [安達人壽全民守護重大傷病健康保險條款](https://life.chubb.com/tw-zh/_assets/documents/全民守護重大傷病健康保險-條款.pdf) | 重大傷病險常見寫法的單一商品實例 | 只代表這一個商品 |
 | [今周刊 2016-01-21 報導](https://www.businesstoday.com.tw/article/category/183021/post/201601210018/) | 重大疾病甲型／乙型 | **requires_verification**（新聞報導，不是主管機關公告） |
 
-v1.1 沒有新增或補造任何條款內容。
+v1.1 和 v1.2 都沒有新增或補造任何條款內容。
 
 ## 8. 測試
 
@@ -210,7 +225,15 @@ python -m unittest -v
 | 版本 | 保險分析 | 全套 | 其他檢查 |
 |---|---|---|---|
 | v1.0 | 23/23 | 68/68 | 全部通過，但審查指出的 3 個 P0 錯誤在 v1.0 都可以重現（未核對金額仍是 `confirmed`；終止契約後仍計 360,000 元；免責期中斷仍在第 4 個月給付一次金） |
-| v1.1 | **51/51** | **96/96**（原引擎 17、醫療情境 5、照護費用 8、長照給付 15、保險分析 51） | `parity_check`、`products_check`、`check_check`、`agent_check`、`willbridge.demo` 全部通過 |
+| v1.1 | 51/51 | 96/96（原引擎 17、醫療情境 5、照護費用 8、長照給付 15、保險分析 51） | `parity_check`、`products_check`、`check_check`、`agent_check`、`willbridge.demo` 全部通過 |
+| v1.2 | **66/66** | **111/111**（原引擎 17、醫療情境 5、照護費用 8、長照給付 15、保險分析 66） | 同上，全部通過 |
+
+v1.2 新增 15 項：`V12AnchorTests` 1 項、`V12PublicOffsetDedupTests` 7 項（審查案例 50,000／10,000／10,000 報錯、待核定項目重疊也報錯、期間不重疊時只計一次、單獨使用任一欄位結果相同、`estimate_service` 與住宿式補助缺 `module_status` 不進 baseline、缺 `approval_status` 不進 baseline）、`V12ApprovedAmountTests` 7 項（只有核准狀態的定期 360,000 元與一次金 300,000 元改列 expected_claims、paid 沒有金額、核准金額優先於條款金額、核對旗標、旗標為 false 或缺給付月份或審查中都不進 baseline、旗標必須是布林值、說明文字）。
+
+v1.2 調整的既有測試（都是因為規格變嚴格，數值預期不變）：
+1. `APPROVED` fixture 補上 `approved_amount_twd`；`test_multiple_policies_pay_together` 的失能險改用核對旗標。受影響的 4 項測試（`test_continuation_into_scenario_phase_and_stop`、`test_lump_sum_not_monthly_income`、`test_monthly_rows`、`test_unverified_amount_blocks_confirmed_and_baseline`）和這一項的數值都沒變。
+2. `test_residential_subsidy_is_cash_at_receipt` 補上 `module_status`，否則依新規則不會進 baseline；缺少時的行為另由新測試檢查。
+3. `test_double_deduction_rejected` 的第二個斷言原本是「舊欄位加新欄位超過毛照護費才報錯」，現在只要同月重疊就報錯，所以斷言仍然成立且更嚴格。
 
 v1.1 調整了以下 v1.0 測試的預期，每一項都是因為規格修正，不是放寬標準：
 1. `test_lump_sum_not_monthly_income`：原本是在 baseline 檢查「已確認但未核准」的給付，現在改在 `expected_claims` 檢查同樣的數字（包含 20,000／360,000／300,000／240,000／0）。另外新增一項斷言：baseline 不含未核准的理賠。`for_existing_engine.care_monthly` 從 20,000 改成 50,000，因為 baseline 不再計入未核准的給付；改用已核准的 fixture 時仍是 20,000，測試也有驗證。

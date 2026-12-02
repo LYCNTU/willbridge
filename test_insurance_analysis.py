@@ -33,8 +33,9 @@ DOC = {"basis": "documented", "cdr": 2, "adl_dependent_items": [], "condition_du
 
 
 APPROVED = copy.deepcopy(LTC)
-APPROVED["benefits"][0]["claim"] = {"status": "approved", "next_payment_month": 1}
-APPROVED["benefits"][1]["claim"] = {"status": "approved", "next_payment_month": 1}
+# v1.2: baseline needs the insurer-approved amount, not only an approved status
+APPROVED["benefits"][0]["claim"] = {"status": "approved", "next_payment_month": 1, "approved_amount_twd": 300000}
+APPROVED["benefits"][1]["claim"] = {"status": "approved", "next_payment_month": 1, "approved_amount_twd": 30000}
 
 
 def phase(pid, months, facts, gross=50000, living=0, offset=0):
@@ -479,7 +480,8 @@ class V11CashflowTests(unittest.TestCase):
                              "payment": {"mode": "monthly", "amount_twd": 10000, "max_payments": 120},
                              "requires_status_continuation": True, "waiting_period_days": 0,
                              "elimination_period_days": 0,
-                             "claim": {"status": "approved", "next_payment_month": 1}}]}
+                             "claim": {"status": "approved", "next_payment_month": 1,
+                                       "amount_verified_equals_clause": True}}]}  # v1.2 human-verified flag
         g = analyze_coverage_gap([APPROVED, ltc2, dis], [phase("a", 6, {**DOC, "disability_grade": 3}, gross=100000)])
         self.assertEqual(g["baseline"]["recurring_insurance_twd"], 6 * 70000)
         self.assertEqual(g["baseline"]["lump_sum_insurance_twd"], 600000)
@@ -507,7 +509,8 @@ class V11PublicBenefitTests(unittest.TestCase):
 
     def test_residential_subsidy_is_cash_at_receipt(self):
         pb = [{"benefit_id": "res", "kind": "cash_subsidy", "source": "ltc_benefits.residential_month",
-               "approval_status": "approved", "payments": [{"month": 6, "amount_twd": 90000}]}]
+               "approval_status": "approved", "module_status": "estimate_from_confirmed_inputs",
+               "payments": [{"month": 6, "amount_twd": 90000}]}]
         g = analyze_coverage_gap([], [phase("a", 6, DOC, gross=60000)], public_benefits=pb)
         rows = g["baseline"]["monthly_cashflow"]
         self.assertEqual([r["public_cash_subsidy_twd"] for r in rows], [0, 0, 0, 0, 0, 90000])
@@ -520,7 +523,7 @@ class V11PublicBenefitTests(unittest.TestCase):
             analyze_coverage_gap([], [phase("a", 6, DOC, gross=60000)], public_benefits=[
                 {"benefit_id": "res", "kind": "cash_subsidy", "approval_status": "approved"}])
 
-    def test_double_deduction_rejected(self):
+    def test_double_deduction_rejected(self):  # v1.2: legacy + structured now rejected even below gross
         net = {**phase("a", 2, DOC, gross=10000), "care_cost_basis": "net_of_public"}
         pb = [{"benefit_id": "care", "kind": "service_offset", "approval_status": "approved", "monthly_amount_twd": 5000}]
         with self.assertRaises(ValueError):
@@ -608,5 +611,128 @@ class V11ValidationTests(unittest.TestCase):
         self.assertEqual(rows[11]["public_cash_subsidy_twd"], 90000)
 
 
+class V12AnchorTests(unittest.TestCase):
+    """v1.2: a confirmed phase after an assumed phase still enters baseline/expected from that phase."""
+
+    def test_confirmed_phase_after_assumed_phase(self):
+        assumed = {**DOC, "basis": "scenario_assumption"}
+        g = analyze_coverage_gap([only(LTC, 1)], [phase("assumed", 3, assumed), phase("documented", 3, DOC)])
+        c = counted(g, "expected_claims", "ltc_monthly")
+        self.assertEqual((c["months"], c["total_twd"]), ([4, 6], 90000))  # v1.1 counted nothing here
+        self.assertEqual(counted(g, "with_potential", "ltc_monthly")["months"], [1, 6])
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class V12PublicOffsetDedupTests(unittest.TestCase):
+    """v1.2 fix 1: legacy phase offset and structured service_offset never stack; module_status gate."""
+
+    SVC = {"benefit_id": "svc", "kind": "service_offset", "source": "ltc_benefits.estimate_service",
+           "approval_status": "approved", "module_status": "estimate_from_confirmed_inputs",
+           "monthly_amount_twd": 10000}
+
+    def test_legacy_and_structured_same_month_rejected(self):
+        # reviewer case: gross 50,000, legacy 10,000 + structured 10,000 for the same period
+        with self.assertRaises(ValueError) as cm:
+            analyze_coverage_gap([], [phase("a", 6, DOC, gross=50000, offset=10000)], public_benefits=[self.SVC])
+        self.assertIn("重複", str(cm.exception))
+
+    def test_overlap_rejected_even_if_structured_is_pending(self):
+        pb = [{**self.SVC, "approval_status": "pending"}]
+        with self.assertRaises(ValueError):
+            analyze_coverage_gap([], [phase("a", 6, DOC, gross=50000, offset=10000)], public_benefits=pb)
+
+    def test_non_overlapping_periods_allowed_and_counted_once(self):
+        phases = [phase("legacy", 3, DOC, gross=50000, offset=10000), phase("new", 3, DOC, gross=50000)]
+        g = analyze_coverage_gap([], phases, public_benefits=[{**self.SVC, "start_month": 4}])
+        self.assertEqual([r["public_service_offset_twd"] for r in g["baseline"]["monthly_cashflow"]], [10000] * 6)
+        self.assertEqual(g["baseline"]["funding_gap_twd"], 6 * 40000)
+        with self.assertRaises(ValueError):  # one month of overlap is enough to reject
+            analyze_coverage_gap([], phases, public_benefits=[{**self.SVC, "start_month": 3}])
+
+    def test_single_source_each(self):
+        legacy = analyze_coverage_gap([], [phase("a", 6, DOC, gross=50000, offset=10000)])
+        new = analyze_coverage_gap([], [phase("a", 6, DOC, gross=50000)], public_benefits=[self.SVC])
+        for g in (legacy, new):
+            self.assertEqual(g["baseline"]["monthly_cashflow"][0]["public_service_offset_twd"], 10000)
+            self.assertEqual(g["baseline"]["funding_gap_twd"], 6 * 40000)
+
+    def test_estimate_service_without_module_status_not_in_baseline(self):
+        pb = [{k: v for k, v in self.SVC.items() if k != "module_status"}]
+        g = analyze_coverage_gap([], [phase("a", 2, DOC, gross=50000)], public_benefits=pb)
+        self.assertEqual(g["baseline"]["monthly_cashflow"][0]["public_service_offset_twd"], 0)
+        self.assertEqual(g["expected_claims"]["monthly_cashflow"][0]["public_service_offset_twd"], 0)
+        self.assertEqual(g["with_potential"]["monthly_cashflow"][0]["public_service_offset_twd"], 10000)
+        self.assertTrue(any("svc" in w and "estimate_from_confirmed_inputs" in w for w in g["warnings"]))
+
+    def test_residential_without_module_status_not_in_baseline(self):
+        pb = [{"benefit_id": "res", "kind": "cash_subsidy", "source": "ltc_benefits.residential_month",
+               "approval_status": "approved", "payments": [{"month": 2, "amount_twd": 90000}]}]
+        g = analyze_coverage_gap([], [phase("a", 2, DOC, gross=60000)], public_benefits=pb)
+        self.assertEqual(g["baseline"]["monthly_cashflow"][1]["public_cash_subsidy_twd"], 0)
+        self.assertEqual(g["with_potential"]["monthly_cashflow"][1]["public_cash_subsidy_twd"], 90000)
+
+    def test_missing_approval_status_not_in_baseline(self):
+        pb = [{k: v for k, v in self.SVC.items() if k != "approval_status"}]
+        g = analyze_coverage_gap([], [phase("a", 2, DOC, gross=50000)], public_benefits=pb)
+        self.assertEqual(g["baseline"]["monthly_cashflow"][0]["public_service_offset_twd"], 0)
+        self.assertEqual(g["with_potential"]["monthly_cashflow"][0]["public_service_offset_twd"], 10000)
+        with self.assertRaises(ValueError):  # an invalid value is still an error
+            analyze_coverage_gap([], [phase("a", 2, DOC)], public_benefits=[{**self.SVC, "approval_status": "ok"}])
+
+
+class V12ApprovedAmountTests(unittest.TestCase):
+    """v1.2 fix 2: baseline needs a confirmed approved amount (or a human-verified clause amount)."""
+
+    def _policy(self, claim):
+        p = copy.deepcopy(LTC)
+        for b in p["benefits"]:
+            b["claim"] = dict(claim)
+        return p
+
+    def test_approved_status_without_amount_goes_to_expected(self):
+        p = self._policy({"status": "approved", "next_payment_month": 1})
+        g = analyze_coverage_gap([p], [phase("a", 12, DOC)])
+        self.assertIsNone(counted(g, "baseline", "ltc_monthly"))
+        self.assertIsNone(counted(g, "baseline", "ltc_lump"))
+        self.assertEqual(g["baseline"]["recurring_insurance_twd"], 0)
+        self.assertEqual(g["baseline"]["lump_sum_insurance_twd"], 0)
+        self.assertEqual(counted(g, "expected_claims", "ltc_monthly")["total_twd"], 360000)
+        self.assertEqual(counted(g, "expected_claims", "ltc_lump")["total_twd"], 300000)
+        self.assertEqual(g["baseline"]["funding_gap_twd"], 12 * 50000)
+
+    def test_paid_status_without_amount_not_in_baseline(self):
+        p = only(self._policy({"status": "paid", "next_payment_month": 2}), 1)
+        g = analyze_coverage_gap([p], [phase("a", 6, DOC)])
+        self.assertIsNone(counted(g, "baseline", "ltc_monthly"))
+        self.assertIsNotNone(counted(g, "expected_claims", "ltc_monthly"))
+
+    def test_approved_amount_used_in_baseline(self):
+        p = only(self._policy({"status": "approved", "next_payment_month": 1, "approved_amount_twd": 25000}), 1)
+        g = analyze_coverage_gap([p], [phase("a", 12, DOC)])
+        self.assertEqual(counted(g, "baseline", "ltc_monthly")["total_twd"], 12 * 25000)  # approved, not clause 30,000
+
+    def test_verified_flag_allows_clause_amount(self):
+        p = only(self._policy({"status": "approved", "next_payment_month": 1,
+                               "amount_verified_equals_clause": True}), 1)
+        g = analyze_coverage_gap([p], [phase("a", 12, DOC)])
+        self.assertEqual(counted(g, "baseline", "ltc_monthly")["total_twd"], 360000)
+
+    def test_flag_false_or_missing_schedule_not_enough(self):
+        for claim in ({"status": "approved", "next_payment_month": 1, "amount_verified_equals_clause": False},
+                      {"status": "approved", "approved_amount_twd": 30000},
+                      {"status": "in_review", "approved_amount_twd": 30000, "next_payment_month": 1}):
+            g = analyze_coverage_gap([only(self._policy(claim), 1)], [phase("a", 6, DOC)])
+            self.assertIsNone(counted(g, "baseline", "ltc_monthly"), claim)
+
+    def test_flag_must_be_boolean(self):
+        with self.assertRaises(ValueError):
+            validate_policy(self._policy({"status": "approved", "amount_verified_equals_clause": "yes"}))
+
+    def test_baseline_note_explains_exclusion(self):
+        p = only(self._policy({"status": "approved", "next_payment_month": 1}), 1)
+        g = analyze_coverage_gap([p], [phase("a", 3, DOC)])
+        text = json.dumps(g, ensure_ascii=False)
+        self.assertIn("核准金額未確認", text)

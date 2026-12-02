@@ -1,4 +1,4 @@
-"""STEP 3 (v1.1): existing-policy coverage matching and care funding gap analysis.
+"""STEP 3 (v1.2): existing-policy coverage matching and care funding gap analysis.
 
 Deterministic, standard-library only, JSON-serializable outputs. This module never
 decides a claim. It compares documented (or assumed) facts with the clause terms the
@@ -14,8 +14,10 @@ claim status (per benefit; falls back to the policy-level value)
     not_filed / in_review / approved / denied / paid
 
 Cash-flow cases
-    baseline         confirmed AND claim approved/paid with a confirmed amount and next
-                     payment month: the only case usable as guaranteed income
+    baseline         confirmed AND claim approved/paid AND next payment month AND a confirmed
+                     amount (claim.approved_amount_twd, or the clause amount only when
+                     claim.amount_verified_equals_clause is true): the only case usable as
+                     guaranteed income. Approval status alone is not enough (v1.2).
     expected_claims  baseline + confirmed benefits not yet approved (estimated claims)
     with_potential   expected_claims + potentially_eligible (sensitivity only)
 ``unknown`` benefits are never counted and are reported as uncertainty.
@@ -23,7 +25,9 @@ Cash-flow cases
 Integration (no imports needed, low coupling):
   * care_costs.estimate_monthly(...)['gross_care_monthly']    -> phase gross_care_monthly
   * ltc_benefits.estimate_service(...)                        -> public_benefits kind
-    'service_offset' (status 'estimate_from_confirmed_inputs' only)
+    'service_offset' (counted in baseline only with module_status
+    'estimate_from_confirmed_inputs'; a missing module_status is pending). A phase's legacy
+    confirmed_public_offset_monthly and a structured service_offset may not overlap (v1.2).
   * ltc_benefits.residential_month(...)                       -> public_benefits kind
     'cash_subsidy' with the actual receipt months (never a monthly offset)
   * result['for_existing_engine']                             -> care_scenarios.care_budget /
@@ -38,7 +42,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 DATA = Path(__file__).resolve().parent.parent / "data" / "insurance_rules_tw.json"
-MODULE_VERSION = "insurance_analysis/1.1 (2026-12-01)"
+MODULE_VERSION = "insurance_analysis/1.2 (2026-12-02)"
 
 STATUSES = ("confirmed", "potentially_eligible", "not_eligible", "unknown")
 POLICY_TYPES = ("long_term_care", "disability", "catastrophic_illness", "specified_illness", "medical", "life")
@@ -156,6 +160,7 @@ def _benefit_claim(policy, b):
     bc = b.get("claim") or {}
     return {"status": bc.get("status", pc.get("claim_status", "not_filed")),
             "approved_amount_twd": bc.get("approved_amount_twd"),
+            "amount_verified_equals_clause": bc.get("amount_verified_equals_clause") is True,
             "next_payment_month": bc.get("next_payment_month"),
             "reference": bc.get("reference")}
 
@@ -249,6 +254,7 @@ def validate_policy(policy: dict) -> dict:
         if "status" in bc:
             _enum(bc["status"], CLAIM_STATUSES, f"{where}.claim.status")
         _int(bc.get("approved_amount_twd"), f"{where}.claim.approved_amount_twd")
+        _bool(bc.get("amount_verified_equals_clause"), f"{where}.claim.amount_verified_equals_clause")
         nm = _int(bc.get("next_payment_month"), f"{where}.claim.next_payment_month", minimum=1)
         if nm is not None and nm > MAX_MONTHS:
             raise ValueError(f"{where}.claim.next_payment_month beyond horizon")
@@ -639,12 +645,15 @@ def _public_arrays(phases, month_phase, public_benefits, horizon, warnings):
     """Per-case monthly service offsets and cash-subsidy receipts. Raises on double deduction."""
     off = {c: [0] * horizon for c in CASES}
     cash = {c: [0] * horizon for c in CASES}
+    legacy = [0] * horizon      # v1 field per month, kept separate so overlaps can be detected
+    structured = [[] for _ in range(horizon)]  # structured service_offset ids per month (any approval status)
     detail = []
     idx = 0
     for i, p in enumerate(phases):  # v1-compatible field = approved service offset for the whole phase
         amt = p.get("confirmed_public_offset_monthly", 0)
         if amt:
             for m in range(idx, idx + p["months"]):
+                legacy[m] = amt
                 for c in CASES:
                     off[c][m] += amt
             detail.append({"benefit_id": f"{p['phase_id']}:confirmed_public_offset_monthly", "kind": "service_offset",
@@ -666,13 +675,24 @@ def _public_arrays(phases, month_phase, public_benefits, horizon, warnings):
         seen.add(bid)
         kind = _enum(pb.get("kind"), PUBLIC_KINDS, f"{w}.kind")
         src = _enum(pb.get("source", "other"), PUBLIC_SOURCES, f"{w}.source")
-        appr = _enum(pb.get("approval_status"), ("approved", "pending"), f"{w}.approval_status")
+        if pb.get("approval_status") is None:
+            warnings.append(f"{bid}: 未提供核定狀態（approval_status），僅列入 with_potential。")
+            appr = "pending"
+        else:
+            appr = _enum(pb["approval_status"], ("approved", "pending"), f"{w}.approval_status")
         if src == "ltc_benefits.residential_month" and kind != "cash_subsidy":
             raise ValueError(f"{w}: 住宿式補助為事後撥付之現金補助，不可作為每月即時服務抵減")
         if src == "ltc_benefits.estimate_service" and kind != "service_offset":
             raise ValueError(f"{w}: estimate_service 結果為服務費用抵減，不是現金收入")
-        if appr == "approved" and pb.get("module_status") not in (None, "estimate_from_confirmed_inputs"):
-            warnings.append(f"{bid}: 模組狀態 {pb.get('module_status')} 未依已核定資料試算，改列 pending。")
+        ms = pb.get("module_status")
+        if appr == "approved" and src.startswith("ltc_benefits.") and ms != "estimate_from_confirmed_inputs":
+            # v1.2: an estimate from the LTC module counts only when the module itself confirms its inputs;
+            # a missing module_status is treated as unconfirmed.
+            warnings.append(f"{bid}: 來源 {src} 的模組狀態為 {ms if ms is not None else '未提供'}，"
+                            "須為 estimate_from_confirmed_inputs 才可列入 baseline，改列 pending。")
+            appr = "pending"
+        elif appr == "approved" and ms not in (None, "estimate_from_confirmed_inputs"):
+            warnings.append(f"{bid}: 模組狀態 {ms} 未依已核定資料試算，改列 pending。")
             appr = "pending"
         cases = list(CASES) if appr == "approved" else ["with_potential"]
         if kind == "service_offset":
@@ -680,6 +700,7 @@ def _public_arrays(phases, month_phase, public_benefits, horizon, warnings):
             s = _int(pb.get("start_month", 1), f"{w}.start_month", allow_none=False, minimum=1)
             e = _int(pb.get("end_month", horizon), f"{w}.end_month", allow_none=False, minimum=s)
             for m in range(s - 1, min(e, horizon)):
+                structured[m].append(bid)
                 for c in cases:
                     off[c][m] += amt
         else:
@@ -699,6 +720,11 @@ def _public_arrays(phases, month_phase, public_benefits, horizon, warnings):
                        else "事後現金補助：只在實際撥付月份入帳"})
     for m in range(horizon):
         p = phases[month_phase[m]]
+        if legacy[m] and structured[m]:
+            # v1.2: the two inputs describe the same public LTC service subsidy; never add them together.
+            raise ValueError(f"month {m + 1} (phase {p['phase_id']}): confirmed_public_offset_monthly 與 "
+                             f"public_benefits service_offset {structured[m]} 同時適用，可能重複計算；"
+                             "請只保留其中一種（建議改用 public_benefits）")
         top = max(off[c][m] for c in CASES)
         if top and p.get("care_cost_basis", "gross") == "net_of_public":
             raise ValueError(f"phase {p['phase_id']}: 照護費已是扣除補助後淨額，不可再扣公共服務抵減（重複扣除）")
@@ -733,9 +759,18 @@ def _case_includes(case, ev, pay):
         return False
     if case == "expected_claims":
         return True
-    c = ev["claim"]
-    return (c["status"] in ("approved", "paid") and c["next_payment_month"] is not None
-            and (c["approved_amount_twd"] is not None or pay.get("amount_twd") is not None))
+    return _baseline_ready(ev["claim"], pay)
+
+
+def _baseline_ready(c, pay):
+    """v1.2: baseline needs an approved/paid claim, a payment schedule AND a confirmed amount: either the
+    insurer-approved amount, or a human-verified flag that the approved amount equals the clause amount.
+    Approval status alone is not enough."""
+    if c["status"] not in ("approved", "paid") or c["next_payment_month"] is None:
+        return False
+    if c["approved_amount_twd"] is not None:
+        return True
+    return c.get("amount_verified_equals_clause") is True and pay.get("amount_twd") is not None
 
 
 def _benefit_schedule(b, evs, month_phase, horizon, case, elapsed_days):
@@ -744,12 +779,19 @@ def _benefit_schedule(b, evs, month_phase, horizon, case, elapsed_days):
     mode = pay.get("mode")
     if mode not in CASHFLOW_MODES:
         return [], "非固定現金流（實支實付／日額／未知），不納入缺口計算"
-    anchor = next((i for i, e in enumerate(evs) if e["status"] in ("confirmed", "potentially_eligible")), None)
+    # v1.2: the anchor is the first phase that satisfies *this case* (a documented, confirmed phase may
+    # follow an assumed one), not merely the first phase whose trigger appears met.
+    anchor = next((i for i, e in enumerate(evs) if _case_includes(case, e, pay)), None)
     if anchor is None:
-        return [], "無任何階段符合給付條件"
+        first = next((e for e in evs if e["status"] in ("confirmed", "potentially_eligible")), None)
+        if first is None:
+            return [], "無任何階段符合給付條件"
+        if (case == "baseline" and first["status"] == "confirmed"
+                and first["claim"]["status"] in ("approved", "paid") and first["claim"]["next_payment_month"] is not None):
+            return [], ("baseline 不納入：核准金額未確認（需 claim.approved_amount_twd，或人員核對後設定 "
+                        "claim.amount_verified_equals_clause=true）；列入 expected_claims")
+        return [], f"{case} 不納入（狀態 {first['status']}，理賠 {first['claim_status']}）"
     ev = evs[anchor]
-    if not _case_includes(case, ev, pay):
-        return [], f"{case} 不納入（狀態 {ev['status']}，理賠 {ev['claim_status']}）"
     claim = ev["claim"]
     if mode == "lump_sum" and claim["status"] == "paid":
         return [], "一次金已給付，款項應已在客戶資產中，不列入未來現金流"
@@ -1039,7 +1081,7 @@ TOOL_SPECS = [
                       "facts": {"type": "object", "description": "被保險人資料；basis 為 documented 或 scenario_assumption"}},
                       "required": ["policy", "facts"]}}}},
     {"toolSpec": {"name": "insurance_coverage_gap",
-                  "description": "依照護階段、公共長照給付（服務抵減／事後現金補助）與既有保單，逐月計算淨現金需求與資金缺口，分 baseline（已核准理賠）、expected_claims（符合條款未核准）、with_potential（含可能符合）三種情境；一次性給付只在給付月入帳。",
+                  "description": "依照護階段、公共長照給付（服務抵減／事後現金補助）與既有保單，逐月計算淨現金需求與資金缺口，分 baseline（已核准且核准金額與給付月份已確認之理賠；公共給付須已核定且模組狀態已確認，階段舊欄位與 service_offset 不得同月併用）、expected_claims（符合條款未核准）、with_potential（含可能符合）三種情境；一次性給付只在給付月入帳。",
                   "inputSchema": {"json": {"type": "object", "properties": {
                       "policies": {"type": "array", "items": {"type": "object"}},
                       "phases": {"type": "array", "items": {"type": "object"}},

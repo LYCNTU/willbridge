@@ -1,5 +1,5 @@
 {
- "version": "2026-12-01 (v1.1)",
+ "version": "2026-12-02 (v1.2)",
  "currency": "TWD",
  "scope": "保單比對參考資料，不是任何個別保單的條款，也不是理賠判定。實際給付一律依客戶保單條款原文及保險公司核定；示範條款中留白（○）之期間、比例與金額由各商品自訂，不得代入。",
  "status_definitions": {
@@ -290,13 +290,13 @@
   }
  },
  "planning_rules": [
-  "只有 confirmed、保險公司已核准且金額與給付月份已確認之給付進入 baseline；符合條款未核准者列 expected_claims。",
+  "只有 confirmed、保險公司已核准、下次給付月份已確認，且核准金額已確認（approved_amount_twd，或經人員核對 amount_verified_equals_clause=true）之給付進入 baseline；只有核准狀態而金額未確認者，或符合條款未核准者，列 expected_claims。",
   "unverified_fields 列出的條款、金額、期間次數、免責期、理賠狀態、剩餘額度、持續條件或保單狀態欄位，會使該給付無法 confirmed，只能進入 with_potential。",
   "一次性給付在給付月份入帳一次，不攤成每月收入，也不能回補給付前的支出；資金缺口取逐月累積淨需求的最高點。",
   "定期給付超過當月需求的部分預設不抵其他月份（surplus_policy=not_carried）；可改 carry_forward。",
   "免責期若條款要求持續符合，期間內任一月不符即未取得給付權利；可扣除已經過之免責日數。",
   "同一保單逐月處理：互斥群組由最先給付者取得；終止契約之給付當月其他給付照付，之後月份不計（實際時點依條款確認）。",
-  "公共長照服務抵減只接受已核定試算且不得超過毛照護費；照護費若已扣補助（net_of_public）則不得再扣；住宿式補助為事後現金補助，只在實際撥付月份入帳。",
+  "公共長照服務抵減只接受已核定試算且不得超過毛照護費；ltc_benefits 來源須 module_status=estimate_from_confirmed_inputs，缺少核定或模組狀態只列 with_potential；同一月份不可同時使用階段舊欄位 confirmed_public_offset_monthly 與 public_benefits service_offset；照護費若已扣補助（net_of_public）則不得再扣；住宿式補助為事後現金補助，只在實際撥付月份入帳。",
   "保險法第65條：保險契約權利自得請求之日起二年不行使而消滅，應提醒及時申請。",
   "情境假設（scenario_assumption）的事實只能得到 potentially_eligible。"
  ],
@@ -308,7 +308,7 @@
   "paid": "已實際給付（一次金不再列入未來現金流；定期給付依下次給付月份續算）"
  },
  "cashflow_cases": {
-  "baseline": "confirmed 且保險公司已核准或給付中，金額與下次給付月份已確認；公共給付僅計已核定者",
+  "baseline": "confirmed 且保險公司已核准或給付中、有下次給付月份，且金額已確認（approved_amount_twd，或人員核對後 amount_verified_equals_clause=true 才用條款金額）；公共給付僅計已核定且模組狀態為 estimate_from_confirmed_inputs 者",
   "expected_claims": "baseline + 符合已核對條款但尚未核准之理賠（預估給付）",
   "with_potential": "expected_claims + potentially_eligible 給付及待核定公共給付（敏感度分析）"
  }
