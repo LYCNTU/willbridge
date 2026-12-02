@@ -1,0 +1,315 @@
+{
+ "version": "2026-12-01 (v1.1)",
+ "currency": "TWD",
+ "scope": "保單比對參考資料，不是任何個別保單的條款，也不是理賠判定。實際給付一律依客戶保單條款原文及保險公司核定；示範條款中留白（○）之期間、比例與金額由各商品自訂，不得代入。",
+ "status_definitions": {
+  "confirmed": "條款原文已核對、給付條件以已核對文件證明符合（或保險公司已核准）、除外責任已審視不適用、金額與給付時程已知。唯一可進入基準財務方案的狀態。",
+  "potentially_eligible": "已知資料顯示可能符合，但仍缺條款核對、醫療文件、除外責任審視、金額或時程等。只用於敏感度分析。",
+  "not_eligible": "依已知資料不符合（保單失效、已拒賠、額度用罄、適用除外責任、條件不符或在等待期間內）。",
+  "unknown": "資料不足以判斷，不納入任何情境，列為不確定性。"
+ },
+ "sources": {
+  "insurance_act": {
+   "title": "保險法",
+   "issuer": "立法院／總統公布（法規資料由壽險公會法規資料庫轉載）",
+   "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL006746",
+   "revision_date": "2025-06-18（民國114年6月18日修正）",
+   "accessed": "2026-12-01",
+   "kind": "statute",
+   "articles_used": [
+    "第64條 告知義務",
+    "第65條 請求權二年時效",
+    "第107-1條 受監護宣告者死亡給付限制",
+    "第125條 健康保險：失能之內容依各保險契約之約定",
+    "第127條 訂約時已在疾病中不負給付責任",
+    "第131條 傷害保險定義"
+   ],
+   "note": "正式引用請以全國法規資料庫公告版本為準。"
+  },
+  "ltc_model_clause": {
+   "title": "長期照顧保險單示範條款",
+   "issuer": "金融監督管理委員會",
+   "url": "https://www.6laws.net/6law/law3/長期照顧保險單示範條款.htm",
+   "revision": "104-03-26 金管保壽字第10402021660號函（104-07-01生效）；108-04-09 金管保壽字第10804904941號函修正第14條（109-01-01生效）",
+   "accessed": "2026-12-01",
+   "kind": "model_clause",
+   "verification": "requires_verification",
+   "note": "本次取得者為第三方法規網站轉載全文；壽險公會另有修正條文對照表（ICD-10-CM 更新，文字辨識不清，疑似調整 MMSE 與分辨障礙規定），現行版本須以金管會／壽險公會正式公告核對。"
+  },
+  "ltc_model_clause_revision_table": {
+   "title": "「長期照顧保險單示範條款」修正條文對照表",
+   "issuer": "中華民國人壽保險商業同業公會法規資料庫",
+   "url": "https://law.lia-roc.org.tw/Law/GetFile/0000259711",
+   "accessed": "2026-12-01",
+   "kind": "model_clause_revision",
+   "verification": "requires_verification",
+   "note": "PDF 文字擷取品質差，僅能確認有 ICD-9-CM 改 ICD-10-CM 等修正，修正內容與生效日未能逐字確認。"
+  },
+  "life_model_clause": {
+   "title": "人壽保險單示範條款（附表：完全失能等級）",
+   "issuer": "金融監督管理委員會（壽險公會法規資料庫轉載）",
+   "url": "https://law.lia-roc.org.tw/Law/Content?lsid=FL006853",
+   "revision_date": "2024-09-23（民國113年9月23日修正）",
+   "accessed": "2026-12-01",
+   "kind": "model_clause",
+   "note": "示範條款未規定失能保險金金額或給付後契約是否終止，依各商品條款。"
+  },
+  "example_catastrophic_clause": {
+   "title": "安達人壽全民守護重大傷病健康保險條款（商品條款實例）",
+   "issuer": "安達國際人壽",
+   "url": "https://life.chubb.com/tw-zh/_assets/documents/全民守護重大傷病健康保險-條款.pdf",
+   "revision": "103-10-17 金管保壽字第10302102120號函核准；最近 108-06-03 金管保壽字第10804276411號函",
+   "accessed": "2026-12-01",
+   "kind": "product_clause_example",
+   "note": "僅示範重大傷病險常見寫法（以健保重大傷病範圍及證明為準、排除八類先天/職業病、一次給付後契約終止、投保前已取得重大傷病證明者不給付）；不代表其他商品。"
+  },
+  "critical_illness_2016_news": {
+   "title": "今周刊：重大疾病定義修正（甲型／乙型）",
+   "issuer": "今周刊（新聞，非主管機關公告）",
+   "url": "https://www.businesstoday.com.tw/article/category/183021/post/201601210018/",
+   "published": "2016-01-21",
+   "accessed": "2026-12-01",
+   "kind": "secondary_news",
+   "verification": "requires_verification",
+   "note": "報導指金管會自2016年起統一7項重大疾病定義，4項分重度／輕度；甲型僅重度，乙型含輕度。須以主管機關公告核對；報導未提及失智症。"
+  }
+ },
+ "policy_types": {
+  "long_term_care": {
+   "label": "長期照顧保險",
+   "common_triggers": [
+    "adl_min_count",
+    "cdr_min",
+    "mmse_max",
+    "diagnosis_any"
+   ],
+   "source_ids": [
+    "ltc_model_clause",
+    "ltc_model_clause_revision_table"
+   ],
+   "reference_definition": {
+    "verification": "requires_verification",
+    "text_basis": "108-04-09 版轉載全文",
+    "status": "經專科醫師診斷判定，符合生理功能障礙或認知功能障礙之一",
+    "physical": {
+     "adl_items": [
+      "eating",
+      "transferring",
+      "toileting",
+      "bathing",
+      "walking",
+      "dressing"
+     ],
+     "min_count": 3,
+     "assessment": "巴氏量表或其他臨床常用量表",
+     "duration_months": "商品自訂（示範條款上限6個月）",
+     "permanent_waives_duration": true
+    },
+    "cognitive": {
+     "cdr_min": 2,
+     "mmse_max_exclusive": 18,
+     "cdr_or_mmse": "either",
+     "also_requires": "時間、場所、人物三項分辨障礙中二項以上（現行版本是否保留需核對）",
+     "diagnosis": "示範條款附表列舉之失智病症代碼",
+     "duration_months": "商品自訂（示範條款上限6個月）",
+     "permanent_waives_duration": true
+    },
+    "benefits": "長期照顧一次保險金（契約有效期間限一次）；長期照顧分期保險金（每屆滿一定期間（不得高於一年）且仍生存並持續符合長期照顧狀態時給付）；比例由商品自訂",
+    "continuation": "後續每期給付需檢附文件覆查；狀態消滅或未檢附文件則暫停",
+    "exclusions": [
+     "被保險人之故意行為（包括自殺及自殺未遂）",
+     "被保險人之犯罪行為",
+     "被保險人非法施用防制毒品相關法令所稱之毒品"
+    ]
+   },
+   "planning_warnings": [
+    "長照險定義以保單條款為準；舊型長期看護險、類長照（失能扶助）及不同年度商品定義不同，不可套用示範條款。",
+    "CDR、ADL 與政府 CMS 等級是不同評估，不得互相換算。"
+   ]
+  },
+  "disability": {
+   "label": "失能保險／失能扶助保險",
+   "common_triggers": [
+    "disability_grade_max"
+   ],
+   "source_ids": [
+    "insurance_act"
+   ],
+   "reference_definition": {
+    "verification": "requires_verification",
+    "text_basis": "保險法第125條第2項：失能之內容，依各保險契約之約定",
+    "note": "各商品之失能程度表、等級範圍（如1–6級或1–11級）、給付比例、分期年限與保證期間皆不同；失智是否及如何對應失能等級需依該表逐項判定。"
+   },
+   "planning_warnings": [
+    "失能等級須依該保單附表由醫師判定，不得由情境名稱推定。",
+    "失能扶助常為分期給付並有保證期數或上限，需輸入已領期數避免重算。"
+   ]
+  },
+  "catastrophic_illness": {
+   "label": "重大傷病保險",
+   "common_triggers": [
+    "nhi_catastrophic_certificate"
+   ],
+   "source_ids": [
+    "example_catastrophic_clause"
+   ],
+   "reference_definition": {
+    "verification": "product_specific",
+    "note": "常見寫法以全民健保重大傷病範圍及健保署核定之重大傷病證明為給付依據；實例條款之健保重大傷病範圍表列有「失智症（具器質性病態）」須精神或神經專科認定。是否給付、除外類別、是否一次給付後終止，依各保單。"
+   },
+   "planning_warnings": [
+    "投保前已取得或申請中重大傷病證明者，實例條款不予給付；需核對投保日與證明日期。",
+    "一次給付後契約可能終止，同保單其他給付不可再計。"
+   ]
+  },
+  "specified_illness": {
+   "label": "特定傷病／重大疾病保險",
+   "common_triggers": [
+    "diagnosis_any"
+   ],
+   "source_ids": [
+    "critical_illness_2016_news",
+    "insurance_act"
+   ],
+   "reference_definition": {
+    "verification": "requires_verification",
+    "note": "重大疾病（甲型／乙型）有主管機關統一定義（2016起，待核對公告）；特定傷病項目由各商品列舉。失智症是否在列、需達何嚴重度（如 CDR 門檻）依條款。"
+   },
+   "planning_warnings": [
+    "只接受條款列舉之疾病名稱或 ICD 範圍；未列舉者為 not_eligible，條款未取得則為 unknown。",
+    "保險法第127條：訂約時已在疾病中者，該疾病不負給付責任。"
+   ]
+  },
+  "medical": {
+   "label": "醫療保險（住院日額、實支實付、手術）",
+   "common_triggers": [
+    "hospitalized",
+    "diagnosis_any"
+   ],
+   "source_ids": [
+    "insurance_act"
+   ],
+   "reference_definition": {
+    "verification": "product_specific",
+    "note": "給付與住院、手術或實際醫療費用單據連動，非長期照護費用之固定收入。入住長照機構或護理之家是否屬條款所稱住院，需依條款定義確認。"
+   },
+   "planning_warnings": [
+    "實支實付與日額給付不列入缺口基準現金流，只能在發生住院時另行估算。"
+   ]
+  },
+  "life": {
+   "label": "人壽保險（含完全失能保險金）",
+   "common_triggers": [
+    "disability_grade_max",
+    "death",
+    "other"
+   ],
+   "source_ids": [
+    "life_model_clause",
+    "insurance_act"
+   ],
+   "reference_definition": {
+    "verification": "verified_model_clause_annex",
+    "complete_disability_items": [
+     "雙目均失明",
+     "兩上肢腕關節缺失或兩下肢足踝關節缺失",
+     "一上肢腕關節及一下肢足踝關節缺失",
+     "一目失明及一上肢腕關節或一下肢足踝關節缺失",
+     "永久喪失咀嚼或言語之機能",
+     "四肢機能永久完全喪失",
+     "中樞神經系統機能或胸、腹部臟器機能遺存極度障害，終身不能從事任何工作，經常需醫療護理或專人周密照護"
+    ],
+    "note": "示範條款未規定失能保險金金額及給付後契約是否終止；失智症是否達第七項需專科醫師依條款判定。身故給付屬傳承／稅源，不是生前照護資金。"
+   },
+   "planning_warnings": [
+    "身故保險金不納入照護缺口。",
+    "保險法第107-1條：以受監護宣告尚未撤銷者為被保險人訂立人壽保險，除喪葬費用外死亡給付部分無效（STEP 4 新投保限制）。",
+    "完全失能給付與身故給付通常擇一，請以 exclusive_group 或 terminates_policy_on_payment 標示。"
+   ]
+  }
+ },
+ "trigger_kinds": {
+  "adl_min_count": {
+   "policy_fields": [
+    "adl_items",
+    "min"
+   ],
+   "fact": "adl_dependent_items",
+   "note": "只計入該保單列舉之 ADL 項目；各項目「障礙」定義依條款，不同保單不可共用評估結果而不核對。"
+  },
+  "cdr_min": {
+   "policy_fields": [
+    "min"
+   ],
+   "fact": "cdr",
+   "note": "CDR 由專科醫師評估；不得由失智情境名稱推定。"
+  },
+  "mmse_max": {
+   "policy_fields": [
+    "max_exclusive"
+   ],
+   "fact": "mmse",
+   "note": "MMSE 低於門檻；是否仍為現行條款之選項需核對。"
+  },
+  "diagnosis_any": {
+   "policy_fields": [
+    "icd_prefixes",
+    "terms"
+   ],
+   "fact": "diagnoses",
+   "note": "僅比對條款列舉之 ICD 前綴或病名；ICD-9 與 ICD-10 版本差異需人工確認。"
+  },
+  "disability_grade_max": {
+   "policy_fields": [
+    "max_grade"
+   ],
+   "fact": "disability_grade",
+   "note": "依該保單失能程度表判定之等級，1 為最重。"
+  },
+  "nhi_catastrophic_certificate": {
+   "policy_fields": [
+    "excluded_categories"
+   ],
+   "fact": "nhi_catastrophic_certificate / nhi_catastrophic_categories"
+  },
+  "hospitalized": {
+   "policy_fields": [],
+   "fact": "hospitalized"
+  },
+  "death": {
+   "policy_fields": [],
+   "fact": "deceased",
+   "note": "不屬照護資金。"
+  },
+  "other": {
+   "policy_fields": [
+    "description"
+   ],
+   "fact": null,
+   "note": "程式無法比對，一律 unknown，需人工判斷。"
+  }
+ },
+ "planning_rules": [
+  "只有 confirmed、保險公司已核准且金額與給付月份已確認之給付進入 baseline；符合條款未核准者列 expected_claims。",
+  "unverified_fields 列出的條款、金額、期間次數、免責期、理賠狀態、剩餘額度、持續條件或保單狀態欄位，會使該給付無法 confirmed，只能進入 with_potential。",
+  "一次性給付在給付月份入帳一次，不攤成每月收入，也不能回補給付前的支出；資金缺口取逐月累積淨需求的最高點。",
+  "定期給付超過當月需求的部分預設不抵其他月份（surplus_policy=not_carried）；可改 carry_forward。",
+  "免責期若條款要求持續符合，期間內任一月不符即未取得給付權利；可扣除已經過之免責日數。",
+  "同一保單逐月處理：互斥群組由最先給付者取得；終止契約之給付當月其他給付照付，之後月份不計（實際時點依條款確認）。",
+  "公共長照服務抵減只接受已核定試算且不得超過毛照護費；照護費若已扣補助（net_of_public）則不得再扣；住宿式補助為事後現金補助，只在實際撥付月份入帳。",
+  "保險法第65條：保險契約權利自得請求之日起二年不行使而消滅，應提醒及時申請。",
+  "情境假設（scenario_assumption）的事實只能得到 potentially_eligible。"
+ ],
+ "claim_status_definitions": {
+  "not_filed": "尚未申請",
+  "in_review": "審查中",
+  "approved": "已核准（需另填核准金額與下次給付月份才進基準）",
+  "denied": "已拒賠（該給付項目 not_eligible）",
+  "paid": "已實際給付（一次金不再列入未來現金流；定期給付依下次給付月份續算）"
+ },
+ "cashflow_cases": {
+  "baseline": "confirmed 且保險公司已核准或給付中，金額與下次給付月份已確認；公共給付僅計已核定者",
+  "expected_claims": "baseline + 符合已核對條款但尚未核准之理賠（預估給付）",
+  "with_potential": "expected_claims + potentially_eligible 給付及待核定公共給付（敏感度分析）"
+ }
+}
