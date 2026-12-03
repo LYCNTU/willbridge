@@ -12,6 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from willbridge import bedrock  # noqa: E402
 from willbridge.agent import run  # noqa: E402
 
 
@@ -25,11 +26,14 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        self._send(200, {"online": bool(os.getenv("BEDROCK_MODEL_ID"))})
+        mode = bedrock.current_mode()
+        self._send(200, {"online": mode == "real", "mode": mode})
 
     def do_POST(self):
-        if not os.getenv("BEDROCK_MODEL_ID"):
-            return self._send(503, {"offline": True, "error": "尚未設定 BEDROCK_MODEL_ID"})
+        # Mock 模式（雲端、無憑證）回 503，前端自動改用內建離線模擬；真實回答由本機設好 AWS 後執行。
+        if bedrock.current_mode() == "mock":
+            return self._send(503, {"offline": True,
+                                    "error": "雲端目前為 Mock 模式，未串接真實 Bedrock；前端已改用離線模擬，真實回答請在本機設定 AWS 憑證後執行"})
         try:
             length = int(self.headers.get("Content-Length", 0))
             msg = json.loads(self.rfile.read(length) or b"{}").get("message", "").strip()
@@ -38,5 +42,7 @@ class handler(BaseHTTPRequestHandler):
             trace: list = []
             answer = run(msg, trace=trace)
             self._send(200, {"answer": answer, "trace": trace})
+        except bedrock.BedrockError as e:
+            self._send(502, {"error": str(e)})
         except Exception as e:
             self._send(500, {"error": str(e)})

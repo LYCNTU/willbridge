@@ -91,12 +91,42 @@ python scripts/build_snapshot.py # 改了引擎或 data/ 之後重產離線資�
 
 ## 接上 Amazon Bedrock
 
+所有 Bedrock 呼叫都走共用模組 `willbridge/bedrock.py`，它負責 **Mock／真實雙模式、限流（預設每秒 1 次）、逾時、重試、臨時憑證過期處理，以及只取純文字（丟掉 `reasoningContent`／`signature`）**。`willbridge/agent.py`（Agent 問答）與 `api/extract.py`（文件／媒體擷取）都透過它呼叫。
+
+### 模式
+- **Mock 模式**：雲端（Vercel）或本機沒有 AWS 憑證時自動啟用，回傳模擬輸出，Demo、CI 都能跑，不需要 boto3。
+- **真實模式**：本機設好 AWS 憑證且有 `BEDROCK_MODEL_ID` 時啟用，真的呼叫 Bedrock。
+- 可用 `WILLBRIDGE_BEDROCK_MODE=mock|real` 明確指定。
+
+### 本機啟動與測試（真實 Bedrock）
+憑證一律用 Boto3 預設機制提供，**不要寫進程式或推上 GitHub**。先複製 `.env.example` 參考變數名。
+
 ```bash
+# 1) 安裝依賴
 pip install -r requirements.txt
-export AWS_REGION=us-east-1
-export BEDROCK_MODEL_ID=<競賽環境提供、支援工具呼叫的模型 ID>
+
+# 2) 設定區域、模型（本機實測用的設定）
+export AWS_REGION=us-west-2
+export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5
+
+# 3) 提供 AWS 臨時憑證（IAM）—— PowerShell 用 $env:；bash 用 export
+export AWS_ACCESS_KEY_ID=...
+export AWS_SECRET_ACCESS_KEY=...
+export AWS_SESSION_TOKEN=...
+
+# 4) 直接跑 Agent（會真的呼叫 Bedrock）
+export WILLBRIDGE_BEDROCK_MODE=real
 python -m willbridge.agent "如果林先生明天中風昏迷，會發生什麼事？"
 ```
+
+Windows PowerShell 範例：`$env:AWS_REGION="us-west-2"`、`$env:BEDROCK_MODEL_ID="us.anthropic.claude-sonnet-5-5"`，憑證同理用 `$env:` 設定。
+
+### 單元測試（不需要 AWS）
+```bash
+python -m pytest tests/ -q      # 含 bedrock 模組的 Mock 測試
+```
+
+> 速率限制：單一行程嚴格 ≤ 1 req/s；同一台機器多行程可設 `BEDROCK_RATE_LOCK=<檔案路徑>` 共用節流。**跨機器**無法僅靠客戶端達成全組限流，實務上請約定同一時間只由一人跑真實呼叫。憑證過期會回傳清楚訊息，重新 `aws sso login` 或更新 `AWS_SESSION_TOKEN` 即可。
 
 ## 結構
 
@@ -111,6 +141,7 @@ python -m willbridge.agent "如果林先生明天中風昏迷，會發生什麼�
 | `willbridge/behavior.py` | 本人基準的異常交易訊號 |
 | `willbridge/execution.py` | 依狀態產出待審核的執行清單 |
 | `willbridge/planning.py` | 照護資金現值、信託現金流蒙地卡羅、稅源規劃、華南產品對應與收益、目標導向規劃 |
+| `willbridge/bedrock.py` | 共用的 Bedrock Converse 呼叫模組：Mock／真實雙模式、限流、逾時、重試、憑證過期處理、純文字擷取 |
 | `willbridge/agent.py` | Bedrock Converse 工具定義與呼叫迴圈（含 `plan_trust`、`search_hua_nan_products`：介紹產品前先查華南現有產品，只能用查到的名稱，優先基金與保險） |
 | `public/engine.js` | 瀏覽器版計算引擎 |
 | `public/agent.js` | 建檔與文件 Agent：應備文件清單、13 種文件解析、逐份與跨文件核對、從文件帶入資訊、缺漏提問、開辦檢核、四份文件草稿 |

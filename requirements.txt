@@ -1,1 +1,4 @@
-boto3>=1.34
+# WillBridge 後端（Vercel Python 函式）依賴
+# 真實 Bedrock 呼叫需要 boto3/botocore；Mock 模式與單元測試不需要安裝即可跑。
+boto3>=1.34,<2
+botocore>=1.34,<2
