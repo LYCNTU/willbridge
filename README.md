@@ -57,6 +57,19 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 
 > 全部使用虛構資料，不連接真實帳戶。費率等假設值可在畫面上調整；稅務與法律結果須由會計師、律師確認。不涉及虛擬資產。
 
+## V2：健康驅動的 AI 財富規劃（華南版 `huanan.html`）
+
+入口：首頁「樂養老・AI 健康與財富規劃」→ `huanan.html#plan/input`。
+
+**資料流**：健保健康存摺（模擬）＋健檢報告＋ICOPE → `HealthProfile` → 8 個健康風險領域 → Agent 自主挑選人生情境（A 健康退休／B 慢性病／C 重大疾病／D 長期照護／E 認知退化／F 長壽）→ 醫療與長照費用（逐年）→ 終身現金流 → 蒙地卡羅 → 資產配置／流動性／保險缺口／安養信託／遺產 → 驗證，不達標就重新規劃 → 15 章報告。
+
+- 引擎：`public/health.js`（瀏覽器與 Node 共用）。照護費用不需理專先填，由情境推導；長照 2.0 給付與未確認保單只列為條件情境。
+- Agent：`runAgent()` 依中間結果選工具（例：有失能情境才呼叫 `planTrust`；配置後仍不達標才評估安養房貸；全部用上仍不達標就計算需要的生活費調整並停止）。執行紀錄來自真實的工具呼叫。雲端 Bedrock 為 Mock 時，規劃器是規則式；所有數字都由程式計算。
+- 重用既有引擎：安養信託與遺產稅沿用 `engine.js` 的 `plan()`／`estimateEstateTax()`，長照給付沿用 `care.js`，基金沿用 `products.js`。
+- 示範客戶：`public/demo_clients.js`＋`public/samples/`。三位財務完全相同、只有健康不同。健康存摺 JSON／XML 為本專案自訂的**模擬格式**，未介接健保署。
+- 驗收測試：`python -m http.server 8765` 後開 `http://localhost:8765/scripts/health_check.html`（24 項，含 AC01–AC20 的主要條件）。
+- 限制：健康風險是規劃優先度，不是疾病機率；未實作國健署慢性病風險模型（未取得公式）；費用多為示範假設；PDF 只支援文字型（以 pdf.js 讀取），掃描檔需 OCR 尚未啟用；文件自動化尚未開通。
+
 ## 設計原則
 
 1. **金額全由程式計算**：Python 引擎（`willbridge/`）與瀏覽器版（`public/engine.js`）邏輯相同，`scripts/parity_check.py` 比對兩邊結果。

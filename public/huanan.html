@@ -3,431 +3,792 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>華南銀行｜財富管理・樂養老安心傳承（概念示範）</title>
+<title>華南銀行｜樂養老・AI 健康與財富規劃（概念示範）</title>
 <style>
-  :root{
-    --hn:#d8001a; --hn-d:#b00016; --ink:#222; --ink2:#555; --mute:#888;
-    --line:#e8e8e8; --bg:#fff; --beige:#faf5ec; --beige2:#f3ead7;
-    --jade:#0f7a52; --jadesoft:#eaf5ef; --blue:#2f6fb0; --gold:#c89a3c; --soft:#fdeef0;
-  }
-  *{box-sizing:border-box}
-  body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.6}
-  a{color:inherit;text-decoration:none}
-  .hide{display:none !important}
-  /* header */
-  .top{display:flex;align-items:center;gap:18px;padding:12px 26px;border-bottom:3px solid var(--hn)}
-  .brand{display:flex;align-items:center;gap:10px;font-weight:900;color:var(--hn);font-size:22px;letter-spacing:1px}
-  .brand .mk{width:34px;height:34px;border-radius:50%;background:var(--hn);color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
-  .top nav{display:flex;gap:20px;font-size:15px;color:#333;margin-left:8px}
-  .top nav a{padding:4px 2px;cursor:pointer;border-bottom:3px solid transparent}
-  .top nav a.on,.top nav a:hover{color:var(--hn);border-bottom-color:var(--hn)}
-  .login{margin-left:auto;background:var(--hn);color:#fff;border-radius:999px;padding:7px 16px;font-size:14px;font-weight:700}
-  .subnav{display:flex;gap:26px;padding:9px 26px;background:#fff;border-bottom:1px solid var(--line);font-size:14px;color:#444}
-  .subnav a{cursor:pointer}.subnav a:hover{color:var(--hn)}
-  .crumb{background:var(--beige);padding:10px 26px;font-size:13px;color:var(--mute)}
-  .crumb b{color:var(--hn)}
-  .wrap{max-width:1080px;margin:0 auto;padding:22px 20px 60px}
-  .demo-badge{position:fixed;right:14px;bottom:14px;background:#222;color:#fff;font-size:12px;padding:6px 12px;border-radius:999px;opacity:.85;z-index:50}
-  h2.sec{text-align:center;font-size:26px;margin:34px 0 20px;color:#333}
-  .btn{display:inline-block;background:var(--hn);color:#fff;border:0;border-radius:999px;padding:11px 26px;font-size:15px;font-weight:700;cursor:pointer}
-  .btn.ghost{background:#fff;color:var(--hn);border:1.5px solid var(--hn)}
-  .btn.lg{padding:14px 40px;font-size:17px}
-  /* HOME */
-  .hero{background:linear-gradient(120deg,#fff 60%,var(--beige));border-radius:14px;padding:30px 34px;display:flex;align-items:center;gap:20px;margin-top:10px}
-  .hero h1{font-size:30px;margin:0 0 4px}.hero p{color:var(--ink2);margin:0 0 16px}
-  .search{display:flex;align-items:center;background:var(--soft);border-radius:999px;padding:10px 18px;max-width:560px}
-  .search input{border:0;background:transparent;flex:1;font-size:15px;outline:none}
-  .chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;max-width:620px}
-  .chips span{border:1px solid #f1b8bf;color:var(--hn);border-radius:999px;padding:4px 12px;font-size:12.5px;cursor:pointer;background:#fff}
-  .chips span.star{background:var(--hn);color:#fff;border-color:var(--hn);font-weight:700}
-  .quick{display:grid;grid-template-columns:repeat(6,1fr);gap:10px;margin-top:22px}
-  .quick a{display:flex;flex-direction:column;align-items:center;gap:8px;padding:16px 6px;border:1px solid var(--line);border-radius:12px;cursor:pointer;font-size:13.5px;color:#444}
-  .quick a:hover{border-color:var(--hn);color:var(--hn)}
-  .quick .i{font-size:26px}
-  .fx{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:28px}
-  .fx div{text-align:center;font-size:13px;color:#555;border:1px solid var(--line);border-radius:10px;padding:8px 16px;min-width:120px}
-  .fx b{display:block;color:#111;font-size:15px}
-  /* 圓夢計畫 tiles */
-  .dreams{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
-  .tile{border:1px solid var(--line);border-radius:14px;padding:20px;text-align:center;background:#fff}
-  .tile .ic{font-size:34px}.tile h3{margin:8px 0 4px;font-size:17px}
-  .tile p{color:var(--mute);font-size:12.5px;min-height:34px;margin:0 0 12px}
-  .tile.ours{border:2px solid var(--hn);background:linear-gradient(180deg,#fff,var(--soft))}
-  .tile .badge{display:inline-block;background:var(--jade);color:#fff;font-size:11px;border-radius:999px;padding:2px 10px;margin-bottom:6px;font-weight:700}
-  .icons5{display:flex;justify-content:center;gap:30px;flex-wrap:wrap;margin:10px 0 24px}
-  .icons5 a{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13.5px;color:#444;cursor:pointer}
-  .icons5 .i{width:58px;height:58px;border-radius:14px;background:var(--beige2);display:flex;align-items:center;justify-content:center;font-size:26px}
-  /* flow */
-  .flowhead{background:var(--beige);border-radius:14px;padding:24px 28px;display:flex;align-items:center;gap:22px;margin-bottom:6px}
-  .flowhead h1{margin:0;font-size:26px}.flowhead p{margin:4px 0 0;color:var(--ink2);font-size:14px}
-  .pick{margin-left:auto;display:flex;gap:8px}
-  .pick button{border:1.5px solid var(--hn);background:#fff;color:var(--hn);border-radius:999px;padding:8px 14px;font-size:13.5px;cursor:pointer;font-weight:600}
-  .pick button.on{background:var(--hn);color:#fff}
-  .steps{display:flex;margin:16px 0 20px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
-  .steps div{flex:1;text-align:center;padding:11px 6px;font-size:13.5px;color:var(--mute);font-weight:700}
-  .steps div:not(:last-child){border-right:1px solid var(--line)}
-  .steps div.on{color:#fff;background:var(--hn)}
-  .steps div .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#fff;color:var(--hn);align-items:center;justify-content:center;font-size:12px;margin-right:6px;font-weight:800}
-  .card{border:1px solid var(--line);border-radius:14px;padding:22px 24px;margin-bottom:16px;background:#fff}
-  .card .ey{display:inline-block;background:var(--soft);color:var(--hn);font-size:12px;font-weight:800;border-radius:999px;padding:3px 12px;margin-bottom:8px}
-  .card.star{border:2px solid var(--hn)}
-  .card h3{margin:0 0 4px;font-size:19px}.card .lead{color:var(--mute);font-size:13px;margin:0 0 14px}
-  .kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dashed var(--line);font-size:14px}
-  .kv:last-child{border-bottom:0}.kv span{color:var(--mute)}.kv b{font-variant-numeric:tabular-nums}
-  .result3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin:6px 0}
-  .result3 div{background:var(--beige);border-radius:12px;padding:16px;text-align:center}
-  .result3 .l{font-size:13px;color:#555}.result3 .v{font-size:26px;font-weight:800;color:var(--hn);line-height:1.2;margin-top:4px}
-  .result3 .s{font-size:11px;color:var(--mute)}
-  .flag{display:flex;align-items:center;gap:8px;font-size:13.5px;padding:6px 0;border-bottom:1px dashed var(--line)}
-  .flag .d{width:9px;height:9px;border-radius:50%;flex:none}
-  .lvl{display:inline-flex;align-items:center;gap:8px;border-radius:10px;padding:8px 14px;font-weight:800;font-size:15px}
-  .lvl.now{background:var(--soft);color:var(--hn)} .lvl.year{background:#fff6e6;color:#9a6b00} .lvl.learn{background:var(--jadesoft);color:var(--jade)}
-  .tbl{width:100%;border-collapse:collapse;font-size:13.5px}
-  .tbl th,.tbl td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}
-  .tbl th{font-size:12px;color:var(--mute)}
-  .alloc{display:flex;gap:24px;align-items:center;flex-wrap:wrap}
-  .donut{width:170px;height:170px;border-radius:50%;flex:none}
-  .legend div{display:flex;align-items:center;gap:8px;font-size:14px;padding:5px 0}
-  .legend .sw{width:14px;height:14px;border-radius:4px}
-  .prod{border:1px solid var(--line);border-radius:12px;padding:14px 16px;margin-bottom:10px}
-  .prod h4{margin:0 0 8px;font-size:15px;color:var(--hn)}
-  .frow{display:flex;justify-content:space-between;gap:10px;font-size:13.5px;padding:7px 0;border-bottom:1px dashed var(--line)}
-  .frow:last-child{border-bottom:0}.frow .c{color:var(--mute);font-size:11px}
-  .trace{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
-  .trace span{background:var(--beige2);border-radius:999px;padding:3px 10px;font-size:11.5px;color:#6b5a30}
-  .note{font-size:11.5px;color:var(--mute);margin-top:8px}
-  .foot{background:#f6f6f6;color:#999;font-size:12px;text-align:center;padding:18px;margin-top:20px}
-  #customForm label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:#555}
-  #customForm input,#customForm select{border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;color:#222}
-  #customForm input:focus,#customForm select:focus{outline:2px solid var(--soft);border-color:var(--hn)}
+:root{--hn:#c8102e;--hn-d:#a50d26;--ink:#222;--ink2:#555;--mute:#8a8a8a;--line:#e6e6e6;--bg:#fff;--gray:#f3f4f6;--gray2:#eceef1;
+  --soft:#fdeef0;--jade:#0f7a52;--jadesoft:#e8f5ee;--blue:#2f6fb0;--bluesoft:#eaf2fb;--gold:#c38d1e;--goldsoft:#fdf5e4;}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.6}
+a{color:inherit;text-decoration:none}
+button{font-family:inherit}
+.hide{display:none!important}
+.inert{cursor:default;color:inherit}
+.inert:hover{color:inherit}
+/* ---------- header ---------- */
+.top{display:flex;align-items:center;gap:18px;padding:10px 28px;background:#fff}
+.brand{display:flex;align-items:center;gap:10px;cursor:pointer}
+.brand .tx{line-height:1.1}.brand .tx b{display:block;color:var(--hn);font-size:20px;letter-spacing:2px}.brand .tx small{color:var(--hn);font-size:10px;letter-spacing:1px;font-weight:700}
+.topnav{margin-left:auto;display:flex;align-items:center;gap:4px;font-size:14px;color:#333}
+.topnav > *{padding:6px 10px;border-bottom:2px solid transparent}
+.topnav .on{color:var(--hn);border-bottom-color:var(--hn)}
+.topnav a.go:hover{color:var(--hn)}
+.topnav .sep{color:#ddd;padding:0}
+.login{background:var(--hn);color:#fff;border-radius:999px;padding:6px 14px!important;font-weight:700;font-size:13px;margin-left:6px}
+.pillnav{display:flex;justify-content:space-between;max-width:1080px;margin:4px auto 0;background:#fff;border-radius:999px;box-shadow:0 1px 6px rgba(0,0,0,.08);padding:8px 34px;font-size:14px;color:#333}
+.pillnav span::after{content:" ⌄";color:#999}
+/* ---------- home ---------- */
+.heroband{background:linear-gradient(180deg,#eef0f3,#e6e9ed);margin-top:14px}
+.hero{max-width:1080px;margin:0 auto;display:flex;align-items:flex-end;gap:20px;padding:28px 20px 0}
+.hero .l{flex:1;padding-bottom:26px}
+.hero h1{margin:0;font-size:34px;font-weight:500}.hero .sub{font-size:18px;margin:0 0 14px}
+.searchcard{background:#fff;border-radius:18px;padding:18px 20px;box-shadow:0 4px 18px rgba(0,0,0,.07);max-width:560px}
+.search{display:flex;align-items:center;background:var(--soft);border-radius:999px;padding:9px 16px;border:1px solid #f3c9cf}
+.search input{border:0;background:transparent;flex:1;font-size:15px;outline:none}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.chips span,.chips a{border:1px solid #e7a3ad;color:var(--hn);border-radius:999px;padding:3px 12px;font-size:12.5px;background:#fff}
+.chips a.ours{background:var(--hn);color:#fff;border-color:var(--hn);font-weight:700;cursor:pointer}
+.hero .r{width:300px;flex:none}
+.quickband{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.05)}
+.quick{max-width:1080px;margin:0 auto;display:grid;grid-template-columns:repeat(6,1fr);padding:20px}
+.quick > *{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;padding:8px 4px;font-size:13.5px;color:#333}
+.quick a.go{cursor:pointer;border-radius:12px}.quick a.go:hover{background:var(--soft);color:var(--hn)}
+.quick .ext{position:absolute;top:2px;right:30%;width:12px;height:12px;border:1.5px solid var(--hn);border-radius:2px}
+.quick .ext::after{content:"";position:absolute;right:-3px;top:-3px;width:6px;height:6px;border-top:1.5px solid var(--hn);border-right:1.5px solid var(--hn);background:#fff}
+.wrap{max-width:1080px;margin:0 auto;padding:10px 20px 50px}
+h2.sec{text-align:center;color:var(--hn);font-size:26px;font-weight:600;margin:34px 0 18px}
+.fx{display:grid;grid-template-columns:repeat(5,1fr);gap:14px}
+.fx .h{display:flex;align-items:center;gap:8px;justify-content:center;font-size:14px;margin-bottom:6px}
+.fx .h b{color:var(--hn);font-weight:500;font-size:12px}
+.fx .box{background:var(--gray);border-radius:8px;padding:8px 12px;font-size:12px;color:#444}
+.fx .box div{display:flex;justify-content:space-between}.fx .box span:last-child{font-size:15px;color:#222}
+.fxnote{text-align:center;color:var(--mute);font-size:12px;margin:10px 0 0}
+.btn{display:inline-block;background:var(--hn);color:#fff;border:0;border-radius:999px;padding:10px 24px;font-size:15px;font-weight:700;cursor:pointer}
+.btn:hover{background:var(--hn-d)}
+.btn.ghost{background:#fff;color:var(--hn);border:1.5px solid var(--hn)}
+.btn.lg{padding:13px 38px;font-size:17px}
+.btn.sm{padding:6px 14px;font-size:13px}
+.btn[disabled],.btn.off{background:#d9d9d9;color:#777;cursor:not-allowed;border-color:#d9d9d9}
+.tagdemo{display:inline-block;font-size:11px;color:#777;background:#f1f1f1;border-radius:999px;padding:1px 8px;margin-left:6px;font-weight:400}
+.hot{display:grid;grid-template-columns:1.4fr 1fr 1fr;gap:14px}
+.hot .c{border-radius:14px;padding:18px;min-height:130px;background:var(--gray)}
+.hot .ours{background:linear-gradient(135deg,var(--hn),#e0475e);color:#fff;cursor:pointer}
+.hot .ours h3{margin:6px 0 4px;font-size:20px}
+.foot{background:#4a4a4a;color:#ccc;font-size:12px;text-align:center;padding:18px;margin-top:30px}
+.foot a{color:#fff;text-decoration:underline}
+.demo-badge{position:fixed;right:14px;bottom:14px;background:#222;color:#fff;font-size:12px;padding:6px 12px;border-radius:999px;opacity:.85;z-index:50}
+/* ---------- wealth landing ---------- */
+.crumb{background:var(--gray);padding:9px 28px;font-size:13px;color:var(--mute)}.crumb b{color:var(--hn)}
+.crumb a{cursor:pointer}.crumb a:hover{color:var(--hn)}
+.dreams{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.tile{border:1px solid var(--line);border-radius:14px;padding:20px;text-align:center;background:#fff}
+.tile .ic{font-size:30px}.tile h3{margin:6px 0 4px;font-size:17px}.tile p{color:var(--mute);font-size:12.5px;margin:0 0 12px;min-height:38px}
+.tile.ours{border:2px solid var(--hn);background:linear-gradient(180deg,#fff,var(--soft))}
+.badge{display:inline-block;background:var(--jade);color:#fff;font-size:11px;border-radius:999px;padding:2px 10px;font-weight:700}
+/* ---------- planner ---------- */
+.phead{background:linear-gradient(120deg,#fff 40%,var(--soft));border-bottom:1px solid var(--line)}
+.phead .in{max-width:1180px;margin:0 auto;padding:20px 20px 0}
+.phead h1{margin:0;font-size:25px}.phead p{margin:2px 0 12px;color:var(--ink2);font-size:14px}
+.tabs{display:flex;gap:2px;overflow-x:auto}
+.tabs button{border:0;background:transparent;padding:10px 14px;font-size:14px;color:#555;border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}
+.tabs button .n{display:inline-flex;width:20px;height:20px;border-radius:50%;background:#ddd;color:#fff;align-items:center;justify-content:center;font-size:11px;margin-right:5px}
+.tabs button.on{color:var(--hn);border-bottom-color:var(--hn);font-weight:700}.tabs button.on .n{background:var(--hn)}
+.tabs button:disabled{color:#bbb;cursor:not-allowed}
+.pwrap{max-width:1180px;margin:0 auto;padding:18px 20px 60px}
+.grid2{display:grid;grid-template-columns:1fr 320px;gap:20px;align-items:start}
+.card{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-bottom:16px;background:#fff}
+.card.star{border:2px solid var(--hn)}
+.card h3{margin:0 0 4px;font-size:18px}.card .lead{color:var(--mute);font-size:13px;margin:0 0 12px}
+.ey{display:inline-block;background:var(--soft);color:var(--hn);font-size:12px;font-weight:800;border-radius:999px;padding:2px 12px;margin-bottom:6px}
+.ey.g{background:var(--jadesoft);color:var(--jade)}.ey.b{background:var(--bluesoft);color:var(--blue)}.ey.y{background:var(--goldsoft);color:var(--gold)}
+.form{display:grid;grid-template-columns:repeat(4,1fr);gap:10px 14px}
+.form.f3{grid-template-columns:repeat(3,1fr)}
+.form label{display:flex;flex-direction:column;gap:3px;font-size:12.5px;color:#555}
+.form input,.form select{border:1px solid #d6d6d6;border-radius:8px;padding:7px 9px;font-size:14px;color:#222;background:#fff;width:100%}
+.form input:focus,.form select:focus{outline:2px solid var(--soft);border-color:var(--hn)}
+.form .u{color:var(--mute);font-size:11px}
+.entries{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}
+.entry{border:1.5px dashed #e3a6af;border-radius:12px;padding:12px;text-align:center;background:#fff;cursor:pointer;font-size:13px;color:#555}
+.entry:hover{background:var(--soft)}
+.entry b{display:block;color:var(--hn);font-size:15px;margin:2px 0}
+.entry.nhi{border-style:solid;border-color:var(--hn);background:var(--soft)}
+.doclist .d{display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:13px;padding:7px 10px;border-radius:8px;background:var(--gray);margin-bottom:6px}
+.doclist .d .x{cursor:pointer;color:#999;border:0;background:none;font-size:15px}
+.ok{color:var(--jade)}.bad{color:var(--hn)}.warn{color:#9a6b00}
+.aside .demo{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:#fff}
+.aside .demo h4{margin:0;font-size:15px}.aside .demo p{margin:2px 0 8px;font-size:12.5px;color:var(--mute)}
+.aside .sticky{position:sticky;top:12px}
+.dxs{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:13px}
+.icope{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.runbar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#fff;border:2px solid var(--hn);border-radius:14px;padding:14px 18px;position:sticky;bottom:10px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.kv{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}.kv:last-child{border-bottom:0}.kv span{color:var(--mute)}
+.r3{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:4px 0 8px}
+.r3 > div{background:var(--gray);border-radius:12px;padding:14px;text-align:center}
+.r3 .l{font-size:12.5px;color:#555}.r3 .v{font-size:23px;font-weight:800;color:var(--hn);line-height:1.25;margin-top:2px;font-variant-numeric:tabular-nums}.r3 .s{font-size:11px;color:var(--mute)}
+.tbl{width:100%;border-collapse:collapse;font-size:13px}
+.tbl th,.tbl td{text-align:left;padding:7px 6px;border-bottom:1px solid var(--line);vertical-align:top}
+.tbl th{font-size:12px;color:var(--mute);font-weight:600;background:#fafafa}
+.tbl td.n{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pri{display:inline-block;border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700}
+.pri.high{background:var(--hn);color:#fff}.pri.medium{background:#f6c344;color:#5b4300}.pri.low{background:#e6e6e6;color:#555}.pri.none{background:var(--jadesoft);color:var(--jade)}
+.risks{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.risk{border:1px solid var(--line);border-radius:12px;padding:12px 14px;font-size:13px}
+.risk h4{margin:0 0 4px;font-size:14.5px;display:flex;justify-content:space-between;gap:8px}
+.risk .ev{color:#444}.risk .lim{color:var(--mute);font-size:11.5px;margin-top:4px}
+.chip{display:inline-block;background:var(--gray2);border-radius:999px;padding:1px 9px;font-size:11.5px;color:#555;margin:2px 3px 0 0}
+.chip.r{background:var(--soft);color:var(--hn)}.chip.g{background:var(--jadesoft);color:var(--jade)}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px;margin:6px 0 2px}
+.flow span{background:var(--gray);border-radius:8px;padding:3px 10px}.flow i{color:var(--hn);font-style:normal}
+.log{border-left:3px solid var(--line);margin-left:8px}
+.log .s{position:relative;padding:6px 0 8px 18px;font-size:13px}
+.log .s::before{content:"";position:absolute;left:-7px;top:11px;width:11px;height:11px;border-radius:50%;background:var(--blue)}
+.log .s.p::before{background:var(--hn)}.log .s.bad::before{background:#f6c344}
+.log .t{font-family:Consolas,monospace;font-size:12.5px;color:var(--blue);font-weight:700}
+.log .s.p .t{color:var(--hn)}
+.log .why{color:#333}.log .out{color:#555;background:var(--gray);border-radius:6px;padding:3px 8px;margin-top:3px;display:inline-block}
+.log .ms{color:#aaa;font-size:11px;margin-left:6px}
+.status{display:inline-block;border-radius:999px;padding:3px 14px;font-weight:800;font-size:14px}
+.status.passed{background:var(--jadesoft);color:var(--jade)}.status.unmet{background:var(--soft);color:var(--hn)}.status.blocked{background:#fff3d6;color:#9a6b00}
+.scbtns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.scbtns button{border:1.5px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer;color:#555}
+.scbtns button.on{background:var(--hn);border-color:var(--hn);color:#fff}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:#555;margin:4px 0}
+.legend i{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+svg text{font-family:inherit}
+.alloc{display:flex;gap:30px;flex-wrap:wrap;align-items:center}
+.donut{width:130px;height:130px;border-radius:50%;position:relative;flex:none}
+.donut::after{content:"";position:absolute;inset:28px;background:#fff;border-radius:50%}
+.rec{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;display:flex;gap:14px;justify-content:space-between}
+.rec h4{margin:0 0 2px;font-size:15px}.rec .cat{font-size:11.5px;color:#fff;background:var(--blue);border-radius:999px;padding:1px 9px;margin-right:6px}
+.rec .amt{text-align:right;white-space:nowrap;font-weight:800;color:var(--hn)}
+.advice{background:var(--goldsoft);border-radius:12px;padding:14px 18px;font-size:14px}
+.advice li{margin:4px 0}
+.note{font-size:11.5px;color:var(--mute);margin-top:8px}
+.report h2{font-size:18px;border-left:5px solid var(--hn);padding-left:10px;margin:26px 0 10px}
+.report .cover{background:linear-gradient(120deg,var(--hn),#e0475e);color:#fff;border-radius:14px;padding:22px 26px}
+.report .cover h1{margin:0;font-size:24px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.4);display:flex;align-items:center;justify-content:center;z-index:100}
+.modal .box{background:#fff;border-radius:16px;padding:22px 24px;max-width:460px;width:92%}
+.phone{border:2px solid #ddd;border-radius:18px;padding:16px;background:#fafafa;margin:10px 0;font-size:13px}
+@media (max-width:900px){.grid2{grid-template-columns:1fr}.form{grid-template-columns:repeat(2,1fr)}.r3{grid-template-columns:repeat(2,1fr)}.risks{grid-template-columns:1fr}.fx{grid-template-columns:repeat(2,1fr)}.quick{grid-template-columns:repeat(3,1fr)}.hero .r{display:none}.icope{grid-template-columns:repeat(3,1fr)}.entries{grid-template-columns:1fr}.topnav{display:none}}
+@media print{.top,.pillnav,.phead .tabs,.foot,.demo-badge,.noprint,.crumb{display:none!important}.pwrap{padding:0}.card{break-inside:avoid}}
 </style>
 </head>
 <body>
 
-<!-- ======= HEADER (shared) ======= -->
-<div class="top">
-  <div class="brand"><span class="mk">華</span>華南銀行</div>
-  <nav id="nav">
-    <a data-go="home">網站導覽</a><a data-go="home">個人金融</a>
-    <a data-go="wealth" class="wealthlink">財富管理</a>
-    <a data-go="home">信用卡</a><a data-go="home">企業金融</a><a data-go="home">服務據點</a>
+<!-- ================= HEADER ================= -->
+<header class="top">
+  <a class="brand" href="#home" aria-label="回首頁">
+    <svg width="40" height="40" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#c8102e"/><path d="M12 10v20M28 10v20M12 20h16" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="20" cy="20" r="14" fill="none" stroke="#fff" stroke-width="1.5" opacity=".6"/></svg>
+    <span class="tx"><b>華南銀行</b><small>HUA NAN BANK</small></span>
+  </a>
+  <nav class="topnav" aria-label="主選單">
+    <span class="inert" title="示範網站未開放">網站導覽</span><span class="sep">|</span>
+    <a class="go" href="#home" id="navPersonal">個人金融</a>
+    <a class="go" href="#wealth" id="navWealth">財富管理</a>
+    <span class="inert" title="示範網站未開放">信用卡</span>
+    <span class="inert" title="示範網站未開放">企業金融</span>
+    <span class="inert" title="示範網站未開放">關於華南</span>
+    <span class="inert" title="示範網站未開放">服務據點</span>
+    <span class="inert" title="示範網站未開放">EN</span>
+    <span class="login inert" title="示範網站未開放">網銀登入 ▾</span>
   </nav>
-  <a href="index.html" style="margin-left:auto;font-size:13px;color:#888">← 舊版工作台</a>
-  <span class="login" style="margin-left:14px">網銀登入 ▾</span>
-</div>
+</header>
 
-<!-- ======= HOME ======= -->
+<!-- ================= HOME ================= -->
 <section id="v-home">
-  <div class="subnav"><a data-go="wealth">投資專區</a><a data-go="wealth">保險專區</a><a data-go="wealth">信託專區</a><a data-go="wealth">理財圓夢計畫</a><a data-go="wealth">優惠活動</a></div>
-  <div class="wrap">
+  <div class="pillnav" aria-label="個人金融選單（示範未開放）">
+    <span class="inert">線上申請</span><span class="inert">消費貸款</span><span class="inert">數位金融</span><span class="inert">信託專區</span><span class="inert">存款/外匯</span><span class="inert">各類服務</span>
+  </div>
+  <div class="heroband">
     <div class="hero">
-      <div style="flex:1">
-        <h1>晚安</h1>
-        <p>您今天想了解華南哪些商品業務？</p>
-        <div class="search"><input placeholder="我想了解…"><span>🔍</span></div>
-        <div class="chips">
-          <span class="star" data-go="flow">樂養老・安心傳承（健保＋AI）</span>
-          <span data-go="wealth">華南智能理財</span><span data-go="wealth">精選基金</span>
-          <span data-go="wealth">網路投保</span><span data-go="wealth">信託專區</span><span data-go="wealth">SnY 數位帳戶</span>
+      <div class="l">
+        <h1 id="greet">晚安</h1>
+        <p class="sub">您今天想了解華銀哪些商品業務？</p>
+        <div class="searchcard">
+          <div class="search"><input placeholder="我想了解…（示範：搜尋未開放）" aria-label="搜尋（示範未開放）" disabled><span aria-hidden="true">🔍</span></div>
+          <div class="chips">
+            <a class="ours" href="#plan/input">✨ 樂養老・AI 健康與財富規劃（新）</a>
+            <span>青安貸款3.0方案專區</span><span>夢想數位分行HNCB</span><span>集團共同行銷</span>
+            <span>華南特色店家(TWQR)</span><span>SnY數位帳戶</span><span>華南智能理財</span>
+          </div>
+          <p class="note" style="margin:8px 0 0">紅底按鈕是本次提案功能；其他項目為華南既有服務示意，在示範網站中不能點選。</p>
         </div>
       </div>
-      <div style="font-size:120px;line-height:1">🤝</div>
+      <div class="r" aria-hidden="true">
+        <svg viewBox="0 0 300 260" width="300" height="260">
+          <circle cx="150" cy="78" r="44" fill="#d9b99b"/><path d="M106 70c4-34 84-40 88 2-10-14-30-20-44-18s-34 6-44 16z" fill="#333"/>
+          <rect x="128" y="104" width="44" height="30" fill="#d9b99b"/>
+          <path d="M60 260c0-70 40-120 90-120s90 50 90 120z" fill="#9bb7d6"/>
+          <path d="M150 140l-18 30 18 90 18-90z" fill="#fff"/><path d="M150 150l-6 14 6 50 6-50z" fill="#2f4b74"/>
+          <rect x="128" y="64" width="18" height="12" rx="4" fill="none" stroke="#222" stroke-width="2.5"/><rect x="154" y="64" width="18" height="12" rx="4" fill="none" stroke="#222" stroke-width="2.5"/><path d="M146 70h8" stroke="#222" stroke-width="2.5"/>
+          <path d="M138 92q12 10 24 0" stroke="#7a4a2a" stroke-width="3" fill="none" stroke-linecap="round"/>
+        </svg>
+      </div>
     </div>
+  </div>
+  <div class="quickband">
     <div class="quick">
-      <a data-go="home"><span class="i">💻</span>數位金融</a>
-      <a data-go="home"><span class="i">📝</span>線上申請</a>
-      <a data-go="home"><span class="i">💳</span>信用卡</a>
-      <a data-go="wealth" class="wealthlink"><span class="i">💰</span>財富管理</a>
-      <a data-go="wealth"><span class="i">🛡️</span>網路投保</a>
-      <a data-go="home"><span class="i">❤️</span>友善金融</a>
+      <span class="inert" title="示範網站未開放"><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><rect x="4" y="6" width="38" height="26" rx="2" fill="none" stroke="#333" stroke-width="2"/><rect x="8" y="10" width="30" height="18" fill="#cfe0f3"/><path d="M14 38h18M23 32v6" stroke="#333" stroke-width="2"/><rect x="38" y="16" width="14" height="26" rx="2" fill="#fff" stroke="#333" stroke-width="2"/><rect x="41" y="20" width="8" height="15" fill="#f7c9cf"/><circle cx="45" cy="38.5" r="1.3" fill="#333"/></svg>數位金融</span>
+      <span class="inert" title="示範網站未開放"><i class="ext"></i><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><rect x="6" y="24" width="44" height="18" rx="3" fill="none" stroke="#333" stroke-width="2"/><path d="M11 30h4M19 30h4M27 30h4M35 30h4M43 30h2M11 36h34" stroke="#333" stroke-width="2"/><path d="M22 24V10a4 4 0 018 0v10l8 2v2" fill="#f2d4bd" stroke="#333" stroke-width="2"/><path d="M14 8l4 4M40 8l-4 4M27 2v4" stroke="#c8102e" stroke-width="2"/></svg>線上申請專區</span>
+      <span class="inert" title="示範網站未開放"><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><rect x="12" y="8" width="38" height="24" rx="3" fill="#fff" stroke="#333" stroke-width="2"/><rect x="6" y="16" width="38" height="24" rx="3" fill="#fff" stroke="#333" stroke-width="2"/><path d="M6 23h38" stroke="#333" stroke-width="3"/><rect x="11" y="30" width="9" height="5" fill="#c8102e"/><path d="M24 33h14" stroke="#999" stroke-width="2"/></svg>信用卡</span>
+      <a class="go" href="#wealth"><i class="ext"></i><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><ellipse cx="22" cy="38" rx="14" ry="4" fill="#fff" stroke="#333" stroke-width="2"/><path d="M8 38v-6M36 38v-6" stroke="#333" stroke-width="2"/><ellipse cx="22" cy="32" rx="14" ry="4" fill="#fff" stroke="#333" stroke-width="2"/><ellipse cx="22" cy="26" rx="14" ry="4" fill="#fff" stroke="#333" stroke-width="2"/><path d="M8 26v6M36 26v6" stroke="#333" stroke-width="2"/><ellipse cx="34" cy="14" rx="12" ry="4" fill="#f7c9cf" stroke="#333" stroke-width="2"/><path d="M22 14v6M46 14v6" stroke="#333" stroke-width="2"/><ellipse cx="34" cy="20" rx="12" ry="4" fill="#f7c9cf" stroke="#333" stroke-width="2"/></svg>財富管理</a>
+      <span class="inert" title="示範網站未開放"><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><rect x="6" y="6" width="44" height="30" rx="3" fill="none" stroke="#333" stroke-width="2"/><path d="M20 42h16M28 36v6" stroke="#333" stroke-width="2"/><path d="M28 10l10 4v7c0 6-4 10-10 12-6-2-10-6-10-12v-7z" fill="#cfe0f3" stroke="#333" stroke-width="2"/><path d="M24 21l3 3 6-6" stroke="#c8102e" stroke-width="2" fill="none"/></svg>網路投保</span>
+      <span class="inert" title="示範網站未開放"><i class="ext"></i><svg width="56" height="48" viewBox="0 0 56 48" aria-hidden="true"><path d="M28 22c-4-6-14-4-12 3 1 5 12 11 12 11s11-6 12-11c2-7-8-9-12-3z" fill="#f7c9cf" stroke="#c8102e" stroke-width="2"/><path d="M4 30l8 8h14M52 30l-8 8H30" stroke="#333" stroke-width="2" fill="none" stroke-linejoin="round"/><path d="M4 30l6-6M52 30l-6-6" stroke="#333" stroke-width="2"/></svg>友善金融</span>
     </div>
+  </div>
+  <div class="wrap">
     <h2 class="sec">即時匯率</h2>
-    <div class="fx">
-      <div>美金 USD<b>32.87 / 33.03</b></div><div>歐元 EUR<b>35.44 / 35.84</b></div>
-      <div>日幣 JPY<b>0.2030 / 0.2071</b></div><div>人民幣 CNY<b>4.917 / 4.976</b></div>
-      <div>澳幣 AUD<b>21.72 / 21.92</b></div>
+    <div class="fx" id="fx"></div>
+    <p class="fxnote">更新時間：2026/12/04 01:00:00　<b class="bad">※ 示範數字，非即時匯率</b></p>
+    <div style="text-align:center;margin-top:16px"><button class="btn off" disabled title="示範網站未連結匯率查詢">更多匯率查詢</button><span class="tagdemo">示範頁未提供，按鈕停用</span></div>
+
+    <h2 class="sec">熱門活動</h2>
+    <div class="hot">
+      <a class="c ours" href="#plan/input">
+        <span class="badge" style="background:#fff;color:var(--hn)">健保 ＋ AI・新</span>
+        <h3>樂養老・AI 健康與財富規劃</h3>
+        <div style="font-size:13.5px;opacity:.95">從健保健康存摺與健檢報告出發，AI 推演未來醫療與照護需求，一次算好退休、保障、信託與傳承。</div>
+        <div style="margin-top:10px;font-weight:700">開始規劃 →</div>
+      </a>
+      <div class="c"><b>台灣Pay</b><p class="note">華南既有活動示意（未開放）</p></div>
+      <div class="c"><b>集團共同行銷</b><p class="note">華南既有活動示意（未開放）</p></div>
     </div>
-    <p style="text-align:center;color:var(--mute);font-size:12px;margin-top:8px">更新時間：2026/12/03（匯率為示範）</p>
-    <div style="text-align:center;margin-top:26px"><button class="btn lg" data-go="wealth">進入財富管理 →</button></div>
   </div>
 </section>
 
-<!-- ======= WEALTH LANDING ======= -->
+<!-- ================= WEALTH LANDING ================= -->
 <section id="v-wealth" class="hide">
-  <div class="subnav"><a data-go="wealth">投資專區</a><a data-go="wealth">保險專區</a><a data-go="wealth">理財學堂</a><a data-go="wealth" class="on">理財圓夢計畫</a><a data-go="wealth">貴賓權益</a></div>
-  <div class="crumb">首頁 › <b>財富管理</b></div>
+  <div class="crumb"><a href="#home">首頁</a> › <b>財富管理</b></div>
   <div class="wrap">
-    <div class="icons5">
-      <a data-go="wealth"><span class="i">🏦</span>精選基金</a><a data-go="wealth"><span class="i">🌐</span>外國債</a>
-      <a data-go="wealth"><span class="i">🛡️</span>精選保險</a><a data-go="wealth"><span class="i">💻</span>網路投保</a>
-      <a data-go="flow"><span class="i">🤖</span>好基智</a>
-    </div>
     <h2 class="sec">理財圓夢計畫</h2>
     <div class="dreams">
-      <div class="tile"><div class="ic">🏠</div><h3>住好房</h3><p>買房頭期款要準備多少</p><button class="btn ghost" data-go="wealth">立即試算</button></div>
-      <div class="tile"><div class="ic">💍</div><h3>爽結婚</h3><p>婚禮與新生活的資金</p><button class="btn ghost" data-go="wealth">立即試算</button></div>
-      <div class="tile"><div class="ic">🎓</div><h3>子女教育</h3><p>教育金怎麼存</p><button class="btn ghost" data-go="wealth">立即試算</button></div>
-      <div class="tile"><div class="ic">🌴</div><h3>樂退休</h3><p>退休金缺口試算</p><button class="btn ghost" data-go="wealth">立即試算</button></div>
-      <div class="tile ours"><div class="badge">健保 ＋ AI・新</div><div class="ic">🌿</div><h3>樂養老・安心傳承</h3><p>失能與傳承的照護金，AI 幫你一次算好、對應華南產品</p><button class="btn" data-go="flow">立即試算</button></div>
-      <div class="tile"><div class="ic">✈️</div><h3>其他夢想</h3><p>自訂你的目標</p><button class="btn ghost" data-go="wealth">立即試算</button></div>
+      <div class="tile"><div class="ic">🏠</div><h3>住好房</h3><p>買房頭期款要準備多少</p><button class="btn ghost off sm" disabled>華南既有功能（示範未開放）</button></div>
+      <div class="tile"><div class="ic">🎓</div><h3>子女教育</h3><p>教育金怎麼存</p><button class="btn ghost off sm" disabled>華南既有功能（示範未開放）</button></div>
+      <div class="tile"><div class="ic">🌴</div><h3>樂退休</h3><p>退休金缺口試算</p><button class="btn ghost off sm" disabled>華南既有功能（示範未開放）</button></div>
+      <div class="tile ours" style="grid-column:span 3">
+        <span class="badge">健保 ＋ AI・本次提案</span>
+        <div class="ic">🌿</div><h3>樂養老・AI 健康與財富規劃</h3>
+        <p style="min-height:0">健檢報告、健康存摺、財務資料一次輸入 → AI 分析健康風險、推演人生情境、估算醫療與長照費用 → 配置華南基金、保險、信託與傳承，最後產出完整報告</p>
+        <a class="btn lg" href="#plan/input">開始規劃 →</a>
+      </div>
     </div>
-    <p style="text-align:center;color:var(--mute);font-size:12px;margin-top:18px">「樂養老・安心傳承」是本次提案新增的流程——其餘圓夢計畫為華南既有功能示意。</p>
   </div>
 </section>
 
-<!-- ======= OUR FLOW ======= -->
-<section id="v-flow" class="hide">
-  <div class="crumb">首頁 › 財富管理 › 理財圓夢計畫 › <b>樂養老・安心傳承</b></div>
-  <div class="wrap">
-    <div class="flowhead">
-      <div><h1>樂養老・安心傳承</h1><p>先看健保、AI 幫你算照護與傳承要準備多少，再對應到華南的基金、保險與信託</p></div>
-      <div class="pick" id="pick">
-        <button data-c="chen" class="on">陳董（範例）</button>
-        <button data-c="lin">林董（範例）</button>
-        <button data-c="custom">✍️ 自己填入</button>
+<!-- ================= PLANNER ================= -->
+<section id="v-plan" class="hide">
+  <div class="crumb noprint"><a href="#home">首頁</a> › <a href="#wealth">財富管理</a> › <b>樂養老・AI 健康與財富規劃</b></div>
+  <div class="phead">
+    <div class="in">
+      <h1>樂養老・AI 健康與財富規劃</h1>
+      <p>從今天的健康，規劃未來的財富——健康決定要面對哪些人生情境，金融決定怎麼準備，AI Agent 把兩者連起來。</p>
+      <nav class="tabs" id="tabs" aria-label="規劃步驟">
+        <button data-t="input"><span class="n">1</span>資料輸入</button>
+        <button data-t="health" disabled><span class="n">2</span>健保與健康分析</button>
+        <button data-t="agent" disabled><span class="n">3</span>AI 規劃執行紀錄</button>
+        <button data-t="wealth" disabled><span class="n">4</span>財富配置分析</button>
+        <button data-t="products" disabled><span class="n">5</span>華南產品與專屬建議</button>
+        <button data-t="trust" disabled><span class="n">6</span>信託與傳承</button>
+        <button data-t="report" disabled><span class="n">7</span>完整規劃報告</button>
+      </nav>
+    </div>
+  </div>
+  <div class="pwrap">
+
+    <!-- ---------- 1 INPUT ---------- -->
+    <div id="p-input" class="page">
+      <div class="grid2">
+        <div>
+          <div class="card">
+            <span class="ey">自己填寫</span>
+            <h3>① 基本資料</h3>
+            <div class="form f3">
+              <label>稱呼（可匿名）<input id="i_name" value="自填客戶"></label>
+              <label>年齡<input id="i_age" type="number" min="20" max="100" value="65"></label>
+              <label>性別<select id="i_sex"><option value="M">男</option><option value="F">女</option></select></label>
+            </div>
+          </div>
+
+          <div class="card star">
+            <span class="ey">從健保開始</span>
+            <h3>② 健康資料</h3>
+            <p class="lead">先接健保健康存摺，再補健檢報告；只填你知道的，缺的 AI 會列出來請你補。</p>
+            <div class="entries">
+              <div class="entry nhi" id="e_auth" role="button" tabindex="0">🏥<b>健康存摺授權（模擬）</b>模擬客戶在健保快易通 App 授權</div>
+              <label class="entry" role="button" tabindex="0">📂<b>匯入健康存摺</b>JSON／XML 檔<input type="file" id="f_nhi" accept=".json,.xml,application/json,text/xml" class="hide"></label>
+              <label class="entry" role="button" tabindex="0">📄<b>上傳健檢報告</b>PDF（文字型）／TXT<input type="file" id="f_rep" accept=".pdf,.txt,.csv,text/plain,application/pdf" multiple class="hide"></label>
+            </div>
+            <div class="doclist" id="docList"></div>
+            <details style="margin-top:8px" open>
+              <summary style="cursor:pointer;font-size:14px;font-weight:700">手動輸入或修正健檢數值（會覆蓋文件解析結果）</summary>
+              <div class="form" id="manualForm" style="margin-top:10px"></div>
+            </details>
+            <div style="margin-top:14px"><b style="font-size:14px">長者功能評估（ICOPE 六大面向）</b>
+              <div class="icope form" id="icopeForm" style="margin-top:6px"></div></div>
+            <div style="margin-top:14px"><b style="font-size:14px">已知病史</b>
+              <div class="dxs" id="dxForm" style="margin-top:6px"></div></div>
+            <div class="form f3" style="margin-top:12px">
+              <label>吸菸<select id="i_smoke"><option value="unknown">未填</option><option value="never">不吸菸</option><option value="former">已戒</option><option value="current">目前吸菸</option></select></label>
+              <label>運動<select id="i_ex"><option value="unknown">未填</option><option value="regular">規律</option><option value="occasional">偶爾</option><option value="rare">很少</option></select></label>
+              <label>家族史<select id="i_fam"><option value="">無／未填</option><option value="stroke">中風</option><option value="chd">冠心病</option><option value="diabetes">糖尿病</option></select></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="ey b">財務</span>
+            <h3>③ 財務資料<span class="tagdemo">單位：萬元</span></h3>
+            <div class="form">
+              <label>臺幣存款<input id="i_dep" type="number" value="1200"></label>
+              <label>基金<input id="i_fund" type="number" value="1500"></label>
+              <label>債券<input id="i_bond" type="number" value="300"></label>
+              <label>負債<input id="i_debt" type="number" value="0"></label>
+              <label>自住不動產市值<input id="i_home" type="number" value="2500"></label>
+              <label>其他不動產市值<input id="i_re2" type="number" value="0"></label>
+              <label>每月收入（退休金、租金）<input id="i_inc" type="number" step="0.1" value="2"></label>
+              <label>每月基本生活費<input id="i_live" type="number" step="0.1" value="8"></label>
+              <label>壽險保額<input id="i_life" type="number" value="500"></label>
+              <label>醫療險一次給付（已確認）<input id="i_med" type="number" value="30"></label>
+              <label>長照險每月給付<input id="i_ltc" type="number" step="0.1" value="0"></label>
+              <label>長照險給付已確認？<select id="i_ltcok"><option value="0">未確認（不計入）</option><option value="1">已確認</option></select></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <span class="ey g">家庭與目標</span>
+            <h3>④ 家庭、照護偏好與人生目標</h3>
+            <div class="form">
+              <label>配偶<select id="i_sp"><option value="1">有</option><option value="0">無</option></select></label>
+              <label>子女數<input id="i_kids" type="number" min="0" max="10" value="2"></label>
+              <label>家庭照顧人力<select id="i_cap"><option value="enough">足夠（家人可協助）</option><option value="limited">有限</option><option value="none">沒有</option></select></label>
+              <label>照護偏好<select id="i_pref"><option value="home">居家</option><option value="institution">機構</option></select></label>
+              <label>風險承受度（KYC）<select id="i_risk"><option value="1">1 保守型</option><option value="2">2 安穩型</option><option value="3" selected>3 穩健型</option><option value="4">4 成長型</option><option value="5">5 積極型</option></select></label>
+              <label>期望保留金融資產（傳承）<input id="i_leg" type="number" value="1000"></label>
+              <label>達標機率目標（%）<input id="i_succ" type="number" min="50" max="99" value="85"></label>
+            </div>
+            <p class="note">健康狀況不會改變風險承受度；它只改變支出、流動性與照護安排。</p>
+          </div>
+
+          <div class="runbar noprint">
+            <button class="btn lg" id="run">啟動 AI 全生命週期財富規劃 →</button>
+            <span id="runMsg" style="font-size:13px;color:var(--mute)">AI 會依序：解析健康資料 → 風險 → 情境 → 費用 → 現金流 → 模擬 → 配置 → 驗證（不達標自動重新規劃）→ 報告</span>
+          </div>
+        </div>
+
+        <aside class="aside"><div class="sticky">
+          <div class="card" style="margin-bottom:10px">
+            <span class="ey y">範例客戶（虛構）</span>
+            <h3 style="font-size:16px">不想自己填？載入範例</h3>
+            <p class="lead" style="margin-bottom:8px">三位客戶<b>財務完全相同</b>（65 歲、金融資產 3,000 萬、每月生活費 8 萬），只有健康不同——用來驗證健康真的會改變規劃。</p>
+            <div id="demoList"></div>
+          </div>
+          <div class="card">
+            <h3 style="font-size:15px">範例檔下載（測試上傳用）</h3>
+            <div style="font-size:13px;line-height:2">
+              <a class="bad" href="samples/health_report_B.txt" download>健檢報告 B（TXT）</a><br>
+              <a class="bad" href="samples/mhb_B.json" download>健康存摺 B（JSON）</a><br>
+              <a class="bad" href="samples/mhb_C.xml" download>健康存摺 C（XML）</a>
+            </div>
+            <p class="note">健康存摺 JSON／XML 是本專案自訂的模擬格式（WB-MHB-DEMO），不是健保署官方格式，也沒有連到健保署。</p>
+          </div>
+          <div class="card" style="opacity:.7">
+            <h3 style="font-size:15px">文件自動化 <span class="tagdemo">規劃中・尚未開通</span></h3>
+            <p class="note" style="margin:0">信託指示書、開辦檢核表等文件草稿，之後再開放。</p>
+          </div>
+        </div></aside>
       </div>
     </div>
 
-    <div class="card" id="customForm" style="display:none">
-      <span class="ey">統一資料輸入入口</span>
-      <h3>輸入客戶資料，AI 幫你算整份規劃</h3>
-      <p class="lead">只填你知道的，缺的 AI 會用情境假設並標示；金額單位為「萬元」</p>
-      <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:12px 18px">
-        <label>年齡<input id="f_age" type="number" value="58" min="20" max="100"></label>
-        <label>健康狀態
-          <select id="f_health">
-            <option value="healthy">健康（可完整配置）</option>
-            <option value="early_cognitive">已確診認知退化初期</option>
-            <option value="unknown">不確定 / 待評估</option>
-          </select></label>
-        <label>配偶
-          <select id="f_spouse"><option value="1">有</option><option value="0">無</option></select></label>
-        <label>子女數<input id="f_children" type="number" value="2" min="0" max="10"></label>
-        <label>臺幣存款（萬）<input id="f_dep" type="number" value="6000"></label>
-        <label>基金（萬）<input id="f_fund" type="number" value="1000"></label>
-        <label>不動產市值（萬）<input id="f_re" type="number" value="5000"></label>
-        <label>公司股權（萬）<input id="f_pe" type="number" value="8000"></label>
-        <label>壽險保額（萬）<input id="f_ins" type="number" value="500"></label>
-        <label>公司接班<input id="f_succ" type="text" value="還沒決定"></label>
-        <label>每月照護預算（萬）<input id="f_cm" type="number" value="20"></label>
-        <label>照護年數<input id="f_cy" type="number" value="20"></label>
-      </div>
-      <div style="margin-top:16px"><button class="btn" id="f_run">開始分析 →</button>
-        <span class="note" id="f_err" style="color:var(--hn);margin-left:10px"></span></div>
-    </div>
-
-    <div id="flowBody">
-    <div class="steps">
-      <div class="on"><span class="n">1</span>健保健康評估</div>
-      <div class="on"><span class="n">2</span>資料與目標</div>
-      <div class="on"><span class="n">3</span>AI 分析試算</div>
-      <div class="on"><span class="n">4</span>華南產品配置</div>
-    </div>
-    <div class="card star" id="cHealth"></div>
-    <div class="card star" id="cCare"></div>
-    <div class="card" id="cData"></div>
-    <div class="card star" id="cAI"></div>
-    <div class="card" id="cAlloc"></div>
-    <div style="text-align:center;margin:10px 0 4px"><button class="btn lg">聯絡理財顧問</button> <button class="btn ghost lg" data-go="wealth">回財富管理</button></div>
-    <div class="note" id="src"></div>
-    </div><!-- /flowBody -->
+    <div id="p-health" class="page hide"></div>
+    <div id="p-agent" class="page hide"></div>
+    <div id="p-wealth" class="page hide"></div>
+    <div id="p-products" class="page hide"></div>
+    <div id="p-trust" class="page hide"></div>
+    <div id="p-report" class="page hide report"></div>
   </div>
 </section>
 
+<div id="modal"></div>
 <div class="demo-badge">概念示範・虛構資料</div>
-<div class="foot">華南商業銀行（本頁為 2026 臺大×華南金融科技黑客松概念示範，非真實服務；客戶與數字均為虛構，產品與費率待華南確認）</div>
+<div class="foot">華南商業銀行（本頁為 2026 臺大×華南金融科技黑客松概念示範，非真實服務；客戶與數字均為虛構，產品與費率待華南確認）　<a href="index.html">舊版工作台</a></div>
 
 <script src="engine.js"></script>
 <script src="products.js"></script>
-<script src="check.js"></script>
 <script src="care.js"></script>
+<script src="health.js"></script>
+<script src="demo_clients.js"></script>
 <script>
-const WB=window.WB, MP=window.WBProducts, CK=window.WBCheck, CA=window.WBCare;
-const $=(id)=>document.getElementById(id);
-const wan=(x)=> x>=1e8 ? (x/1e8).toFixed(x%1e8?1:0)+" 億" : Math.round(x/1e4).toLocaleString()+" 萬";
-const pct=(x)=>Math.round(x*100)+"%";
-const KIND={deposit:"存款",fund:"基金",foreign_bond:"外幣債券",real_estate:"不動產",private_equity:"公司股權"};
+"use strict";
+const H = window.WBHealth, D = window.WBDemos;
+const $ = (id) => document.getElementById(id);
+const escH = (s) => String(s == null ? "" : s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const wan = (x) => (x == null || isNaN(x) ? "—" : (x < 0 ? "−" : "") + Math.round(Math.abs(x) / 1e4).toLocaleString() + " 萬");
+const wan1 = (x) => (x == null ? "—" : (Math.round(x / 1e3) / 10).toLocaleString() + " 萬");
+const pct = (x) => (x == null ? "—" : Math.round(x * 100) + "%");
+const PRI = H.PRI_LABEL;
 
-function go(view){
-  ["home","wealth","flow"].forEach(v=>$("v-"+v).classList.toggle("hide", v!==view));
-  document.querySelectorAll(".wealthlink").forEach(a=>a.classList.toggle("on",view==="wealth"));
-  window.scrollTo(0,0);
-  if(view==="flow") renderFlow(CUROBJ);
+/* ---------------- routing ---------------- */
+const STATE = { docs: [], result: null, demo: null, tab: "input", wsc: null };
+function route() {
+  const h = (location.hash || "#home").slice(1), [view, sub] = h.split("/");
+  const v = ["home", "wealth", "plan"].includes(view) ? view : "home";
+  for (const x of ["home", "wealth", "plan"]) $("v-" + x).classList.toggle("hide", x !== v);
+  $("navPersonal").classList.toggle("on", v === "home");
+  $("navWealth").classList.toggle("on", v !== "home");
+  if (v === "plan") showTab(sub || "input");
+  window.scrollTo(0, 0);
 }
-document.body.addEventListener("click",(e)=>{const t=e.target.closest("[data-go]");if(t){e.preventDefault();go(t.dataset.go);}});
+window.addEventListener("hashchange", route);
+function showTab(t) {
+  if (t !== "input" && !STATE.result) t = "input";
+  STATE.tab = t;
+  document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.t === t); b.disabled = b.dataset.t !== "input" && !STATE.result; });
+  document.querySelectorAll(".page").forEach((p) => p.classList.toggle("hide", p.id !== "p-" + t));
+  if (STATE.result && t !== "input") RENDER[t]();
+}
+$("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) location.hash = "#plan/" + b.dataset.t; });
 
-const CLIENTS={
-  chen:{id:"C2",name:"陳董（虛構）",age:"u60",ageText:"55 歲",health:"healthy",nhi:null,
-    answers:{recent:"no",money:"no",appoint:"no",lost:"no",interest:"no",chronic:"no",hearing:"no",stroke:"no"},
-    goals:{care_monthly:250000,care_years:20},
-    assets:[{name:"臺幣存款",kind:"deposit",market_value:90000000,taxable_value:90000000,liquid:true},{name:"基金組合",kind:"fund",market_value:5000000,taxable_value:5000000,liquid:true},{name:"自住不動產",kind:"real_estate",market_value:60000000,taxable_value:30000000},{name:"未上市公司股權",kind:"private_equity",market_value:150000000,taxable_value:150000000}],
-    liabilities:0,family:{spouse:true,children:3,parents:0,disabled_dependents:0},
-    policies:[{name:"定期壽險",sum_assured:5000000,premium_paid:1200000,single_premium:false,issue_date:"2008-05-01",insured_age_at_issue:40,ill_at_issue:false,financed_by_loan:false,beneficiaries:["配偶"]}],
-    gifts:[],wishes:{monthly_care_budget:250000,voluntary_guardian:"配偶",designated_contacts:["配偶","長女"],business_succession:"還沒決定接班人"}},
-  lin:{id:"C1",name:"林董（虛構）",age:"60",ageText:"65 歲",health:"early_cognitive",nhiSample:"cognitive",
-    answers:{recent:"yes",money:"yes",appoint:"unsure",lost:"no",interest:"no",chronic:"yes",hearing:"no",stroke:"no"},
-    goals:{care_monthly:200000,care_years:15},
-    assets:[{name:"臺幣存款",kind:"deposit",market_value:30000000,taxable_value:30000000,liquid:true},{name:"基金組合",kind:"fund",market_value:60000000,taxable_value:60000000,liquid:true},{name:"美元債券",kind:"foreign_bond",market_value:20000000,taxable_value:20000000,liquid:true},{name:"自住不動產",kind:"real_estate",market_value:80000000,taxable_value:45000000},{name:"未上市公司股權",kind:"private_equity",market_value:50000000,taxable_value:50000000}],
-    liabilities:5000000,family:{spouse:true,children:2,parents:0,disabled_dependents:0},
-    policies:[{name:"定期壽險",sum_assured:30000000,premium_paid:6000000,single_premium:false,issue_date:"2012-03-01",insured_age_at_issue:46,ill_at_issue:false,financed_by_loan:false,beneficiaries:["長子","長女"]},{name:"投資型保單（躉繳）",sum_assured:8000000,premium_paid:8000000,single_premium:true,issue_date:"2025-10-01",insured_age_at_issue:59,ill_at_issue:true,financed_by_loan:false,beneficiaries:["配偶"]}],
-    gifts:[],wishes:{monthly_care_budget:200000,voluntary_guardian:"配偶",designated_contacts:["配偶","長子"],business_succession:"長子接班"}}
-};
-let CUROBJ=CLIENTS.chen;
-function showForm(on){ $("customForm").style.display=on?"block":"none"; $("flowBody").style.display=on?"none":"block"; }
-$("pick").addEventListener("click",(e)=>{
-  const b=e.target.closest("button"); if(!b) return;
-  [...$("pick").children].forEach(x=>x.classList.toggle("on",x===b));
-  if(b.dataset.c==="custom"){ showForm(true); return; }
-  showForm(false); CUROBJ=CLIENTS[b.dataset.c]; renderFlow(CUROBJ);
+/* ---------------- home bits ---------------- */
+(function () {
+  const h = new Date().getHours();
+  $("greet").textContent = h < 11 ? "早安" : h < 18 ? "午安" : "晚安";
+  const flag = {
+    USD: '<svg width="30" height="30" viewBox="0 0 30 30"><clipPath id="cu"><circle cx="15" cy="15" r="14"/></clipPath><g clip-path="url(#cu)"><rect width="30" height="30" fill="#fff"/>' + [0, 4, 8, 12, 16, 20, 24, 28].map((y) => `<rect y="${y}" width="30" height="2.2" fill="#c8102e"/>`).join("") + '<rect width="15" height="14" fill="#2b3f7a"/></g><circle cx="15" cy="15" r="14" fill="none" stroke="#ddd"/></svg>',
+    EUR: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#1f3f9a"/>' + Array.from({ length: 12 }, (_, i) => { const a = i * Math.PI / 6; return `<circle cx="${15 + 8 * Math.cos(a)}" cy="${15 + 8 * Math.sin(a)}" r="1.3" fill="#f4d03f"/>`; }).join("") + "</svg>",
+    JPY: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#fff" stroke="#ddd"/><circle cx="15" cy="15" r="6" fill="#c8102e"/></svg>',
+    CNY: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#d9281e"/><path d="M10 8l1.2 3.6H15l-3 2.2 1.1 3.6L10 15.2 7 17.4l1.1-3.6-3-2.2H9z" fill="#f4d03f"/></svg>',
+    AUD: '<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="14" fill="#1f2f6e"/><path d="M4 8h12M10 2v12" stroke="#fff" stroke-width="3"/><path d="M4 8h12M10 2v12" stroke="#c8102e" stroke-width="1.4"/><circle cx="21" cy="19" r="1.6" fill="#fff"/><circle cx="18" cy="24" r="1.3" fill="#fff"/><circle cx="24" cy="13" r="1.3" fill="#fff"/><circle cx="10" cy="22" r="2" fill="#fff"/></svg>',
+  };
+  const rows = [["USD", "美金", "32.8700", "33.0300"], ["EUR", "歐元", "35.4460", "35.8470"], ["JPY", "日幣", "0.2027", "0.2068"], ["CNY", "人民幣", "4.9160", "4.9750"], ["AUD", "澳幣", "21.7220", "21.9230"]];
+  $("fx").innerHTML = rows.map(([c, n, b, s]) => `<div><div class="h">${flag[c]}<span>${n} <b>${c}</b></span></div><div class="box"><div><span>即期買入</span><span>${b}</span></div><div><span>即期賣出</span><span>${s}</span></div></div></div>`).join("");
+})();
+
+/* ---------------- input form ---------------- */
+const MANUAL = ["systolicBP", "diastolicBP", "fastingGlucose", "hba1c", "ldl", "hdl", "triglycerides", "bmi", "waistCircumference", "egfr", "creatinine", "alt"];
+$("manualForm").innerHTML = MANUAL.map((k) => `<label>${H.FIELDS[k].label}<input data-m="${k}" type="number" step="any" placeholder="${H.FIELDS[k].unit}"></label>`).join("");
+$("icopeForm").innerHTML = Object.entries(H.ICOPE).map(([k, l]) => `<label>${l}<select data-i="${k}"><option value="unknown">未評估</option><option value="normal">正常</option><option value="concern">有疑慮</option></select></label>`).join("");
+const DXS = ["hypertension", "diabetes", "hyperlipidemia", "ckd", "chd", "stroke", "mci", "dementia", "parkinson", "osteoarthritis", "cancer", "depression"];
+$("dxForm").innerHTML = DXS.map((c) => `<label><input type="checkbox" data-dx="${c}"> ${H.DX_LABEL[c]}</label>`).join("");
+$("demoList").innerHTML = Object.entries(D.DEMOS).map(([k, d]) => `<div class="demo"><h4>${d.label}</h4><p>${d.desc}</p><button class="btn sm" data-demo="${k}">載入範例 ${k}</button> <button class="btn ghost sm" data-demorun="${k}">載入並直接分析</button></div>`).join("");
+
+function renderDocs() {
+  $("docList").innerHTML = STATE.docs.length ? STATE.docs.map((d, i) => {
+    const p = d.preview;
+    const st = !p ? "" : p.error ? `<span class="bad">✕ ${escH(p.error)}</span>` : `<span class="ok">✓ 辨識 ${p.records.length} 筆數值、${p.diagnoses.length} 筆病史</span>${p.warnings.length ? ` <span class="warn">（${p.warnings.length} 項待確認）</span>` : ""}`;
+    return `<div class="d"><div><b>${escH(d.name)}</b> <span class="chip">${d.kind === "text" ? "健檢報告" : "健康存摺 " + d.kind.toUpperCase() + "（模擬格式）"}</span><br>${st}</div><button class="x" data-rm="${i}" aria-label="移除">✕</button></div>`;
+  }).join("") : `<p class="note" style="margin:0">尚未加入健康文件。</p>`;
+}
+function addDoc(d) {
+  const one = H.parseHealthDocuments([d]).documents[0];
+  d.preview = one; STATE.docs.push(d); renderDocs();
+}
+$("docList").addEventListener("click", (e) => { const b = e.target.closest("[data-rm]"); if (b) { STATE.docs.splice(+b.dataset.rm, 1); renderDocs(); } });
+
+async function pdfText(file) {
+  const lib = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs");
+  lib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs";
+  const pdf = await lib.getDocument({ data: await file.arrayBuffer() }).promise;
+  let text = "";
+  for (let i = 1; i <= pdf.numPages; i++) {
+    const c = await (await pdf.getPage(i)).getTextContent();
+    let lastY = null;
+    for (const it of c.items) { const y = it.transform[5]; if (lastY !== null && Math.abs(y - lastY) > 3) text += "\n"; text += it.str + " "; lastY = y; }
+    text += "\n";
+  }
+  return text;
+}
+$("f_rep").addEventListener("change", async (e) => {
+  for (const f of e.target.files) {
+    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
+      try { addDoc({ name: f.name, kind: "text", content: await pdfText(f) }); }
+      catch (err) { STATE.docs.push({ name: f.name, kind: "text", content: "", preview: { records: [], diagnoses: [], warnings: [], error: "PDF 解析元件載入或讀取失敗（掃描型 PDF 需 OCR，目前未啟用）；請改上傳文字檔或手動輸入" } }); renderDocs(); }
+    } else addDoc({ name: f.name, kind: "text", content: await f.text() });
+  }
+  e.target.value = "";
+});
+$("f_nhi").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  addDoc({ name: f.name, kind: /\.xml$/i.test(f.name) ? "xml" : "json", content: await f.text() });
+  e.target.value = "";
+});
+function openAuth() {
+  $("modal").innerHTML = `<div class="modal" role="dialog" aria-modal="true" aria-labelledby="mh"><div class="box">
+    <span class="ey">模擬，未連接健保署</span><h3 id="mh" style="margin:4px 0">健康存摺授權（概念驗證）</h3>
+    <div class="phone"><b>健保快易通 App</b><br>「華南銀行 樂養老規劃」申請讀取您的：<br>✓ 成人預防保健結果　✓ 檢驗檢查結果　✓ 就醫與用藥紀錄<br><span class="note">用途：本次健康與財富規劃。正式介接需向健保署申請並經資安檢測；資料不得作為核保依據。</span></div>
+    <p style="font-size:13px;margin:6px 0">示範：選一位虛構客戶，模擬「客戶本人同意後」回傳的資料</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">${Object.entries(D.DEMOS).map(([k, d]) => `<button class="btn sm" data-auth="${k}">回傳 ${escH(d.label)}</button>`).join("")}</div>
+    <div style="margin-top:12px;text-align:right"><button class="btn ghost sm" id="mclose">取消</button></div></div></div>`;
+  $("mclose").onclick = () => ($("modal").innerHTML = "");
+  $("modal").querySelectorAll("[data-auth]").forEach((b) => b.onclick = async () => {
+    const d = D.DEMOS[b.dataset.auth], nhi = d.docs.find((x) => x.kind !== "text");
+    const docs = await D.loadDocs({ docs: [nhi] });
+    addDoc({ ...docs[0], name: "健康存摺授權回傳（模擬）・" + docs[0].name });
+    $("modal").innerHTML = "";
+  });
+}
+$("e_auth").addEventListener("click", openAuth);
+document.querySelectorAll(".entry").forEach((el) => el.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); el.click(); } }));
+
+const setV = (id, v) => { $(id).value = v; };
+async function loadDemo(k) {
+  const d = D.DEMOS[k], c = d.client, f = c.finance;
+  setV("i_name", c.name); setV("i_age", c.age); setV("i_sex", c.sex);
+  setV("i_dep", f.deposits / 1e4); setV("i_fund", f.funds / 1e4); setV("i_bond", f.bonds / 1e4); setV("i_debt", f.liabilities / 1e4);
+  setV("i_home", f.realEstateHome / 1e4); setV("i_re2", f.realEstateOther / 1e4); setV("i_inc", f.monthlyIncome / 1e4); setV("i_live", f.monthlyLiving / 1e4);
+  const life = f.policies.find((p) => p.type === "life"), med = f.policies.find((p) => p.type === "medical"), ltc = f.policies.find((p) => p.type === "ltc");
+  setV("i_life", life ? life.sum_assured / 1e4 : 0); setV("i_med", med ? med.lump_sum / 1e4 : 0); setV("i_ltc", ltc ? ltc.monthly_benefit / 1e4 : 0); setV("i_ltcok", ltc && ltc.confirmed ? "1" : "0");
+  setV("i_sp", c.family.spouse ? "1" : "0"); setV("i_kids", c.family.children); setV("i_cap", c.family.careCapacity); setV("i_pref", c.family.carePreference);
+  setV("i_risk", c.goals.riskTolerance); setV("i_leg", c.goals.legacyTarget / 1e4); setV("i_succ", Math.round(c.goals.successTarget * 100));
+  document.querySelectorAll("[data-m]").forEach((x) => (x.value = ""));
+  document.querySelectorAll("[data-i]").forEach((x) => (x.value = (d.icope && d.icope[x.dataset.i]) || "unknown"));
+  document.querySelectorAll("[data-dx]").forEach((x) => (x.checked = false));
+  setV("i_smoke", "unknown"); setV("i_ex", "unknown"); setV("i_fam", "");
+  STATE.docs = []; renderDocs();
+  for (const doc of await D.loadDocs(d)) addDoc(doc);
+  STATE.demo = k;
+  $("runMsg").textContent = `已載入 ${d.label}（${STATE.docs.length} 份健康文件）。可以修改任何欄位後再啟動。`;
+}
+$("demoList").addEventListener("click", async (e) => {
+  const a = e.target.closest("[data-demo]"), b = e.target.closest("[data-demorun]");
+  if (a) await loadDemo(a.dataset.demo);
+  if (b) { await loadDemo(b.dataset.demorun); runPlan(); }
 });
 
-function ageBucket(n){ return n<60?"u60":n<70?"60":n<80?"70":"80"; }
-function buildCustom(){
-  const v=(id)=>parseFloat($(id).value)||0, wan=(id)=>Math.max(0,Math.round(v(id)*1e4));
-  const age=Math.round(v("f_age"))||60, health=$("f_health").value;
-  const dep=wan("f_dep"),fund=wan("f_fund"),re=wan("f_re"),pe=wan("f_pe"),ins=wan("f_ins");
-  if(dep+fund+re+pe<=0){ $("f_err").textContent="請至少填一項資產"; return null; }
-  $("f_err").textContent="";
-  const assets=[];
-  if(dep)assets.push({name:"臺幣存款",kind:"deposit",market_value:dep,taxable_value:dep,liquid:true});
-  if(fund)assets.push({name:"基金組合",kind:"fund",market_value:fund,taxable_value:fund,liquid:true});
-  if(re)assets.push({name:"不動產",kind:"real_estate",market_value:re,taxable_value:Math.round(re*0.5)});
-  if(pe)assets.push({name:"公司股權",kind:"private_equity",market_value:pe,taxable_value:pe});
-  const ANS={healthy:{recent:"no",money:"no",appoint:"no",lost:"no",interest:"no",chronic:"no",hearing:"no",stroke:"no"},
-    early_cognitive:{recent:"yes",money:"yes",appoint:"unsure",lost:"no",interest:"no",chronic:"yes",hearing:"no",stroke:"no"},
-    unknown:{recent:"unsure",money:"unsure",appoint:"unsure",lost:"no",interest:"no",chronic:"unsure",hearing:"no",stroke:"no"}};
-  const cm=Math.max(1,Math.round(v("f_cm")))*1e4, cy=Math.max(1,Math.round(v("f_cy")));
-  return {id:"C-custom",name:"自填客戶",age:ageBucket(age),ageText:age+" 歲",health,
-    nhiSample: health==="early_cognitive"?"cognitive":null, answers:ANS[health]||ANS.unknown,
-    goals:{care_monthly:cm,care_years:cy}, assets, liabilities:0,
-    family:{spouse:$("f_spouse").value==="1",children:Math.round(v("f_children")),parents:0,disabled_dependents:0},
-    policies: ins>0?[{name:"壽險",sum_assured:ins,premium_paid:Math.round(ins*0.2),single_premium:false,issue_date:"2015-01-01",insured_age_at_issue:40,ill_at_issue:false,financed_by_loan:false,beneficiaries:["配偶"]}]:[],
-    gifts:[], wishes:{monthly_care_budget:cm,voluntary_guardian:"配偶",designated_contacts:["配偶"],business_succession:$("f_succ").value||"未定"}};
+function readInput() {
+  const n = (id) => { const v = parseFloat($(id).value); return isNaN(v) ? 0 : v; }, w = (id) => Math.max(0, Math.round(n(id) * 1e4));
+  const policies = [];
+  if (w("i_life")) policies.push({ name: "壽險", type: "life", sum_assured: w("i_life"), confirmed: true });
+  if (w("i_med")) policies.push({ name: "醫療險", type: "medical", lump_sum: w("i_med"), confirmed: true });
+  if (w("i_ltc")) policies.push({ name: "長照險", type: "ltc", monthly_benefit: w("i_ltc"), confirmed: $("i_ltcok").value === "1" });
+  const client = { id: "SELF", name: $("i_name").value || "客戶", age: Math.round(n("i_age")), sex: $("i_sex").value,
+    finance: { deposits: w("i_dep"), funds: w("i_fund"), bonds: w("i_bond"), realEstateHome: w("i_home"), realEstateOther: w("i_re2"), liabilities: w("i_debt"),
+      monthlyIncome: w("i_inc"), monthlyLiving: w("i_live"), policies },
+    family: { spouse: $("i_sp").value === "1", children: Math.round(n("i_kids")), careCapacity: $("i_cap").value, carePreference: $("i_pref").value },
+    goals: { riskTolerance: +$("i_risk").value, legacyTarget: w("i_leg"), successTarget: Math.min(0.99, Math.max(0.5, n("i_succ") / 100)) } };
+  const manual = [...document.querySelectorAll("[data-m]")].filter((x) => x.value !== "").map((x) => ({ key: x.dataset.m, value: +x.value }));
+  const icope = Object.fromEntries([...document.querySelectorAll("[data-i]")].map((x) => [x.dataset.i, x.value]));
+  const diagnoses = [...document.querySelectorAll("[data-dx]:checked")].map((x) => x.dataset.dx);
+  const lifestyle = { smokingStatus: $("i_smoke").value, exerciseStatus: $("i_ex").value };
+  return { client, docs: STATE.docs.filter((d) => d.content).map(({ name, kind, content }) => ({ name, kind, content })), manual, icope, diagnoses, lifestyle, familyHistory: $("i_fam").value ? [$("i_fam").value] : [] };
 }
-$("f_run").addEventListener("click",()=>{ const c=buildCustom(); if(!c)return; CUROBJ=c; showForm(false); renderFlow(c); });
+function runPlan() {
+  const input = readInput();
+  $("runMsg").textContent = "AI 規劃中…";
+  setTimeout(() => {
+    try {
+      const S = H.runAgent(input);
+      STATE.result = S; STATE.input = input; STATE.wsc = null;
+      if (S.status === "blocked") { $("runMsg").innerHTML = `<span class="bad">缺少必要資料：${escH(S.completeness.blocking.join("、"))}</span>`; STATE.result = null; return; }
+      $("runMsg").innerHTML = `<span class="ok">完成：呼叫 ${S.log.filter((l) => l.tool).length} 次工具、${S.iterations.length} 輪規劃。</span>`;
+      location.hash = "#plan/health"; if (STATE.tab === "health") showTab("health");
+    } catch (e) { $("runMsg").innerHTML = `<span class="bad">分析失敗：${escH(e.message)}（未產生結果）</span>`; }
+  }, 30);
+}
+$("run").addEventListener("click", runPlan);
 
-function renderCare(c){
-  if(!c._careSc) c._careSc = c.health==="healthy"?"healthy":c.health==="early_cognitive"?"moderate_dementia":"mild_dementia";
-  if(c._careId==null) c._careId=3;
-  const est=CA.estimate(c._careSc,c._careId,!!c._careConf);
-  const scBtns=Object.keys(CA.SCENARIOS).map(k=>`<button type="button" data-sc="${k}" class="scb ${k===c._careSc?'on':''}" style="border:1.5px solid ${k===c._careSc?'var(--hn)':'var(--line)'};background:${k===c._careSc?'var(--hn)':'#fff'};color:${k===c._careSc?'#fff':'#555'};border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer">${CA.SCENARIOS[k].label}</button>`).join("");
-  const idOpts=[3,2,1].map(k=>`<option value="${k}" ${String(k)===String(c._careId)?'selected':''}>${CA.IDENTITY_LABEL[k]}</option>`).join("");
-  const useBudget=est.gross<=0;
-  const svc=est.services&&est.services.length?`<div class="note" style="margin:0 0 8px"><b>可探詢的長照服務：</b>${est.services.join("、")}</div>`:"";
-  const needs=est.needs&&est.needs.length?`<div class="note" style="margin:0 0 10px"><b>照護需求：</b>${est.needs.join("、")}</div>`:"";
-  $("cCare").innerHTML=`<span class="ey">醫療這關 ・ 健康 → 長照費用</span>
-    <h3>醫療與長照費用推估</h3>
-    <p class="lead">把健康情境換算成「每月要花多少」、長照 2.0 給付後「自己付多少」——這是試算的輸入，不是醫療診斷（資料來自夥伴建立、附官方來源的長照資料庫）</p>
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${scBtns}</div>
-    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13.5px">
-      <label>身分別：<select id="care_id" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px">${idOpts}</select></label>
-      <label><input type="checkbox" id="care_conf" ${c._careConf?'checked':''}> 已完成長照核定（打勾才抵扣給付）</label>
+/* ---------------- charts ---------------- */
+function cashChart(cf) {
+  const W = 880, Hh = 250, L = 52, B = 26, T = 10, rows = cf.rows, n = rows.length;
+  const maxE = Math.max(...rows.map((r) => r.expense), ...rows.map((r) => r.income + r.insurance)) * 1.08;
+  const bw = (W - L - 10) / n, y = (v) => T + (Hh - T - B) * (1 - v / maxE);
+  const COL = { living: "#c9ced6", health: "#2f6fb0", care: "#c8102e", oneTime: "#c38d1e" };
+  let bars = "";
+  rows.forEach((r, i) => {
+    let acc = 0; const x = L + i * bw + 1;
+    for (const k of ["living", "health", "care", "oneTime"]) { const v = r[k]; if (!v) continue; bars += `<rect x="${x.toFixed(1)}" y="${y(acc + v).toFixed(1)}" width="${(bw - 2).toFixed(1)}" height="${(y(acc) - y(acc + v)).toFixed(1)}" fill="${COL[k]}"><title>${r.age} 歲 ${({ living: "生活費", health: "醫療", care: "照護", oneTime: "一次性" })[k]} ${wan(v)}</title></rect>`; acc += v; }
+  });
+  const inc = rows.map((r, i) => `${(L + i * bw + bw / 2).toFixed(1)},${y(r.income + r.insurance).toFixed(1)}`).join(" ");
+  let ax = ""; for (let k = 0; k <= 4; k++) { const v = maxE / 4 * k; ax += `<line x1="${L}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${Math.round(v / 1e4)}萬</text>`; }
+  const xl = rows.filter((r, i) => i % 5 === 0).map((r) => `<text x="${L + r.t * bw + bw / 2}" y="${Hh - 8}" font-size="10" text-anchor="middle" fill="#888">${r.age}歲</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="逐年支出與收入">${ax}${bars}<polyline points="${inc}" fill="none" stroke="#0f7a52" stroke-width="2" stroke-dasharray="5 3"/>${xl}</svg>
+    <div class="legend"><span><i style="background:#c9ced6"></i>生活費</span><span><i style="background:#2f6fb0"></i>醫療（含慢性病、復健）</span><span><i style="background:#c8102e"></i>照護／看護</span><span><i style="background:#c38d1e"></i>一次性醫療／輔具</span><span><i style="background:#0f7a52"></i>收入＋已確認保險（虛線）</span></div>`;
+}
+function fanChart(mc, legacy, cf) {
+  const W = 880, Hh = 240, L = 56, B = 26, T = 10, b = mc.bands, n = b.length;
+  const mx = Math.max(...b.map((x) => x.p90), legacy) * 1.05, mn = Math.min(0, ...b.map((x) => x.p10));
+  const x = (i) => L + (W - L - 10) * i / (n - 1), y = (v) => T + (Hh - T - B) * (1 - (v - mn) / (mx - mn));
+  const area = b.map((p, i) => `${x(i)},${y(p.p90)}`).join(" ") + " " + b.map((p, i) => `${x(n - 1 - i)},${y(b[n - 1 - i].p10)}`).join(" ");
+  const med = b.map((p, i) => `${x(i)},${y(p.p50)}`).join(" ");
+  const det = cf ? [{ end: cf.rows[0].start }, ...cf.rows].map((r, i) => `${x(i)},${y(r.end)}`).join(" ") : "";
+  let ax = ""; for (let k = 0; k <= 4; k++) { const v = mn + (mx - mn) / 4 * k; ax += `<line x1="${L}" x2="${W - 10}" y1="${y(v)}" y2="${y(v)}" stroke="#eee"/><text x="${L - 6}" y="${y(v) + 4}" font-size="10" text-anchor="end" fill="#888">${Math.round(v / 1e4).toLocaleString()}萬</text>`; }
+  const xl = b.filter((p, i) => i % 5 === 0).map((p) => `<text x="${x(p.age - b[0].age)}" y="${Hh - 8}" font-size="10" text-anchor="middle" fill="#888">${p.age}歲</text>`).join("");
+  return `<svg viewBox="0 0 ${W} ${Hh}" width="100%" role="img" aria-label="蒙地卡羅資產模擬">${ax}<polygon points="${area}" fill="#2f6fb0" opacity=".15"/>
+    <line x1="${L}" x2="${W - 10}" y1="${y(0)}" y2="${y(0)}" stroke="#999"/><line x1="${L}" x2="${W - 10}" y1="${y(legacy)}" y2="${y(legacy)}" stroke="#c38d1e" stroke-dasharray="6 4"/>
+    <polyline points="${med}" fill="none" stroke="#2f6fb0" stroke-width="2.5"/>${det ? `<polyline points="${det}" fill="none" stroke="#c8102e" stroke-width="1.5" stroke-dasharray="3 3"/>` : ""}${xl}</svg>
+    <div class="legend"><span><i style="background:#2f6fb0;opacity:.3"></i>10%–90% 區間</span><span><i style="background:#2f6fb0"></i>中位數</span><span><i style="background:#c8102e"></i>固定報酬試算（虛線）</span><span><i style="background:#c38d1e"></i>期望保留 ${wan(legacy)}</span></div>`;
+}
+const donut = (w) => `background:conic-gradient(#c9ced6 0 ${w.cash * 100}%,#0f7a52 ${w.cash * 100}% ${(w.cash + w.income) * 100}%,#2f6fb0 ${(w.cash + w.income) * 100}% 100%)`;
+
+/* ---------------- result pages ---------------- */
+const RENDER = {};
+const scName = (id) => `${id}｜${H.SC_NAME[id]}`;
+const trace = (arr) => (arr || []).map((t) => `<span class="chip ${/^R-/.test(t) ? "r" : /^[A-F]$/.test(t) ? "g" : ""}">${escH(/^[A-F]$/.test(t) ? "情境 " + t : t)}</span>`).join("");
+function scImpact(S) {
+  return `<table class="tbl"><thead><tr><th>情境</th><th>為什麼分析</th><th class="n">健康相關支出（今日幣值）</th><th class="n">照護</th><th class="n">總需求現值</th><th class="n">期末金融資產</th><th class="n">資產耗盡</th></tr></thead><tbody>
+  ${S.costs.map((c, i) => { const f = S.cashflows[i], w = S.scenarioSet.why.find((x) => x.scenarioId === c.scenarioId); return `<tr${i === S.planIndex ? ' style="background:var(--soft)"' : ""}><td><b>${scName(c.scenarioId)}</b>${i === S.planIndex ? ' <span class="pri high">規劃情境</span>' : ""}</td><td>${escH(w.reason)}</td><td class="n">${wan(c.totalHealthCostToday)}</td><td class="n">${c.careYears ? `${c.careYears} 年・每月 ${wan1(c.longTermCareCost + c.familyCareCost)}` : "—"}</td><td class="n">${wan(f.totalNeedPV)}</td><td class="n">${wan(f.endLiquid)}</td><td class="n">${f.depletedAge ? `<b class="bad">${f.depletedAge} 歲</b>` : "撐得住"}</td></tr>`; }).join("")}
+  </tbody></table><p class="note">以最終配置試算；${S.scenarioSet.skipped.map((s) => `未分析 ${scName(s.scenarioId)}：${s.reason}`).join("；")}</p>`;
+}
+RENDER.health = () => {
+  const S = STATE.result, hp = S.profile;
+  const rows = Object.entries(hp.fields).filter(([, f]) => f).map(([k, f]) => `<tr><td>${escH(f.label)}</td><td class="n"><b>${f.value}</b> ${escH(f.unit)}</td><td>${f.date || '<span class="warn">無日期</span>'}</td><td>${escH(f.source)}</td><td style="color:#777;font-size:12px">${escH(f.excerpt || "")}</td><td>${f.status === "conflict" || f.status === "out_of_range" || f.status === "unit_assumed" ? `<span class="warn">待確認</span>` : f.status === "converted" ? "已換算單位" : f.status === "derived" ? "推算" : f.status === "manual" ? "手動" : "解析"}</td><td>${f.trend ? `${f.trend.from}→${f.trend.to}（${f.trend.delta > 0 ? "+" : ""}${f.trend.delta}）` : ""}</td></tr>`).join("");
+  $("p-health").innerHTML = `
+  <div class="card"><span class="ey">資料流</span><h3>健康資料怎麼進到財務規劃</h3>
+    <div class="flow"><span>健保健康存摺＋健檢報告＋ICOPE</span><i>→</i><span>HealthProfile</span><i>→</i><span>8 個風險領域</span><i>→</i><span>人生情境</span><i>→</i><span>醫療／長照費用</span><i>→</i><span>逐年現金流</span><i>→</i><span>模擬・配置・驗證</span><i>→</i><span>報告</span></div></div>
+  <div class="card star"><span class="ey">健保健康存摺・健檢來源</span><h3>資料來源</h3>
+    <table class="tbl"><thead><tr><th>文件</th><th>來源</th><th class="n">數值</th><th class="n">病史</th><th>狀態</th></tr></thead><tbody>
+    ${hp.sources.length ? hp.sources.map((s) => `<tr><td>${escH(s.name)}</td><td>${escH(s.source)}</td><td class="n">${s.records}</td><td class="n">${s.diagnoses}</td><td>${s.error ? `<span class="bad">${escH(s.error)}</span>` : s.warnings.length ? `<span class="warn">${escH(s.warnings.join("；"))}</span>` : '<span class="ok">✓</span>'}</td></tr>`).join("") : `<tr><td colspan="5" class="warn">沒有上傳健康文件，只使用手動輸入</td></tr>`}
+    ${S.parsed.failed.map((f) => `<tr><td>${escH(f.name)}</td><td colspan="4" class="bad">解析失敗：${escH(f.error)}（未納入分析）</td></tr>`).join("")}</tbody></table>
+    ${hp.medicalHistory.length ? `<p style="margin:10px 0 0;font-size:13.5px"><b>就醫病史：</b>${hp.medicalHistory.map((d) => `<span class="chip r">${escH(d.label)}${d.icd10 ? " " + d.icd10 : ""}（${escH(d.source)}）</span>`).join("")}</p>` : ""}
+    ${hp.medications.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>用藥：</b>${hp.medications.map((m) => `<span class="chip">${escH(m.name)}</span>`).join("")}</p>` : ""}
+    ${hp.cancerScreening.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>癌症篩檢：</b>${hp.cancerScreening.map((m) => `<span class="chip g">${escH(m.type)} ${escH(m.result)}</span>`).join("")}</p>` : ""}
+    <p style="margin:6px 0 0;font-size:13.5px"><b>ICOPE：</b>${Object.entries(H.ICOPE).map(([k, l]) => `<span class="chip ${hp.icope[k] === "concern" ? "r" : hp.icope[k] === "normal" ? "g" : ""}">${l}：${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}</span>`).join("")}</p>
+  </div>
+  <div class="card"><h3>健康數值（HealthProfile）</h3><p class="lead">每個數值都保留來源、日期與原文摘錄；沒有資料的欄位留空，不自行填入正常值。</p>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>項目</th><th class="n">數值</th><th>日期</th><th>來源</th><th>原文摘錄</th><th>狀態</th><th>趨勢</th></tr></thead><tbody>${rows || '<tr><td colspan="7">沒有健康數值</td></tr>'}</tbody></table></div>
+    ${hp.confirmations.length ? `<p class="warn" style="font-size:13px;margin:8px 0 0">待確認：${escH(hp.confirmations.join("；"))}</p>` : ""}</div>
+  <div class="card"><h3>健康風險因子（規劃優先度）</h3><p class="lead">「高／中／低」是金融規劃的優先順序，不是疾病機率，也不是醫療診斷。</p>
+    <div class="risks">${S.risks.map((r) => `<div class="risk"><h4><span>${escH(r.riskCategory)}</span><span class="pri ${r.planningPriority}">${PRI[r.planningPriority]}</span></h4>
+      <div class="ev">${r.riskFactors.length ? escH(r.riskFactors.join("、")) : "—"}</div><div>${escH(r.explanation)}</div>
+      ${r.evidence.length ? `<div style="margin-top:3px">${r.evidence.map((e) => `<span class="chip">${escH(e.item)} ${escH(e.value)}${e.unit ? " " + escH(e.unit) : ""}</span>`).join("")}</div>` : ""}
+      ${r.missingInformation.length ? `<div class="warn" style="font-size:12px;margin-top:3px">建議補充：${escH(r.missingInformation.join("、"))}</div>` : ""}
+      <div class="lim">${escH(r.limitations)}</div></div>`).join("")}</div></div>
+  <div class="card star"><span class="ey">人生情境</span><h3>AI 選擇的人生情境與財務影響</h3>
+    <p class="lead">情境發生時間是規劃假設、不是預測；每個情境都寫明是被哪個健康風險觸發的。</p>
+    ${S.scenarioSet.scenarios.map((s) => `<div class="kv" style="display:block"><b>${scName(s.scenarioId)}</b> ${trace(s.triggeringRiskFactors)}<br><span style="font-size:12.5px;color:#555">${escH(s.planningAssumptions.join("；"))}</span></div>`).join("")}
+    <div style="overflow-x:auto;margin-top:10px">${scImpact(S)}</div>
+    <div style="margin-top:12px;text-align:right" class="noprint"><a class="btn" href="#plan/agent">看 AI 怎麼規劃 →</a></div></div>`;
+};
+RENDER.agent = () => {
+  const S = STATE.result;
+  const st = { passed: "方案通過驗證", unmet: "未完全達標（需客戶決定）", blocked: "資料不足" }[S.status];
+  $("p-agent").innerHTML = `
+  <div class="card star"><span class="ey">Observe → Plan → Tool → Validate → Replan → Report</span>
+    <h3>AI 規劃執行紀錄 <span class="status ${S.status}">${st}</span></h3>
+    <p class="lead">下面每一步都是真的呼叫了程式工具、回傳真的結果（共 ${S.log.filter((l) => l.tool).length} 次、${S.elapsedMs} ms）。規劃器依中間結果決定下一步；所有數字由可重現的程式計算，不是語言模型生成。</p>
+    <div class="log">${S.log.map((l) => `<div class="s ${l.tool ? "" : "p"} ${l.ok ? "" : "bad"}"><span class="t">${l.tool ? escH(l.tool) + "()" : "【" + escH(l.phase) + "】"}</span><span class="ms">${l.tool ? l.ms + " ms" : ""}</span>
+      <div class="why">${escH(l.why)}</div>${l.summary ? `<div class="out">${escH(l.summary)}</div>` : ""}</div>`).join("")}</div></div>
+  <div class="card"><h3>每一輪的驗證結果</h3>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>輪次</th><th>配置（現金／收益／成長）</th><th class="n">預期報酬</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th>驗證</th></tr></thead><tbody>
+    ${S.iterations.map((it) => `<tr><td>第 ${it.iteration} 輪${it.extras.homeEquity ? "<br><span class='chip'>＋安養房貸</span>" : ""}</td><td>${pct(it.alloc.weights.cash)}／${pct(it.alloc.weights.income)}／${pct(it.alloc.weights.growth)}</td><td class="n">${(it.alloc.mu * 100).toFixed(1)}%</td><td class="n">${pct(it.mc.successProb)}</td><td class="n">${wan(it.mc.p50End)}</td>
+      <td>${it.validation.checks.map((c) => `<div class="${c.ok ? "ok" : "bad"}" style="font-size:12px">${c.ok ? "✓" : "✕"} ${escH(c.label)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>
+    ${S.spending ? `<div class="advice" style="margin-top:10px"><b>未達標，交由客戶決定：</b>${S.spending.factor ? `若每月生活費調整到約 <b>${wan1(S.spending.monthlyLiving)}</b>（目前 ${wan1(S.client.finance.monthlyLiving)}），可達成目標；或降低期望保留財富。` : escH(S.spending.note)}</div>` : ""}</div>
+  <div class="card"><h3>需要補充或確認的資料</h3>
+    ${S.completeness.requests.length ? `<ul style="margin:0;padding-left:20px;font-size:13.5px">${S.completeness.requests.map((r) => `<li>${escH(r)}</li>`).join("")}</ul>` : "<p class='ok'>資料齊全</p>"}
+    <p class="note">AI 會先用明確標示的假設繼續規劃，補齊資料後重跑即可更新所有下游數字。</p></div>
+  <div style="text-align:right" class="noprint"><a class="btn" href="#plan/wealth">看財富配置分析 →</a></div>`;
+};
+RENDER.wealth = () => {
+  const S = STATE.result, i = STATE.wsc != null ? STATE.wsc : S.planIndex, cf = S.cashflows[i], c = S.costs[i];
+  const before = H.currentAllocation(S.client), after = S.alloc, f = S.final;
+  const legacy = S.client.goals.legacyTarget;
+  $("p-wealth").innerHTML = `
+  <div class="card star"><span class="ey">規劃情境：${scName(f.scenarioId)}</span><h3>你的錢夠不夠用？</h3>
+    <div class="r3">
+      <div><div class="l">撐到 ${f.cashflow.horizonAge} 歲的機率</div><div class="v">${pct(f.mc.successProb)}</div><div class="s">1,000 次報酬隨機模擬</div></div>
+      <div><div class="l">期末金融資產（中位數）</div><div class="v">${wan(f.mc.p50End)}</div><div class="s">目標保留 ${wan(legacy)}</div></div>
+      <div><div class="l">一生總支出（現值）</div><div class="v">${wan(f.cashflow.totalNeedPV)}</div><div class="s">含生活、醫療、照護</div></div>
+      <div><div class="l">最低照護準備金</div><div class="v">${wan(Math.max(0, f.cashflow.totalNeedPV - S.cashflows[0].totalNeedPV))}</div><div class="s">相對健康退休情境的額外需求</div></div>
     </div>
-    ${needs}${svc}
-    ${useBudget?`<div class="result3"><div><div class="l">目前每月照護預算</div><div class="v">${wan(c._careMonthly||c.goals.care_monthly)}</div><div class="s">健康時先用預算準備</div></div>
-      <div><div class="l">長照 2.0 給付</div><div class="v" style="font-size:20px">尚無資格</div><div class="s">失能評估後才有</div></div>
-      <div><div class="l">自付淨額 / 月</div><div class="v">${wan(c._careMonthly||c.goals.care_monthly)}</div><div class="s">全額自備</div></div></div>`
-    :`<div class="result3">
-      <div><div class="l">每月照護毛費用</div><div class="v">${wan(est.gross)}</div><div class="s">${est.scenario}</div></div>
-      <div><div class="l">長照 2.0 給付（估）</div><div class="v" style="color:var(--jade)">${est.applied?('−'+wan(est.applied)):'未抵扣'}</div><div class="s">CMS ${est.cms}・額度 ${est.tariff.toLocaleString()}</div></div>
-      <div><div class="l">自付淨額 / 月</div><div class="v">${wan(est.net)}</div><div class="s">信託要撥付這塊</div></div></div>
-      <div style="margin-top:12px"><button class="btn" id="care_apply">用「自付淨額 ${wan(est.net)}／月」重新試算 →</button></div>`}
-    <p class="note">${est.note}　依據：${CA.SOURCES[0]}；長照申請見 1966。CMS 等級與給付須經照管專員評估核定，此為示範試算。</p>`;
-  const el=$("cCare");
-  el.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>{c._careSc=b.dataset.sc;c._careConf=c._careConf&&CA.SCENARIOS[c._careSc].cms>0;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);});
-  const idSel=$("care_id"); if(idSel) idSel.onchange=()=>{c._careId=idSel.value;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);};
-  const cf=$("care_conf"); if(cf) cf.onchange=()=>{c._careConf=cf.checked;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);};
-  const ap=$("care_apply"); if(ap) ap.onclick=()=>{c._careMonthly=est.net;renderFlow(c);};
-}
-function renderFlow(c){
-  const asOf="2026-12-01";
-  const goals={...c.goals}; if(c._careMonthly) goals.care_monthly=c._careMonthly;
-  const r=WB.plan(c,goals,{},c.health,asOf,true);
-  renderCare(c);
-  const m=MP.match(c,r,c.health);
-  const fp=MP.fundInsurancePlan(c,r,c.health);
-  const cc=MP.clientContribution(c,r,c.health);
-
-  // ① 健保健康評估
-  const nhi=c.nhiSample?CK.readNhi(c.nhiSample,"self"):null;
-  const a=CK.assess(c.age,c.answers,nhi,"self");
-  const flagRows=nhi?Object.keys(nhi.flags).filter(k=>nhi.flags[k].yes).map(k=>`<div class="flag"><span class="d" style="background:${/cognitive|dementia|stroke|parkinson/.test(k)?'var(--hn)':'var(--gold)'}"></span>${nhi.flags[k].label}（最近 ${nhi.flags[k].last}）</div>`).join(""):"";
-  $("cHealth").innerHTML=`<span class="ey">亮點 1 ・ 健保健康存摺</span>
-    <h3>先看健保，不用先填一堆表</h3>
-    <p class="lead">經客戶同意後讀「健康存摺」，AI 只回傳是／否風險訊號，不保存原始明細——這是華南既有圓夢計畫沒有的起點</p>
-    <div style="display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start">
-      <div style="flex:1;min-width:260px">
-        <div class="lvl ${a.tone}">${a.title}</div>
-        <div style="margin-top:12px">${flagRows||'<div class="flag"><span class="d" style="background:var(--jade)"></span>健保紀錄無記憶或認知相關診斷</div>'}</div>
-      </div>
-      <div style="flex:1;min-width:260px">
-        <div class="kv"><span>AI 判讀的風險因子</span><b>${a.riskCount} 項</b></div>
-        <div class="kv"><span>記憶相關題目回答「有」</span><b>${a.memCount} 題</b></div>
-        <div class="kv"><span>目前階段</span><b>${c.health==="healthy"?"健康時（可完整配置）":"已確診（保全為主）"}</b></div>
-        <p class="note">${a.advice[0]}</p>
-      </div>
-    </div>`;
-
-  // ② 資料與目標
-  const rows=c.assets.map(x=>`<tr><td>${KIND[x.kind]}<br><span class="c">${x.name}</span></td><td style="text-align:right"><b>${wan(x.market_value)}</b></td></tr>`).join("");
-  $("cData").innerHTML=`<h3>資料與目標</h3>
-    <p class="lead">${c.ageText}・配偶＋${c.family.children} 名子女・目標：每月照護 ${wan(c.goals.care_monthly)} × ${c.goals.care_years} 年。下面每一項都會進分析，分析不會用到沒問到的資料。</p>
-    <table class="tbl"><thead><tr><th>資產</th><th style="text-align:right">市值</th></tr></thead><tbody>${rows}
-      <tr><td>壽險保單</td><td style="text-align:right"><b>${c.policies.length} 張／保額 ${wan(c.policies.reduce((s,p)=>s+p.sum_assured,0))}</b></td></tr>
-      <tr><td>公司接班</td><td style="text-align:right"><b>${c.wishes.business_succession}</b></td></tr></tbody></table>`;
-
-  // ③ AI 分析試算（仿樂退休結果）
-  const have=r.cash+r.fund; // 可投入信託的既有流動資產（粗估：試算配置到信託的部分）
-  $("cAI").innerHTML=`<span class="ey">亮點 2 ・ AI Agent</span>
-    <h3>AI 幫你算好：要準備多少、夠不夠</h3>
-    <p class="lead">AI Agent 判斷階段 → 做失能壓力測試 → 估遺產稅 → 媒合華南產品，全部可追溯、待人員覆核</p>
-    <div class="result3">
-      <div><div class="l">照護信託應備金額</div><div class="v">${wan(r.trust_total)}</div><div class="s">現金 ${wan(r.cash)}／基金 ${wan(r.fund)}</div></div>
-      <div><div class="l">撐滿 ${c.goals.care_years} 年的機率</div><div class="v">${pct(r.simulation.success_prob)}</div><div class="s">每月撥付 ${wan(c.goals.care_monthly)}</div></div>
-      <div><div class="l">遺產稅稅源缺口</div><div class="v">${r.tax&&!r.tax.skipped?wan(r.tax.gap):"—"}</div><div class="s">${r.tax&&!r.tax.skipped?"保守估稅 "+wan(r.tax.estate_tax_conservative):""}</div></div>
+    ${fanChart(f.mc, legacy, f.cashflow)}</div>
+  <div class="card"><h3>逐年現金流（依情境切換）</h3>
+    <div class="scbtns noprint">${S.costs.map((x, k) => `<button data-sc="${k}" class="${k === i ? "on" : ""}">${scName(x.scenarioId)}</button>`).join("")}</div>
+    ${cashChart(cf)}
+    <div class="r3" style="margin-top:8px">
+      <div><div class="l">資產耗盡</div><div class="v" style="font-size:19px">${cf.depletedAge ? cf.depletedAge + " 歲" : "不會耗盡"}</div><div class="s">固定報酬 ${(cf.mu * 100).toFixed(1)}% 試算</div></div>
+      <div><div class="l">支出最高的一年</div><div class="v" style="font-size:19px">${cf.peakYear.age} 歲</div><div class="s">${wan(cf.peakYear.expense)}（${escH((cf.peakYear.labels || []).join("、") || "生活費")}）</div></div>
+      <div><div class="l">流動性需求</div><div class="v" style="font-size:19px">${wan(cf.liquidityRequirement)}</div><div class="s">前 2 年缺口＋12 個月緊急金</div></div>
+      <div><div class="l">長照 2.0 若核定可減少</div><div class="v" style="font-size:19px;color:var(--jade)">${wan(c.ltcBenefitIfApprovedTotal)}</div><div class="s">條件情境，主試算未扣除</div></div>
     </div>
-    <div class="trace">${["判斷階段","plan_trust 試算","incapacity_stress_test","estate_tax_estimate","search_hua_nan_products","compliance_check","待人員審核"].map(t=>`<span>${t}</span>`).join("")}</div>`;
-
-  // ④ 華南產品配置（仿投資理財建議）
-  let allocHTML="";
-  if(c.health==="healthy"){
-    const inc=fp.funds.find(b=>/收益/.test(b.bucket))||{amount:0,picks:[]};
-    const gro=fp.funds.find(b=>/成長/.test(b.bucket))||{amount:0,picks:[]};
-    const cash=r.cash, tot=inc.amount+gro.amount+cash||1;
-    const pI=Math.round(inc.amount/tot*100), pG=Math.round(gro.amount/tot*100), pC=100-pI-pG;
-    const donut=`background:conic-gradient(var(--jade) 0 ${pI}%,var(--blue) ${pI}% ${pI+pG}%,var(--gold) ${pI+pG}% 100%)`;
-    const fundList=(b)=>b.picks.map(p=>`<div class="frow"><div>${p.name}<br><span class="c">代號 ${p.code}｜${p.ccy}｜投入 ${wan(p.amount)}</span></div><div style="text-align:right;white-space:nowrap"><b>${wan(p.amount)}</b><br><span class="c">約 ${p.units.toLocaleString()} 單位｜手續費 ${p.fee_cost.toLocaleString()} 元</span></div></div>`).join("");
-    allocHTML=`
-      <div class="alloc" style="margin-bottom:18px">
-        <div class="donut" style="${donut}"></div>
-        <div class="legend">
-          <div><span class="sw" style="background:var(--jade)"></span>收益型 ${pI}%：3–10 年要用的照護金</div>
-          <div><span class="sw" style="background:var(--blue)"></span>成長型 ${pG}%：10 年後才用</div>
-          <div><span class="sw" style="background:var(--gold)"></span>現金部位 ${pC}%：信託備援、隨時可撥</div>
-        </div>
-      </div>
-      <div class="prod"><h4>① 基金（華南永昌投信、摩根等代銷）</h4>
-        <div class="c" style="margin-bottom:4px">收益型 ${wan(inc.amount)}</div>${fundList(inc)}
-        <div class="c" style="margin:8px 0 4px">成長型 ${wan(gro.amount)}</div>${fundList(gro)}
-        <p class="note">其中 <b>${wan(fp.newSub)}</b> 由閒置存款新申購（既有基金 ${wan(fp.fromExisting)} 轉入信託續抱）；申購手續費約 ${Math.round(fp.buyFee).toLocaleString()} 元。</p></div>
-      <div class="prod"><h4>② 保險</h4>${fp.ins.map(i=>`<div class="frow"><div>${i.action}${i.product?`<br><span class="c">${i.product.name}</span>`:""}</div><div style="text-align:right">${i.premium?`<b>年繳約 ${wan(i.premium)}</b><br><span class="c">保額 ${wan(i.amount)}</span>`:(i.amount?`<b>${wan(i.amount)}</b>`:`<span class="c">線上投保</span>`)}</div></div>`).join("")}</div>
-      <div class="prod"><h4>③ 信託</h4><div class="frow"><div>安養信託本金 ${wan(r.trust_total)}<br><span class="c">照護費專款專用、每月撥付；可先用預開型簽約</span></div><div class="c" style="text-align:right">管理費約 0.3%／年<br>餘額證明等暫不收費</div></div></div>
-      <div class="prod" style="border-color:var(--hn)"><h4>這位客戶對華南的貢獻</h4>
-        <div class="kv"><span>第一年新增收益</span><b>${wan(cc.new_first)}</b></div>
-        <div class="kv"><span>其中基金＋保險</span><b>${wan(cc.fund_insurance)}</b></div>
-        <div class="kv"><span>每年可續收</span><b>${wan(cc.new_recurring)}</b></div></div>`;
-  } else {
-    allocHTML=`<div class="prod"><h4>已確診：改以既有資產保全（不新投保、不新申購）</h4>
-      <div class="frow"><div>既有基金 ${wan(fp.fromExisting)} 轉入安養信託，失能後不必贖回、信託內可續抱</div><div class="c">保全</div></div>
-      ${fp.ins.map(i=>`<div class="frow"><div>${i.action}${i.product?`<br><span class="c">${i.product.name}</span>`:""}</div></div>`).join("")}
-      <div class="frow"><div>安養信託本金 ${wan(r.trust_total)}，每月撥付照護費</div><div class="c">管理費約 0.3%／年</div></div>
-      <p class="note">${fp.noNew||""}。這位客戶的重點不是再買，而是把既有的錢與保單接進信託、確認接班與授權。</p></div>`;
-  }
-  $("cAlloc").innerHTML=`<h3>華南產品配置建議</h3><p class="lead">照這樣配置，客戶的「下一步該做什麼」就有明確答案——直接對應華南現有的基金、保險與信託</p>${allocHTML}`;
-
-  $("src").innerHTML=`資料來源：健保健康存摺（示範）、華南基金淨值一覽（摩根等境外基金）、基金通路報酬揭露、華南特定金錢信託費用表、台灣金融研訓院《高資產客戶財富管理》。數字為示範，產品與費率待華南確認。`;
+    <details><summary style="cursor:pointer;font-size:13px">展開逐年明細</summary><div style="overflow-x:auto;max-height:340px"><table class="tbl"><thead><tr><th>年齡</th><th class="n">收入＋保險</th><th class="n">生活費</th><th class="n">醫療</th><th class="n">照護</th><th class="n">一次性</th><th class="n">淨現金流</th><th class="n">年底資產</th><th>事件</th></tr></thead><tbody>
+    ${cf.rows.map((r) => `<tr><td>${r.age}</td><td class="n">${wan(r.income + r.insurance)}</td><td class="n">${wan(r.living)}</td><td class="n">${wan(r.health)}</td><td class="n">${wan(r.care)}</td><td class="n">${wan(r.oneTime)}</td><td class="n ${r.net < 0 ? "bad" : ""}">${wan(r.net)}</td><td class="n">${wan(r.end)}</td><td style="font-size:12px">${escH(r.labels.join("、"))}</td></tr>`).join("")}</tbody></table></div></details></div>
+  <div class="card"><h3>資產配置：調整前 → 調整後</h3>
+    <div class="alloc">${[["目前持有", before], ["AI 建議", after]].map(([t, a]) => `<div style="display:flex;gap:14px;align-items:center"><div class="donut" style="${donut(a.weights)}"></div><div><b>${t}</b><div style="font-size:13px">現金 ${pct(a.weights.cash)}（${wan(a.amounts.cash)}）<br>收益型 ${pct(a.weights.income)}（${wan(a.amounts.income)}）<br>成長型 ${pct(a.weights.growth)}（${wan(a.amounts.growth)}）<br>預期報酬 ${(a.mu * 100).toFixed(1)}%・波動 ${(a.sd * 100).toFixed(1)}%</div></div></div>`).join("")}</div>
+    <div class="legend" style="margin-top:8px"><span><i style="background:#c9ced6"></i>現金準備</span><span><i style="background:#0f7a52"></i>收益／債券型</span><span><i style="background:#2f6fb0"></i>成長型</span></div>
+    <p class="note">${escH(after.label || "")}。${escH(after.rule || "")}。</p></div>`;
+  $("p-wealth").querySelectorAll("[data-sc]").forEach((b) => b.onclick = () => { STATE.wsc = +b.dataset.sc; RENDER.wealth(); });
+};
+function adviceList(S) {
+  const a = [], hp = S.profile, c = S.client, f = S.final;
+  const hi = S.risks.filter((r) => H.PRI[r.planningPriority] >= 2);
+  if (!hi.length) a.push("健檢沒有達「中」以上的規劃風險：重點放在退休提領與長壽，資產可保留較多成長部位（仍依 KYC 上限）。");
+  else a.push(`健康重點：${hi.map((r) => r.riskCategory).join("、")}。建議每年做成人預防保健與 ICOPE，健檢結果更新後重跑規劃。`);
+  a.push(`現金準備 ${wan(S.alloc.amounts.cash)}：放活存／定存，支應前 2 年缺口與緊急醫療，不要投入波動資產。`);
+  if (S.scenarioSet.selected.includes("B")) a.push("慢性病管理費用已列入每月支出；若醫師開始用藥，請更新健康資料以重新估算。");
+  if (S.scenarioSet.selected.includes("C")) a.push("重大疾病情境顯示一次性醫療與復健支出，確認既有醫療險的理賠條件，再決定是否補重大傷病保障。");
+  if (S.trust) a.push(`認知或行動退化情境：建議${S.trust.urgency.includes("儘速") ? "儘速" : "趁清醒時"}簽安養信託（約 ${wan(S.trust.trustTotal)}），並同步意定監護。`);
+  if (S.extras.homeEquity) a.push(`金融資產不足以同時支應照護與傳承目標：AI 評估以安養房貸每月補 ${wan1(S.homeEquity.monthly)}，但會降低留給家人的房產價值，需家人共同討論。`);
+  if (S.status === "unmet") a.push("目前方案未完全達標：請客戶在「降低生活費」與「降低保留財富」之間做選擇，再重新規劃。");
+  if (S.estate.estateTaxNow > 0) a.push(`目前估遺產稅約 ${wan(S.estate.estateTaxNow)}，壽險可透過保險金信託專款支應。`);
+  else a.push("以目前資產估算，遺產淨額在免稅額與扣除額內，傳承重點放在分配安排與遺囑。");
+  return a;
 }
-go("home");
+RENDER.products = () => {
+  const S = STATE.result;
+  $("p-products").innerHTML = `
+  <div class="card star"><span class="ey y">客戶專屬諮詢建議</span><h3>給 ${escH(S.client.name)} 的建議</h3>
+    <div class="advice"><ol style="margin:0;padding-left:20px">${adviceList(S).map((x) => `<li>${escH(x)}</li>`).join("")}</ol></div>
+    <div style="margin-top:10px" class="noprint"><button class="btn ghost sm" id="aiSum">請雲端 AI 撰寫口語化顧問摘要</button> <span id="aiOut" class="note"></span></div></div>
+  <div class="card"><span class="ey">華南產品推薦</span><h3>每一項都對應到一個風險、情境或缺口</h3>
+    <p class="lead">不為了展示產品而硬推；沒有需求的產品不會出現。標「模擬商品」者不是華南真實商品。</p>
+    ${S.recommendations.map((r) => `<div class="rec"><div><h4><span class="cat">${escH(r.cat)}</span>${escH(r.name)}${r.simulated ? '<span class="tagdemo">模擬商品</span>' : ""}</h4><div style="font-size:13px;color:#555">${escH(r.why)}</div><div style="margin-top:3px">對應：${trace(r.trace)}</div></div><div class="amt">${r.amount ? wan(r.amount) : ""}<div class="note" style="margin:0;font-weight:400">${escH(r.unit || "")}</div></div></div>`).join("")}</div>
+  ${S.insurance ? `<div class="card"><h3>保險候選（含不建議的原因）</h3>
+    <table class="tbl"><thead><tr><th>商品</th><th>對應缺口</th><th>給付</th><th class="n">年保費（估）</th><th>結果</th></tr></thead><tbody>
+    ${S.insurance.candidates.map((k) => `<tr><td>${escH(k.product.name)}${k.product.simulated ? '<span class="tagdemo">模擬</span>' : ""}</td><td>${escH(k.forGap)}</td><td>${escH(k.benefit || "依條款")}</td><td class="n">${k.annualPremiumEstimate ? wan1(k.annualPremiumEstimate) : "—"}</td><td>${k.eligible ? '<span class="ok">可評估投保</span>' : `<span class="bad">不建議：${escH(k.reasons.join("、"))}</span>`}</td></tr>`).join("")}</tbody></table>
+    <p class="note">${escH(S.insurance.principle)}。保險缺口：${S.insGap.gaps.map((g) => `${g.need}${g.gapMonthly != null ? `每月缺 ${wan1(g.gapMonthly)}` : `一次缺 ${wan(g.gapLump)}`}`).join("；")}。${escH(S.insGap.note)}。</p></div>` : ""}
+  <div class="card"><h3>基金配置（華南代銷）</h3>
+    <table class="tbl"><thead><tr><th>用途</th><th>基金</th><th class="n">金額</th><th class="n">申購手續費率</th></tr></thead><tbody>
+    ${[["收益型（第 3–10 年支出）", S.funds.income], ["成長型（10 年後）", S.funds.growth]].map(([t, l]) => l.map((x) => `<tr><td>${t}</td><td>${escH(x.name)}<br><span class="note">代號 ${x.code}・${x.ccy}</span></td><td class="n">${wan(x.amount)}</td><td class="n">${(x.fee * 100).toFixed(2)}%</td></tr>`).join("")).join("")}</tbody></table>
+    <p class="note">${escH(S.funds.note)}</p></div>`;
+  $("aiSum").onclick = async () => {
+    $("aiOut").textContent = "連線中…";
+    try {
+      const msg = `請用 150 字以內、口語化的繁體中文，向客戶說明以下規劃重點。不要新增或修改任何數字：${adviceList(S).join(" ")}`;
+      const r = await fetch("api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg }) });
+      const j = await r.json();
+      $("aiOut").textContent = r.ok && j.answer ? j.answer : `雲端 AI 未連線（${j.error || r.status}）——上面的建議由規則程式依工具結果產生，數字不受影響。`;
+    } catch (e) { $("aiOut").textContent = "雲端 AI 未連線——上面的建議由規則程式依工具結果產生。"; }
+  };
+};
+RENDER.trust = () => {
+  const S = STATE.result, t = S.trust, e = S.estate;
+  const manual = !t ? `<p>這位客戶的情境中<b>沒有</b>失能後財產管理需求（未觸發認知或行動退化情境），AI 沒有把安養信託列為必要。</p>
+    <button class="btn ghost sm noprint" id="tManual">仍要試算預開型安養信託（健康時預先規劃）</button><div id="tOut"></div>` : "";
+  const trustHTML = (x) => `<div class="r3"><div><div class="l">安養信託本金</div><div class="v">${wan(x.trustTotal)}</div><div class="s">現金 ${wan(x.cash)}／基金 ${wan(x.fund)}</div></div>
+      <div><div class="l">每月撥付</div><div class="v">${wan1(x.careMonthly)}</div><div class="s">${x.careYears} 年（照護費＋一半生活費）</div></div>
+      <div><div class="l">撐滿機率</div><div class="v">${pct(x.successProb)}</div><div class="s">既有引擎 simulate_trust</div></div>
+      <div><div class="l">失能時受限資產</div><div class="v" style="font-size:19px">${pct(x.stressBefore)} → ${pct(x.stressAfter)}</div><div class="s">放入信託前後</div></div></div>
+    <div class="kv"><span>急迫性</span><b>${escH(x.urgency)}</b></div><div class="kv"><span>啟動條件</span><b>${escH(x.contractTrigger)}</b></div>
+    <div class="kv"><span>遺產稅稅源</span><b>${escH(x.tax.how)}</b></div>
+    <details><summary style="cursor:pointer;font-size:13px">既有引擎試算紀錄</summary><ul style="font-size:12.5px">${x.trace.map((l) => `<li><code>${escH(l.tool)}</code> ${escH(l.msg)}</li>`).join("")}</ul></details>`;
+  $("p-trust").innerHTML = `
+  <div class="card star"><span class="ey">失能前規劃</span><h3>安養信託</h3>${t ? trustHTML(t) : manual}</div>
+  <div class="card"><span class="ey g">財富傳承</span><h3>遺產與傳承</h3>
+    <div class="kv"><span>目前遺產總額（課稅價值）</span><b>${wan(e.grossEstateNow)}</b></div>
+    <div class="kv"><span>目前估遺產稅</span><b>${wan(e.estateTaxNow)}（邊際稅率 ${pct(e.marginalRate)}）</b></div>
+    <div class="kv"><span>規劃情境期末金融資產</span><b>${wan(e.projectedEndLiquid)}</b></div>
+    <div class="kv"><span>規劃情境期末淨資產（含房產、扣安養房貸）</span><b>${wan(e.projectedEndEstate)}</b></div>
+    <div class="kv"><span>壽險理賠（可接保險金信託）</span><b>${wan(e.lifeInsuranceCash)}</b></div>
+    <div class="kv"><span>繳稅流動性</span><b class="${e.liquidityForTax ? "ok" : "bad"}">${e.liquidityForTax ? "足夠" : "不足，需規劃稅源"}</b></div>
+    <p class="note">待確認：${escH(e.pending.join("；"))}。所有信託、保險、貸款都需人員審核與客戶簽署，系統不會自動執行。</p></div>`;
+  const tm = $("tManual");
+  if (tm) tm.onclick = () => { const x = H.planTrust(S.client, S.profile, S.costs[S.planIndex], S.risks); $("tOut").innerHTML = `<p class="note">手動試算（非 AI 判定的必要項目）：</p>` + trustHTML(x); };
+};
+RENDER.report = () => {
+  const S = STATE.result, c = S.client, hp = S.profile, f = S.final, today = "2026-12-04";
+  const sec = (n, t, body) => `<h2>${n}. ${t}</h2>${body}`;
+  const fields = Object.values(hp.fields).filter(Boolean);
+  $("p-report").innerHTML = `
+  <div class="noprint" style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px"><button class="btn sm" onclick="window.print()">列印／另存 PDF</button></div>
+  <div class="cover"><div style="font-size:13px;opacity:.9">華南銀行・樂養老 AI 健康與財富規劃（概念示範）</div><h1>個人化健康與財富規劃報告</h1>
+    <div style="font-size:14px;margin-top:6px">${escH(c.name)}・${c.age} 歲・產出日期 ${today}・規劃狀態：${S.status === "passed" ? "方案通過驗證" : "未完全達標，待客戶決定"}</div></div>
+  ${sec(1, "客戶摘要與目標", `<div class="kv"><span>金融資產</span><b>${wan(H.liquidOf(c))}</b></div><div class="kv"><span>自住／其他不動產</span><b>${wan(c.finance.realEstateHome)}／${wan(c.finance.realEstateOther)}</b></div><div class="kv"><span>每月收入／生活費</span><b>${wan1(c.finance.monthlyIncome)}／${wan1(c.finance.monthlyLiving)}</b></div><div class="kv"><span>家庭</span><b>${c.family.spouse ? "配偶、" : ""}子女 ${c.family.children} 人・照顧人力${({ enough: "足夠", limited: "有限", none: "沒有" })[c.family.careCapacity]}</b></div><div class="kv"><span>目標</span><b>資產撐到規劃年限機率 ≥ ${pct(c.goals.successTarget)}、保留金融資產 ${wan(c.goals.legacyTarget)}、KYC ${H.RISK_LABEL[c.goals.riskTolerance]}</b></div>`)}
+  ${sec(2, "健康檢查報告分析", fields.length ? `<table class="tbl"><thead><tr><th>項目</th><th class="n">數值</th><th>日期</th><th>來源</th></tr></thead><tbody>${fields.map((x) => `<tr><td>${escH(x.label)}</td><td class="n">${x.value} ${escH(x.unit)}</td><td>${x.date || "—"}</td><td>${escH(x.source)}</td></tr>`).join("")}</tbody></table>` : "<p>沒有健檢數值。</p>")}
+  ${sec(3, "健康存摺及醫療歷史摘要", `<p>${hp.medicalHistory.length ? hp.medicalHistory.map((d) => `${escH(d.label)}（${escH(d.source)}${d.date ? "，" + d.date : ""}）`).join("；") : "無就醫病史紀錄。"}${hp.medications.length ? "　用藥：" + hp.medications.map((m) => escH(m.name)).join("、") : ""}${hp.cancerScreening.length ? "　癌篩：" + hp.cancerScreening.map((m) => escH(m.type + " " + m.result)).join("、") : ""}</p><p class="note">健康存摺資料為模擬格式、虛構資料，未介接健保署。</p>`)}
+  ${sec(4, "健康風險因子及長者功能評估", `<table class="tbl"><thead><tr><th>領域</th><th>規劃優先度</th><th>依據</th></tr></thead><tbody>${S.risks.map((r) => `<tr><td>${escH(r.riskCategory)}</td><td><span class="pri ${r.planningPriority}">${PRI[r.planningPriority]}</span></td><td>${escH(r.riskFactors.join("、") || "—")}</td></tr>`).join("")}</tbody></table><p>ICOPE：${Object.entries(H.ICOPE).map(([k, l]) => `${l} ${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}`).join("、")}</p>`)}
+  ${sec(5, "未來人生情境分析", S.scenarioSet.scenarios.map((s) => `<p><b>${scName(s.scenarioId)}</b>：${escH(s.reason)}。${escH(s.planningAssumptions.join("；"))}</p>`).join(""))}
+  ${sec(6, "醫療、長照及生活支出估算", `<div style="overflow-x:auto">${scImpact(S)}</div><p class="note">費用假設：${H.COSTS.filter((x) => x.isAssumption).slice(0, 6).map((x) => `${x.name} ${x.baseEstimate.toLocaleString()} ${x.unit}`).join("；")}…（示範假設）；長照給付依衛福部給付標準，需照管專員核定，主試算不扣除。</p>`)}
+  ${sec(7, "各情境的財務現金流", cashChart(f.cashflow))}
+  ${sec(8, "資產耗盡與蒙地卡羅分析", `${fanChart(f.mc, c.goals.legacyTarget, f.cashflow)}<p>規劃情境 ${scName(f.scenarioId)}：撐到 ${f.cashflow.horizonAge} 歲機率 <b>${pct(f.mc.successProb)}</b>，期末中位數 <b>${wan(f.mc.p50End)}</b>，10% 悲觀情況 ${wan(f.mc.p10End)}${f.mc.medianDepletionAge ? `，失敗路徑中位耗盡年齡 ${f.mc.medianDepletionAge} 歲` : ""}。</p>`)}
+  ${sec(9, "保險保障缺口及商品候選方案", S.insurance ? `<p>${S.insGap.gaps.map((g) => `${g.need}：${g.gapMonthly != null ? `每月缺 ${wan1(g.gapMonthly)}（${g.years} 年）` : `一次缺 ${wan(g.gapLump)}`}`).join("；")}</p><p>${S.insurance.candidates.map((k) => `${escH(k.product.name)}：${k.eligible ? "可評估投保" : "不建議（" + escH(k.reasons.join("、")) + "）"}`).join("；")}</p>` : "<p>情境沒有照護或重大疾病支出，未做保險缺口分析。</p>")}
+  ${sec(10, "基金配置及投資策略", `<p>${escH(S.alloc.label)}。預期報酬 ${(S.alloc.mu * 100).toFixed(1)}%、波動 ${(S.alloc.sd * 100).toFixed(1)}%。</p><p>${[...S.funds.income, ...S.funds.growth].map((x) => `${escH(x.name)} ${wan(x.amount)}`).join("；")}</p>`)}
+  ${sec(11, "資產提領與緊急準備金", `<p>現金準備 ${wan(S.alloc.amounts.cash)}（需求 ${wan(f.liquidity.requirement)}）；${f.cashflow.rows.find((r) => r.net < 0) ? `${f.cashflow.rows.find((r) => r.net < 0).age} 歲起每年需從資產提領，最大年度缺口 ${wan(f.liquidity.maxAnnualShortfall)}。` : "收入足以支應支出。"}${S.extras.homeEquity ? ` 另以安養房貸每月補 ${wan1(S.homeEquity.monthly)}、${S.homeEquity.years} 年。` : ""}</p>`)}
+  ${sec(12, "安養信託與失能前規劃", S.trust ? `<p>安養信託本金 ${wan(S.trust.trustTotal)}，每月撥付 ${wan1(S.trust.careMonthly)} × ${S.trust.careYears} 年，撐滿機率 ${pct(S.trust.successProb)}。${escH(S.trust.urgency)}。${escH(S.trust.contractTrigger)}。</p>` : "<p>未觸發失能後財產管理需求情境；可視意願於健康時簽預開型安養信託。</p>")}
+  ${sec(13, "財富傳承及遺產安排", `<p>目前估遺產稅 ${wan(S.estate.estateTaxNow)}；規劃情境期末淨資產 ${wan(S.estate.projectedEndEstate)}；繳稅流動性${S.estate.liquidityForTax ? "足夠" : "不足"}。${escH(S.estate.pending.join("；"))}。</p>`)}
+  ${sec(14, "金融方案的整合驗證與比較", `<table class="tbl"><thead><tr><th>輪次</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th>結果</th></tr></thead><tbody>${S.iterations.map((it) => `<tr><td>第 ${it.iteration} 輪</td><td class="n">${pct(it.mc.successProb)}</td><td class="n">${wan(it.mc.p50End)}</td><td>${it.validation.passed ? '<span class="ok">通過</span>' : `<span class="bad">未通過：${it.validation.checks.filter((x) => !x.ok).map((x) => escH(x.label)).join("；")}</span>`}</td></tr>`).join("")}</tbody></table>`)}
+  ${sec(15, "優先執行事項、待確認資料及專業轉介", `<ol>${adviceList(S).map((x) => `<li>${escH(x)}</li>`).join("")}</ol>${S.completeness.requests.length ? `<p><b>待確認資料：</b>${escH(S.completeness.requests.join("；"))}</p>` : ""}<p><b>專業轉介：</b>醫師（健康數值解讀、意思能力評估）、律師（意定監護、遺囑）、會計師（遺產稅）。</p>`)}
+  <p class="note" style="margin-top:20px">本報告所有數字取自系統工具實際輸出（執行紀錄 ${S.log.filter((l) => l.tool).length} 次工具呼叫）。健康風險為規劃優先度，不是疾病機率或醫療診斷；費用多為示範假設；未經臨床、政府或金融法遵驗證。所有金融交易、投保與信託契約均需人工審核。客戶資料為虛構。</p>`;
+};
+
+route();
 </script>
 </body>
 </html>

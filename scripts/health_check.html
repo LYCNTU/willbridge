@@ -1,0 +1,86 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WillBridge V2 health engine checks</title>
+<style>body{font:13px/1.5 monospace;margin:16px}.ok{color:#0a7}.bad{color:#c00;font-weight:bold}pre{white-space:pre-wrap}</style>
+<h3>WillBridge V2 — 健康驅動規劃引擎驗收測試（在瀏覽器執行：python -m http.server 後開 /scripts/health_check.html）</h3>
+<div id="out"></div>
+<script src="../public/engine.js"></script>
+<script src="../public/products.js"></script>
+<script src="../public/care.js"></script>
+<script src="../public/health.js"></script>
+<script src="../public/demo_clients.js"></script>
+<script>
+const H = WBHealth, out = document.getElementById("out"), results = [];
+const line = (t, cls) => { const d = document.createElement("div"); d.className = cls || ""; d.textContent = t; out.appendChild(d); };
+function check(id, cond, msg) { results.push({ id, ok: !!cond, msg }); line(`${cond ? "PASS" : "FAIL"} ${id} ${msg}`, cond ? "ok" : "bad"); }
+const fetcher = (u) => fetch("../public/" + u).then((r) => r.text());
+const clone = (x) => JSON.parse(JSON.stringify(x));
+async function run(key, mutate) {
+  const d = WBDemos.DEMOS[key]; const docs = await WBDemos.loadDocs(d, fetcher);
+  const input = { client: clone(d.client), docs, icope: d.icope, manual: [] };
+  if (mutate) mutate(input);
+  return H.runAgent(input);
+}
+const summ = (S) => ({ status: S.status, scenarios: S.scenarioSet && S.scenarioSet.selected.join(""), planSc: S.final && S.final.scenarioId,
+  needPV: S.final && Math.round(S.final.cashflow.totalNeedPV / 1e4), endLiquid: S.final && Math.round(S.final.cashflow.endLiquid / 1e4),
+  success: S.final && S.final.mc.successProb, cash: S.alloc && Math.round(S.alloc.amounts.cash / 1e4), growthW: S.alloc && +S.alloc.weights.growth.toFixed(2),
+  trust: S.trust ? Math.round(S.trust.trustTotal / 1e4) : 0, actions: (S.actions || []).join(","), iters: S.iterations && S.iterations.length,
+  tools: S.log.filter((l) => l.tool).map((l) => l.tool).join(">") });
+(async () => {
+  try {
+    // ---- Parser
+    const tB = await fetcher("samples/health_report_B.txt");
+    const pB = H.parseHealthText(tB, "B");
+    const g = (k) => (pB.records.find((r) => r.key === k) || {}).value;
+    check("AC01", g("fastingGlucose") === 118 && g("ldl") === 165 && g("hba1c") === 6.2 && g("systolicBP") === 148 && g("diastolicBP") === 92 && g("bmi") === 28.4 && g("egfr") === 72 && g("hdl") === 38 && g("alt") === 46 && g("ast") === 34 && g("urineProtein") === 0,
+      `健檢文字解析：${pB.records.map((r) => r.key + "=" + r.value).join(", ")}`);
+    check("AC01b", pB.records.every((r) => r.date === "2026-10-02" && r.excerpt), "每筆數值都有檢查日期與原文摘錄");
+    const jB = H.parseNhiJson(JSON.parse(await fetcher("samples/mhb_B.json")));
+    const ldlMmol = jB.records.find((r) => r.key === "ldl");
+    check("AC02", jB.records.length >= 5 && ldlMmol && ldlMmol.value === 151 && ldlMmol.status === "converted", `健康存摺 JSON：${jB.records.length} 筆，LDL 3.9 mmol/L → ${ldlMmol && ldlMmol.value} mg/dL`);
+    const xC = H.parseNhiXml(await fetcher("samples/mhb_C.xml"));
+    check("AC02b", xC.diagnoses.some((d) => d.code === "mci") && xC.diagnoses.some((d) => d.code === "osteoarthritis") && xC.icope.cognition === "concern", `健康存摺 XML：病史 ${xC.diagnoses.map((d) => d.code).join(",")}；ICOPE 認知 ${xC.icope.cognition}`);
+    const bad = H.parseHealthDocuments([{ name: "empty.txt", kind: "text", content: "這是一份沒有檢驗數值的文件" }, { name: "broken.json", kind: "json", content: "{oops" }]);
+    check("AC17", bad.failed.length === 2 && bad.parsedCount === 0, `無法解析時明確失敗：${bad.failed.map((f) => f.error).join(" | ")}`);
+    const conflict = H.buildHealthProfile({ person: { age: 65, sex: "M" }, parsed: [pB], manual: [{ key: "ldl", value: "" }] });
+    check("PROF", conflict.fields.ldl.value === 165 && conflict.fields.fastingGlucose.source === "B" && conflict.fields.hba1c, "HealthProfile 保留來源");
+    const p2 = H.buildHealthProfile({ person: { age: 65, sex: "M" }, parsed: [pB, jB] });
+    check("TREND", p2.fields.fastingGlucose.trend && p2.fields.fastingGlucose.trend.delta === 9, `血糖趨勢 109 → 118（${JSON.stringify(p2.fields.fastingGlucose.trend)}）`);
+
+    // ---- Agent runs
+    const A = await run("A"), B = await run("B"), C = await run("C");
+    for (const [k, S] of [["A", A], ["B", B], ["C", C]]) line(`${k}: ${JSON.stringify(summ(S))}`);
+    window.__S = { A, B, C };
+    check("AC04", B.risks.find((r) => r.riskId === "R-META").evidence.some((e) => e.value === 118), "風險引擎讀取解析後的血糖 118");
+    check("AC05", A.scenarioSet.selected.join("") === "AF" && B.scenarioSet.selected.includes("B") && B.scenarioSet.selected.includes("C") && C.scenarioSet.selected.includes("E") && C.scenarioSet.selected.includes("D"),
+      `情境：A=${A.scenarioSet.selected} B=${B.scenarioSet.selected} C=${C.scenarioSet.selected}`);
+    const cB = B.costs.find((c) => c.scenarioId === "B"), cCE = C.costs.find((c) => c.scenarioId === "E");
+    check("AC06", cB.recurringMedicalCost > A.costs[0].recurringMedicalCost && cCE.longTermCareCost > 0 && cCE.familyCareCost > 0, `B 每月醫療 ${cB.recurringMedicalCost} vs A ${A.costs[0].recurringMedicalCost}；C 照護 ${cCE.longTermCareCost}+看護 ${cCE.familyCareCost}`);
+    const fA = A.cashflows.find((c) => c.scenarioId === "A"), fBB = B.cashflows.find((c) => c.scenarioId === "B");
+    check("AC07", fBB.totalNeed > fA.totalNeed && C.final.cashflow.totalNeedPV > A.final.cashflow.totalNeedPV, `現金流總需求 A ${Math.round(fA.totalNeed / 1e4)} 萬 < B ${Math.round(fBB.totalNeed / 1e4)} 萬；規劃情境 PV A ${Math.round(A.final.cashflow.totalNeedPV / 1e4)} / C ${Math.round(C.final.cashflow.totalNeedPV / 1e4)}`);
+    check("AC08", A.alloc.amounts.cash !== C.alloc.amounts.cash || A.alloc.amounts.income !== C.alloc.amounts.income, `配置依現金流不同：A 現金 ${Math.round(A.alloc.amounts.cash / 1e4)} 萬 / C ${Math.round(C.alloc.amounts.cash / 1e4)} 萬`);
+    check("AC09", A.completeness.requests.length >= 0 && (await run("A", (i) => { i.docs = []; i.icope = {}; })).completeness.requests.some((r) => /沒有任何健康數據/.test(r)), "沒有健康資料時 Agent 提出補充需求");
+    const toolsA = new Set(A.log.filter((l) => l.tool).map((l) => l.tool)), toolsC = new Set(C.log.filter((l) => l.tool).map((l) => l.tool));
+    check("AC10", !toolsA.has("planTrust") && toolsC.has("planTrust") && !toolsA.has("evaluateHomeEquity") && toolsC.has("evaluateHomeEquity") && A.insurance.candidates.some((c) => c.eligible && c.product.simulated) && !C.insurance.candidates.some((c) => c.eligible && c.product.simulated), `依中間結果選不同工具：A 不需信託／房產，C 需要；A 可投保長照險、C 不建議（A ${toolsA.size} 種、C ${toolsC.size} 種工具）`);
+    const anyReplan = [A, B, C].some((S) => S.iterations.length > 1);
+    check("AC11", anyReplan, `重新規劃：A ${A.iterations.length} 輪、B ${B.iterations.length} 輪、C ${C.iterations.length} 輪；動作 C=${C.actions}`);
+    check("AC12", new Set([A, B, C].map((S) => Math.round(S.final.cashflow.totalNeedPV))).size === 3 && !!C.trust && !A.trust, "三組相同財務、不同健康 → 需求、配置、信託都不同");
+    const B2 = await run("B", (i) => { i.manual = [{ key: "fastingGlucose", value: 140 }]; });
+    check("AC13", B2.risks.find((r) => r.riskId === "R-META").planningPriority === "high" && B2.final.cashflow.totalNeedPV > B.final.cashflow.totalNeedPV && B2.costs.find((c) => c.scenarioId === "B").recurringMedicalCost > cB.recurringMedicalCost,
+      `修改血糖 118→140：代謝風險 ${B.risks.find((r) => r.riskId === "R-META").planningPriority}→${B2.risks.find((r) => r.riskId === "R-META").planningPriority}；規劃 PV ${Math.round(B.final.cashflow.totalNeedPV / 1e4)}→${Math.round(B2.final.cashflow.totalNeedPV / 1e4)} 萬`);
+    const B3 = await run("B", (i) => { i.client.name = "改名測試"; i.client.id = "X"; });
+    check("AC14", JSON.stringify(summ(B3)) === JSON.stringify(summ(B)), "改名字（與財務無關）不改變結果");
+    const C2 = await run("C", (i) => { i.costOpts = { costOverrides: { live_in_caregiver: 45000 } }; });
+    check("AC13b", C2.final.cashflow.totalNeedPV > C.final.cashflow.totalNeedPV, `修改照護假設（看護 3.2→4.5 萬）：PV ${Math.round(C.final.cashflow.totalNeedPV / 1e4)}→${Math.round(C2.final.cashflow.totalNeedPV / 1e4)} 萬`);
+    check("AC16", [A, B, C].every((S) => S.log.filter((l) => l.tool).every((l) => H.TOOLS[l.tool] && l.ok && typeof l.ms === "number")), "執行紀錄每一步都對應真實工具呼叫");
+    check("AC20", [A, B, C].every((S) => S.recommendations.every((r) => r.trace && r.trace.length)), "每項建議都可追溯到風險／情境／缺口");
+    check("INS", C.insurance && C.insurance.candidates.filter((c) => c.product.simulated).every((c) => !c.eligible), "C 有認知障礙紀錄 → 模擬長照險／重疾險不建議投保");
+    check("KYC", [A, B, C].every((S) => S.alloc.riskTolerance === 3 || S.alloc.weights.growth <= 0.45 + 1e-9), "健康不改變風險承受度：成長型上限都依 KYC 3");
+    // AC18 regression on old engine
+    const old = WB.plan({ id: "x", assets: [{ id: "a", name: "存款", kind: "deposit", market_value: 5e7, taxable_value: 5e7 }], liabilities: 0, family: { spouse: true, children: 2 }, policies: [], gifts: [], wishes: { monthly_care_budget: 2e5 } }, {}, { sims: 200 }, "healthy");
+    check("AC18", old.trust_total > 0 && old.simulation.success_prob >= 0, "既有 engine.plan 仍可用");
+  } catch (e) { line("ERROR " + e.stack, "bad"); results.push({ id: "ERR", ok: false, msg: e.message }); }
+  window.__results = results;
+  line(`== ${results.filter((r) => r.ok).length}/${results.length} passed`, results.every((r) => r.ok) ? "ok" : "bad");
+})();
+</script>

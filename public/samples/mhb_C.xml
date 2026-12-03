@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 虛構示範資料。模擬「健康存摺」匯出內容的自訂 XML 格式，不是健保署官方格式，也未介接健保署。 -->
+<MHB format="WB-MHB-DEMO-1">
+  <person age="65" sex="M"/>
+  <lab item="空腹血糖" value="96" unit="mg/dL" date="2025-09-20"/>
+  <lab item="血壓" value="130/82" unit="mmHg" date="2025-09-20"/>
+  <visit date="2026-06-15" icd10="G31.84" name="輕度認知障礙"/>
+  <visit date="2026-08-02" icd10="M17.0" name="雙側膝關節退化性關節炎"/>
+  <visit date="2026-08-20" icd10="W19" name="跌倒"/>
+  <medication date="2026-08-02" name="Acetaminophen 500mg" days="14"/>
+  <icope cognition="concern" mobility="concern" nutrition="normal" vision="normal" hearing="normal" mood="normal"/>
+</MHB>

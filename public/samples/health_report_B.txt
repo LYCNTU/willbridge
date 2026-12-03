@@ -1,0 +1,23 @@
+【成人健康檢查報告】（虛構示範資料，非真實個人資料）
+受檢者：示範客戶 B　性別：男　年齡：65
+檢查日期：2026/10/02　檢查單位：示範健檢中心
+
+身高 170 cm　體重 82 kg
+BMI 28.4
+腰圍 97 cm
+血壓 148/92 mmHg
+空腹血糖 (FPG) 118 mg/dL
+糖化血色素 HbA1c 6.2 %
+總膽固醇 Total Cholesterol 236 mg/dL
+低密度脂蛋白膽固醇 LDL-C 165 mg/dL
+高密度脂蛋白膽固醇 HDL-C 38 mg/dL
+三酸甘油酯 TG 210 mg/dL
+肌酸酐 Creatinine 1.1 mg/dL
+腎絲球過濾率 eGFR 72
+尿蛋白：陰性
+GOT (AST) 34 U/L
+GPT (ALT) 46 U/L
+尿酸 Uric Acid 7.6 mg/dL
+吸菸：已戒　運動：很少
+病史：無
+家族史：中風
