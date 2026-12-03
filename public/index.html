@@ -32,6 +32,8 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.25; margin: 0; text-wrap:
 [hidden] { display: none !important; }
 .sr { position: absolute; left: -9999px; }
 
+.hnlink { display:inline-block; background:#d8001a; color:#fff; border-radius:999px; padding:7px 14px; font-size:14px; font-weight:700; text-decoration:none; margin-left:4px; }
+.hnlink:hover { background:#b00016; }
 header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 14px max(4vw, 16px); background: var(--paper); border-bottom: 1px solid var(--line); }
 .brand { all: unset; cursor: pointer; font-family: var(--serif); font-weight: 700; font-size: 1.3rem; }
@@ -345,6 +347,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
   <div class="switch" role="group" aria-label="切換版本">
     <button type="button" data-go="elder" aria-pressed="false">長輩與家人版</button>
     <button type="button" data-go="staff" aria-pressed="false">顧問工作台</button>
+    <a href="huanan.html" class="hnlink">🏦 華南銀行版（新）</a>
   </div>
 </header>
 
