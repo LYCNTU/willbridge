@@ -359,8 +359,8 @@ svg text{font-family:inherit}
           </div>
 
           <div class="runbar noprint">
-            <button class="btn lg" id="run">啟動 AI 全生命週期財富規劃 →</button>
-            <span id="runMsg" style="font-size:13px;color:var(--mute)">AI 會依序：解析健康資料 → 風險 → 情境 → 費用 → 現金流 → 模擬 → 配置 → 驗證（不達標自動重新規劃）→ 報告</span>
+            <button class="btn lg" id="run">啟動 AI Agent 規劃（Amazon Bedrock）→</button> <button class="btn ghost sm" id="runRule" title="不呼叫雲端 AI，用規則式 Orchestrator 跑同一組工具">離線規則式</button>
+            <span id="runMsg" style="font-size:13px;color:var(--mute)">AI 透過工具自主決定：解析健檢 PDF／健康存摺 → 風險 → 情境 → 費用 → 現金流 → 模擬 → 配置 → 華南商品媒合 → 驗證（不達標自己重新規劃）→ 報告。約需 1–3 分鐘；AI 只會收到去識別化的示範資料。</span>
           </div>
         </div>
 
@@ -374,7 +374,9 @@ svg text{font-family:inherit}
           <div class="card">
             <h3 style="font-size:15px">範例檔下載（測試上傳用）</h3>
             <div style="font-size:13px;line-height:2">
-              <a class="bad" href="samples/health_report_B.txt" download>健檢報告 B（TXT）</a><br>
+              <a class="bad" href="samples/health_report_A.pdf" download>健檢報告 A（PDF）</a><br>
+              <a class="bad" href="samples/health_report_B.pdf" download>健檢報告 B（PDF）</a><br>
+              <a class="bad" href="samples/health_report_C.pdf" download>健檢報告 C（PDF）</a><br>
               <a class="bad" href="samples/mhb_B.json" download>健康存摺 B（JSON）</a><br>
               <a class="bad" href="samples/mhb_C.xml" download>健康存摺 C（XML）</a>
             </div>
@@ -404,8 +406,10 @@ svg text{font-family:inherit}
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="care.js"></script>
-<script src="health.js"></script>
-<script src="demo_clients.js"></script>
+<script src="health.js?v=3a"></script>
+<script src="catalog.js?v=3a"></script>
+<script src="runtime.js?v=3a"></script>
+<script src="demo_clients.js?v=3a"></script>
 <script>
 "use strict";
 const H = window.WBHealth, D = window.WBDemos;
@@ -429,11 +433,12 @@ function route() {
 }
 window.addEventListener("hashchange", route);
 function showTab(t) {
-  if (t !== "input" && !STATE.result) t = "input";
+  const ready = STATE.run && !STATE.stale;
+  if (t !== "input" && !(ready && (t === "agent" || STATE.result))) t = "input";
   STATE.tab = t;
-  document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.t === t); b.disabled = b.dataset.t !== "input" && !STATE.result; });
+  document.querySelectorAll("#tabs button").forEach((b) => { b.classList.toggle("on", b.dataset.t === t); b.disabled = b.dataset.t !== "input" && !(ready && (b.dataset.t === "agent" || (STATE.result && STATE.result.final && STATE.result.final.mc))); });
   document.querySelectorAll(".page").forEach((p) => p.classList.toggle("hide", p.id !== "p-" + t));
-  if (STATE.result && t !== "input") RENDER[t]();
+  if (ready && t !== "input") RENDER[t]();
 }
 $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b && !b.disabled) location.hash = "#plan/" + b.dataset.t; });
 
@@ -464,8 +469,9 @@ function renderDocs() {
   $("docList").innerHTML = STATE.docs.length ? STATE.docs.map((d, i) => {
     const p = d.preview;
     const st = !p ? "" : p.error ? `<span class="bad">✕ ${escH(p.error)}</span>` : `<span class="ok">✓ 辨識 ${p.records.length} 筆數值、${p.diagnoses.length} 筆病史</span>${p.warnings.length ? ` <span class="warn">（${p.warnings.length} 項待確認）</span>` : ""}`;
-    return `<div class="d"><div><b>${escH(d.name)}</b> <span class="chip">${d.kind === "text" ? "健檢報告" : "健康存摺 " + d.kind.toUpperCase() + "（模擬格式）"}</span><br>${st}</div><button class="x" data-rm="${i}" aria-label="移除">✕</button></div>`;
+    return `<div class="d"><div><b>${escH(d.name)}</b> <span class="chip">${d.kind === "pdf" ? "健檢報告 PDF" : d.kind === "text" ? "健檢報告" : "健康存摺 " + d.kind.toUpperCase() + "（模擬格式）"}</span><br>${st}</div><button class="x" data-rm="${i}" aria-label="移除">✕</button></div>`;
   }).join("") : `<p class="note" style="margin:0">尚未加入健康文件。</p>`;
+  if (typeof markStale === "function" && STATE.run) markStale();
 }
 function addDoc(d) {
   const one = H.parseHealthDocuments([d]).documents[0];
@@ -486,18 +492,24 @@ async function pdfText(file) {
   }
   return text;
 }
+// 檔案類型與大小檢查（只接受文字型 PDF／TXT／CSV 與模擬健康存摺 JSON／XML）
+const rejectFile = (f, why) => { STATE.docs.push({ name: f.name, kind: "text", content: "", preview: { records: [], diagnoses: [], warnings: [], error: why } }); renderDocs(); };
 $("f_rep").addEventListener("change", async (e) => {
   for (const f of e.target.files) {
-    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") {
-      try { addDoc({ name: f.name, kind: "text", content: await pdfText(f) }); }
-      catch (err) { STATE.docs.push({ name: f.name, kind: "text", content: "", preview: { records: [], diagnoses: [], warnings: [], error: "PDF 解析元件載入或讀取失敗（掃描型 PDF 需 OCR，目前未啟用）；請改上傳文字檔或手動輸入" } }); renderDocs(); }
+    if (!/\.(pdf|txt|csv)$/i.test(f.name)) { rejectFile(f, "不支援的檔案類型（只接受 PDF、TXT、CSV）"); continue; }
+    if (f.size > 5 * 1024 * 1024) { rejectFile(f, "檔案超過 5 MB"); continue; }
+    if (/\.pdf$/i.test(f.name)) {
+      try { addDoc({ name: f.name, kind: "pdf", content: await pdfText(f) }); }
+      catch (err) { STATE.docs.push({ name: f.name, kind: "pdf", content: "", preview: { records: [], diagnoses: [], warnings: [], error: "PDF 解析元件載入或讀取失敗（掃描型 PDF 需 OCR，目前未啟用）；請改上傳文字檔或手動輸入" } }); renderDocs(); }
     } else addDoc({ name: f.name, kind: "text", content: await f.text() });
   }
   e.target.value = "";
 });
 $("f_nhi").addEventListener("change", async (e) => {
   const f = e.target.files[0]; if (!f) return;
-  addDoc({ name: f.name, kind: /\.xml$/i.test(f.name) ? "xml" : "json", content: await f.text() });
+  if (!/\.(json|xml)$/i.test(f.name)) rejectFile(f, "健康存摺只接受 JSON 或 XML");
+  else if (f.size > 2 * 1024 * 1024) rejectFile(f, "檔案超過 2 MB");
+  else addDoc({ name: f.name, kind: /\.xml$/i.test(f.name) ? "xml" : "json", content: await f.text() });
   e.target.value = "";
 });
 function openAuth() {
@@ -533,14 +545,14 @@ async function loadDemo(k) {
   document.querySelectorAll("[data-dx]").forEach((x) => (x.checked = false));
   setV("i_smoke", "unknown"); setV("i_ex", "unknown"); setV("i_fam", "");
   STATE.docs = []; renderDocs();
-  for (const doc of await D.loadDocs(d)) addDoc(doc);
+  for (const doc of await D.loadDocs(d, null, pdfText)) addDoc(doc);
   STATE.demo = k;
   $("runMsg").textContent = `已載入 ${d.label}（${STATE.docs.length} 份健康文件）。可以修改任何欄位後再啟動。`;
 }
 $("demoList").addEventListener("click", async (e) => {
   const a = e.target.closest("[data-demo]"), b = e.target.closest("[data-demorun]");
   if (a) await loadDemo(a.dataset.demo);
-  if (b) { await loadDemo(b.dataset.demorun); runPlan(); }
+  if (b) { await loadDemo(b.dataset.demorun); runPlan("ai"); }
 });
 
 function readInput() {
@@ -560,20 +572,98 @@ function readInput() {
   const lifestyle = { smokingStatus: $("i_smoke").value, exerciseStatus: $("i_ex").value };
   return { client, docs: STATE.docs.filter((d) => d.content).map(({ name, kind, content }) => ({ name, kind, content })), manual, icope, diagnoses, lifestyle, familyHistory: $("i_fam").value ? [$("i_fam").value] : [] };
 }
-function runPlan() {
-  const input = readInput();
-  $("runMsg").textContent = "AI 規劃中…";
-  setTimeout(() => {
-    try {
-      const S = H.runAgent(input);
-      STATE.result = S; STATE.input = input; STATE.wsc = null;
-      if (S.status === "blocked") { $("runMsg").innerHTML = `<span class="bad">缺少必要資料：${escH(S.completeness.blocking.join("、"))}</span>`; STATE.result = null; return; }
-      $("runMsg").innerHTML = `<span class="ok">完成：呼叫 ${S.log.filter((l) => l.tool).length} 次工具、${S.iterations.length} 輪規劃。</span>`;
-      location.hash = "#plan/health"; if (STATE.tab === "health") showTab("health");
-    } catch (e) { $("runMsg").innerHTML = `<span class="bad">分析失敗：${escH(e.message)}（未產生結果）</span>`; }
-  }, 30);
+/* ---------------- V3：AI Agent 執行（Bedrock tool use，工具在瀏覽器實際執行） ---------------- */
+const RT = window.WBRuntime, CATL = window.WBCatalog;
+let CATALOG = null;
+async function ensureCatalog() {
+  if (!CATALOG) CATALOG = await CATL.load((u) => fetch(u).then((r) => { if (!r.ok) throw new Error("商品資料庫載入失敗（" + r.status + "）"); return r.text(); }));
+  return CATALOG;
 }
-$("run").addEventListener("click", runPlan);
+const AI = { status: null };
+async function aiStatus() {
+  try { const r = await fetch("api/plan", { cache: "no-store" }); AI.status = r.ok ? await r.json() : { online: false, error: "HTTP " + r.status }; }
+  catch (e) { AI.status = { online: false, error: "無法連線 /api/plan（本機靜態伺服器沒有後端）" }; }
+  return AI.status;
+}
+async function postPlan(body) {
+  const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 70000);
+  try {
+    const r = await fetch("api/plan", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body), signal: ctl.signal });
+    let j = {}; try { j = await r.json(); } catch (e) { /* 非 JSON */ }
+    if (!r.ok) throw new Error(j.error || "HTTP " + r.status);
+    return j;
+  } catch (e) { throw new Error(e.name === "AbortError" ? "Bedrock 回應逾時（70 秒）" : e.message); }
+  finally { clearTimeout(tm); }
+}
+const MODE_LABEL = { ai: "AI Agent（Amazon Bedrock Tool Use）", rule: "規則式 Orchestrator（離線模式，非 AI）", "rule-fallback": "規則式備援（Bedrock 失敗後改用，非 AI）" };
+const STATUS_LABEL = { pending: "等待中", running: "執行中", needs_input: "需要補資料", partial: "未完成（可繼續）", completed: "完成", failed: "失敗" };
+function saveRun() {
+  try { const st = STATE.run; if (!st) return; const { catalog, ...rest } = st; sessionStorage.setItem("wb-run-v3", JSON.stringify(rest)); } catch (e) { /* 容量不足時略過 */ }
+}
+async function restoreRun() {
+  try {
+    const raw = sessionStorage.getItem("wb-run-v3"); if (!raw) return;
+    const st = JSON.parse(raw); st.catalog = await ensureCatalog();
+    STATE.run = st; STATE.input = st.input; STATE.result = RT.view(st);
+    $("runMsg").innerHTML = `已還原上次的執行（${escH(st.runId)}，${STATUS_LABEL[st.status] || st.status}）。`;
+    if (location.hash.startsWith("#plan")) route();
+  } catch (e) { sessionStorage.removeItem("wb-run-v3"); }
+}
+let lastDraw = 0;
+function onRunUpdate(st, ev) {
+  STATE.result = RT.view(st);
+  const t = Date.now();
+  if (ev && ev.phase !== "done" && t - lastDraw < 250) return;
+  lastDraw = t; saveRun();
+  if (STATE.tab === "agent") RENDER.agent(ev);
+}
+async function runPlan(mode) {
+  const input = readInput();
+  $("run").disabled = $("runRule").disabled = true;
+  $("runMsg").textContent = "載入華南商品資料庫…";
+  try { await ensureCatalog(); } catch (e) { $("runMsg").innerHTML = `<span class="bad">${escH(e.message)}</span>`; $("run").disabled = $("runRule").disabled = false; return; }
+  const st = RT.createRun(input, CATALOG, { mode: mode === "rule" ? "rule" : "ai" });
+  Object.assign(STATE, { run: st, input, result: null, stale: false, wsc: null, running: true });
+  st.status = "running";
+  location.hash = "#plan/agent"; showTab("agent");
+  try {
+    if (mode === "rule") RT.runRule(st);
+    else {
+      $("runMsg").textContent = "檢查雲端 AI…";
+      const s = await aiStatus();
+      if (s.online && s.mode === "real") await RT.runAI(st, { post: postPlan, onUpdate: onRunUpdate, maxTurns: 24 });
+      else { st.aiError = `雲端 AI 未上線：${s.error || "Bedrock 為 " + (s.mode || "未知") + " 模式"}`; st.status = "failed"; }
+      if (st.status === "failed") { st.aiErrorBeforeFallback = st.aiError; RT.runRule(st); }
+    }
+  } catch (e) { st.status = "failed"; st.aiError = (st.aiError ? st.aiError + "；" : "") + e.message; }
+  STATE.running = false; STATE.result = RT.view(st); saveRun();
+  $("run").disabled = $("runRule").disabled = false;
+  const n = st.log.length;
+  $("runMsg").innerHTML = st.status === "completed" ? `<span class="ok">完成（${escH(MODE_LABEL[st.mode])}）：${n} 次工具呼叫、${STATE.result ? STATE.result.validations.length : 0} 次驗證。</span>`
+    : st.status === "needs_input" ? `<span class="warn">AI 需要你補資料：${escH(st.ctx.questions.filter((q) => q.blocking).map((q) => q.q).join("；"))}</span>`
+    : `<span class="bad">${escH(STATUS_LABEL[st.status] || st.status)}：${escH(st.aiError || st.ruleError || "")}</span>`;
+  showTab(STATE.tab === "agent" ? "agent" : STATE.tab);
+}
+async function continueAI() {
+  const st = STATE.run; if (!st) return;
+  STATE.running = true; RENDER.agent();
+  await RT.runAI(st, { post: postPlan, onUpdate: onRunUpdate, maxTurns: st.turns + 12 });
+  STATE.running = false; STATE.result = RT.view(st); saveRun(); RENDER.agent();
+}
+$("run").addEventListener("click", () => runPlan("ai"));
+$("runRule").addEventListener("click", () => runPlan("rule"));
+// 輸入改變 → 先前結果失效
+function markStale() {
+  if (!STATE.run || STATE.running) return;
+  const stale = RT.isStale(STATE.run, readInput());
+  if (stale !== !!STATE.stale) {
+    STATE.stale = stale;
+    $("runMsg").innerHTML = stale ? `<span class="warn">⚠ 輸入已變更：先前的分析結果（${escH(STATE.run.runId)}）已失效，請重新執行。</span>` : "輸入與上次執行相同。";
+    document.querySelectorAll("#tabs button").forEach((b) => { b.disabled = b.dataset.t !== "input" && (!STATE.result || STATE.stale); });
+  }
+}
+$("p-input").addEventListener("input", markStale);
+$("p-input").addEventListener("change", markStale);
 
 /* ---------------- charts ---------------- */
 function cashChart(cf) {
@@ -611,72 +701,98 @@ const donut = (w) => `background:conic-gradient(#c9ced6 0 ${w.cash * 100}%,#0f7a
 /* ---------------- result pages ---------------- */
 const RENDER = {};
 const scName = (id) => `${id}｜${H.SC_NAME[id]}`;
-const trace = (arr) => (arr || []).map((t) => `<span class="chip ${/^R-/.test(t) ? "r" : /^[A-F]$/.test(t) ? "g" : ""}">${escH(/^[A-F]$/.test(t) ? "情境 " + t : t)}</span>`).join("");
+const isSc = (t) => /^[A-H]$/.test(t);
+const trace = (arr) => (arr || []).map((t) => `<span class="chip ${/^R-/.test(t) ? "r" : isSc(t) ? "g" : ""}">${escH(isSc(t) ? "情境 " + t : riskName(t))}</span>`).join("");
+function riskName(id) { const r = STATE.result && STATE.result.risks && STATE.result.risks.find((x) => x.riskId === id); return r ? `${r.riskCategory}` : id; }
+const ST_CLASS = { eligible_candidate: "ok", pending_verification: "warn", ineligible: "bad", unavailable: "bad" };
+const stBadge = (s) => `<span class="${ST_CLASS[s] || ""}" style="font-size:12px;font-weight:700">${escH(CATL.STATUS_LABEL[s] || s)}</span>`;
+const srcLink = (p) => p && p.sourceURL ? `<a href="${escH(p.sourceURL)}" target="_blank" rel="noopener">官方來源</a>（查詢 ${escH(p.sourceDate || "—")}）` : "來源未提供";
+const byTag = (by) => by === "ai" ? '<span class="chip g">AI</span>' : by === "rule" ? '<span class="chip">規則</span>' : "";
+function needResult(id) { if (STATE.result && STATE.result.final && STATE.result.final.mc) return false; $(id).innerHTML = `<div class="card"><p>這一頁需要完整的規劃結果（至少一次 validatePlan）。目前狀態：${escH(STATUS_LABEL[(STATE.run || {}).status] || "未執行")}。<a href="#plan/agent">看執行紀錄</a></p></div>`; return true; }
+
 function scImpact(S) {
+  const pi = S.final ? S.final.scenarioId : null;
   return `<table class="tbl"><thead><tr><th>情境</th><th>為什麼分析</th><th class="n">健康相關支出（今日幣值）</th><th class="n">照護</th><th class="n">總需求現值</th><th class="n">期末金融資產</th><th class="n">資產耗盡</th></tr></thead><tbody>
-  ${S.costs.map((c, i) => { const f = S.cashflows[i], w = S.scenarioSet.why.find((x) => x.scenarioId === c.scenarioId); return `<tr${i === S.planIndex ? ' style="background:var(--soft)"' : ""}><td><b>${scName(c.scenarioId)}</b>${i === S.planIndex ? ' <span class="pri high">規劃情境</span>' : ""}</td><td>${escH(w.reason)}</td><td class="n">${wan(c.totalHealthCostToday)}</td><td class="n">${c.careYears ? `${c.careYears} 年・每月 ${wan1(c.longTermCareCost + c.familyCareCost)}` : "—"}</td><td class="n">${wan(f.totalNeedPV)}</td><td class="n">${wan(f.endLiquid)}</td><td class="n">${f.depletedAge ? `<b class="bad">${f.depletedAge} 歲</b>` : "撐得住"}</td></tr>`; }).join("")}
-  </tbody></table><p class="note">以最終配置試算；${S.scenarioSet.skipped.map((s) => `未分析 ${scName(s.scenarioId)}：${s.reason}`).join("；")}</p>`;
+  ${S.costs.map((c, i) => { const f = S.cashflows[i], w = S.scenarioSet.why.find((x) => x.scenarioId === c.scenarioId) || {}; const on = c.scenarioId === pi; return `<tr${on ? ' style="background:var(--soft)"' : ""}><td><b>${scName(c.scenarioId)}</b>${on ? ' <span class="pri high">規劃情境</span>' : ""}</td><td>${escH(w.reason || "")}${w.byAI ? ' <span class="chip g">AI 加入</span>' : ""}</td><td class="n">${wan(c.totalHealthCostToday)}</td><td class="n">${c.careYears ? `${c.careYears} 年・每月 ${wan1(c.longTermCareCost + c.familyCareCost)}` : "—"}</td><td class="n">${f ? wan(f.totalNeedPV) : "—"}</td><td class="n">${f ? wan(f.endLiquid) : "—"}</td><td class="n">${!f ? "—" : f.depletedAge ? `<b class="bad">${f.depletedAge} 歲</b>` : "撐得住"}</td></tr>`; }).join("")}
+  </tbody></table><p class="note">以最後一次現金流試算的配置計算；${S.scenarioSet.skipped.map((s) => `未分析 ${scName(s.scenarioId)}：${escH(s.reason)}`).join("；")}</p>`;
 }
 RENDER.health = () => {
-  const S = STATE.result, hp = S.profile;
-  const rows = Object.entries(hp.fields).filter(([, f]) => f).map(([k, f]) => `<tr><td>${escH(f.label)}</td><td class="n"><b>${f.value}</b> ${escH(f.unit)}</td><td>${f.date || '<span class="warn">無日期</span>'}</td><td>${escH(f.source)}</td><td style="color:#777;font-size:12px">${escH(f.excerpt || "")}</td><td>${f.status === "conflict" || f.status === "out_of_range" || f.status === "unit_assumed" ? `<span class="warn">待確認</span>` : f.status === "converted" ? "已換算單位" : f.status === "derived" ? "推算" : f.status === "manual" ? "手動" : "解析"}</td><td>${f.trend ? `${f.trend.from}→${f.trend.to}（${f.trend.delta > 0 ? "+" : ""}${f.trend.delta}）` : ""}</td></tr>`).join("");
+  const S = STATE.result, hp = S && S.profile; if (!hp) return ($("p-health").innerHTML = `<div class="card"><p>尚未建立健康輪廓。</p></div>`);
+  const c = STATE.run.ctx, failed = [...((c.parsedReport || {}).failed || []), ...((c.parsedBank || {}).failed || [])];
+  const rows = Object.entries(hp.fields).filter(([, f]) => f).map(([k, f]) => `<tr><td>${escH(f.label)}</td><td class="n"><b>${f.value}</b> ${escH(f.unit)}</td><td>${f.date || '<span class="warn">無日期</span>'}</td><td>${escH(f.source)}</td><td style="color:#777;font-size:12px">${escH(f.excerpt || "")}</td><td>${["conflict", "out_of_range", "unit_assumed"].includes(f.status) ? `<span class="warn">待確認</span>` : f.status === "converted" ? "已換算單位" : f.status === "derived" ? "推算" : f.status === "manual" ? "手動" : "解析"}</td><td>${f.trend ? `${f.trend.from}→${f.trend.to}（${f.trend.delta > 0 ? "+" : ""}${f.trend.delta}）` : ""}</td></tr>`).join("");
   $("p-health").innerHTML = `
   <div class="card"><span class="ey">資料流</span><h3>健康資料怎麼進到財務規劃</h3>
-    <div class="flow"><span>健保健康存摺＋健檢報告＋ICOPE</span><i>→</i><span>HealthProfile</span><i>→</i><span>8 個風險領域</span><i>→</i><span>人生情境</span><i>→</i><span>醫療／長照費用</span><i>→</i><span>逐年現金流</span><i>→</i><span>模擬・配置・驗證</span><i>→</i><span>報告</span></div></div>
+    <div class="flow"><span>健康存摺（模擬）＋健檢 PDF＋ICOPE</span><i>→</i><span>HealthProfile</span><i>→</i><span>8 個風險領域</span><i>→</i><span>人生情境 A–H</span><i>→</i><span>醫療／長照費用</span><i>→</i><span>逐年現金流</span><i>→</i><span>模擬・配置・商品・驗證</span><i>→</i><span>報告</span></div></div>
   <div class="card star"><span class="ey">健保健康存摺・健檢來源</span><h3>資料來源</h3>
     <table class="tbl"><thead><tr><th>文件</th><th>來源</th><th class="n">數值</th><th class="n">病史</th><th>狀態</th></tr></thead><tbody>
     ${hp.sources.length ? hp.sources.map((s) => `<tr><td>${escH(s.name)}</td><td>${escH(s.source)}</td><td class="n">${s.records}</td><td class="n">${s.diagnoses}</td><td>${s.error ? `<span class="bad">${escH(s.error)}</span>` : s.warnings.length ? `<span class="warn">${escH(s.warnings.join("；"))}</span>` : '<span class="ok">✓</span>'}</td></tr>`).join("") : `<tr><td colspan="5" class="warn">沒有上傳健康文件，只使用手動輸入</td></tr>`}
-    ${S.parsed.failed.map((f) => `<tr><td>${escH(f.name)}</td><td colspan="4" class="bad">解析失敗：${escH(f.error)}（未納入分析）</td></tr>`).join("")}</tbody></table>
+    ${failed.map((f) => `<tr><td>${escH(f.name)}</td><td colspan="4" class="bad">解析失敗：${escH(f.error)}（未納入分析）</td></tr>`).join("")}</tbody></table>
     ${hp.medicalHistory.length ? `<p style="margin:10px 0 0;font-size:13.5px"><b>就醫病史：</b>${hp.medicalHistory.map((d) => `<span class="chip r">${escH(d.label)}${d.icd10 ? " " + d.icd10 : ""}（${escH(d.source)}）</span>`).join("")}</p>` : ""}
     ${hp.medications.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>用藥：</b>${hp.medications.map((m) => `<span class="chip">${escH(m.name)}</span>`).join("")}</p>` : ""}
     ${hp.cancerScreening.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>癌症篩檢：</b>${hp.cancerScreening.map((m) => `<span class="chip g">${escH(m.type)} ${escH(m.result)}</span>`).join("")}</p>` : ""}
     <p style="margin:6px 0 0;font-size:13.5px"><b>ICOPE：</b>${Object.entries(H.ICOPE).map(([k, l]) => `<span class="chip ${hp.icope[k] === "concern" ? "r" : hp.icope[k] === "normal" ? "g" : ""}">${l}：${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}</span>`).join("")}</p>
-  </div>
+    <p class="note">健康存摺 JSON／XML 為本專案自訂模擬格式，未連接健保署。</p></div>
   <div class="card"><h3>健康數值（HealthProfile）</h3><p class="lead">每個數值都保留來源、日期與原文摘錄；沒有資料的欄位留空，不自行填入正常值。</p>
     <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>項目</th><th class="n">數值</th><th>日期</th><th>來源</th><th>原文摘錄</th><th>狀態</th><th>趨勢</th></tr></thead><tbody>${rows || '<tr><td colspan="7">沒有健康數值</td></tr>'}</tbody></table></div>
     ${hp.confirmations.length ? `<p class="warn" style="font-size:13px;margin:8px 0 0">待確認：${escH(hp.confirmations.join("；"))}</p>` : ""}</div>
-  <div class="card"><h3>健康風險因子（規劃優先度）</h3><p class="lead">「高／中／低」是金融規劃的優先順序，不是疾病機率，也不是醫療診斷。</p>
+  ${S.risks ? `<div class="card"><h3>健康風險因子（規劃優先度）</h3><p class="lead">「高／中／低」是金融規劃的優先順序，不是疾病機率，也不是醫療診斷。</p>
     <div class="risks">${S.risks.map((r) => `<div class="risk"><h4><span>${escH(r.riskCategory)}</span><span class="pri ${r.planningPriority}">${PRI[r.planningPriority]}</span></h4>
       <div class="ev">${r.riskFactors.length ? escH(r.riskFactors.join("、")) : "—"}</div><div>${escH(r.explanation)}</div>
       ${r.evidence.length ? `<div style="margin-top:3px">${r.evidence.map((e) => `<span class="chip">${escH(e.item)} ${escH(e.value)}${e.unit ? " " + escH(e.unit) : ""}</span>`).join("")}</div>` : ""}
       ${r.missingInformation.length ? `<div class="warn" style="font-size:12px;margin-top:3px">建議補充：${escH(r.missingInformation.join("、"))}</div>` : ""}
-      <div class="lim">${escH(r.limitations)}</div></div>`).join("")}</div></div>
-  <div class="card star"><span class="ey">人生情境</span><h3>AI 選擇的人生情境與財務影響</h3>
-    <p class="lead">情境發生時間是規劃假設、不是預測；每個情境都寫明是被哪個健康風險觸發的。</p>
+      <div class="lim">${escH(r.limitations)}</div></div>`).join("")}</div></div>` : ""}
+  ${S.scenarioSet ? `<div class="card star"><span class="ey">人生情境</span><h3>Agent 選擇的人生情境與財務影響</h3>
+    <p class="lead">情境發生時間是規劃假設、不是預測；每個情境都寫明是被哪個健康風險觸發的。${S.scenarioSet.aiAdjustments && S.scenarioSet.aiAdjustments.length ? `<br><b>AI 調整：</b>${escH(S.scenarioSet.aiAdjustments.join("、"))}（理由：${escH(S.scenarioSet.aiReason || "")}）` : ""}</p>
     ${S.scenarioSet.scenarios.map((s) => `<div class="kv" style="display:block"><b>${scName(s.scenarioId)}</b> ${trace(s.triggeringRiskFactors)}<br><span style="font-size:12.5px;color:#555">${escH(s.planningAssumptions.join("；"))}</span></div>`).join("")}
-    <div style="overflow-x:auto;margin-top:10px">${scImpact(S)}</div>
-    <div style="margin-top:12px;text-align:right" class="noprint"><a class="btn" href="#plan/agent">看 AI 怎麼規劃 →</a></div></div>`;
+    ${S.costs.length ? `<div style="overflow-x:auto;margin-top:10px">${scImpact(S)}</div>` : ""}
+    <div style="margin-top:12px;text-align:right" class="noprint"><a class="btn" href="#plan/agent">看 AI 怎麼規劃 →</a></div></div>` : ""}`;
 };
-RENDER.agent = () => {
-  const S = STATE.result;
-  const st = { passed: "方案通過驗證", unmet: "未完全達標（需客戶決定）", blocked: "資料不足" }[S.status];
+
+RENDER.agent = (ev) => {
+  const st = STATE.run; if (!st) return;
+  const S = STATE.result, n = st.log.length;
+  const turns = [...new Set(st.log.map((l) => l.turn).filter((t) => t != null))];
+  const step = (l) => `<div class="s ${l.ok ? "" : "bad"}"><span class="t">${byTag(l.by)} ${escH(l.tool)}(${l.args && Object.keys(l.args).length ? `<span style="font-weight:400;color:#666">${escH(JSON.stringify(l.args).slice(0, 160))}</span>` : ""})</span><span class="ms">${l.ms} ms</span>
+      ${l.why ? `<div class="why">${escH(l.why)}</div>` : ""}<div class="out">${escH(l.summary || "")}</div></div>`;
+  const aiLog = turns.map((t) => { const d = st.decisions.filter((x) => x.turn === t); return `<div class="s p"><span class="t">第 ${t} 回合・AI 決策</span>${d.map((x) => `<div class="why" style="white-space:pre-wrap">${escH(x.text)}</div>`).join("") || '<div class="why" style="color:#888">（直接呼叫工具，未附文字說明）</div>'}</div>${st.log.filter((l) => l.turn === t).map(step).join("")}`; }).join("");
+  const ruleLog = st.log.filter((l) => l.turn == null).map(step).join("");
+  const vs = (S && S.validations) || [];
+  const fb = st.mode === "rule-fallback";
   $("p-agent").innerHTML = `
-  <div class="card star"><span class="ey">Observe → Plan → Tool → Validate → Replan → Report</span>
-    <h3>AI 規劃執行紀錄 <span class="status ${S.status}">${st}</span></h3>
-    <p class="lead">下面每一步都是真的呼叫了程式工具、回傳真的結果（共 ${S.log.filter((l) => l.tool).length} 次、${S.elapsedMs} ms）。規劃器依中間結果決定下一步；所有數字由可重現的程式計算，不是語言模型生成。</p>
-    <div class="log">${S.log.map((l) => `<div class="s ${l.tool ? "" : "p"} ${l.ok ? "" : "bad"}"><span class="t">${l.tool ? escH(l.tool) + "()" : "【" + escH(l.phase) + "】"}</span><span class="ms">${l.tool ? l.ms + " ms" : ""}</span>
-      <div class="why">${escH(l.why)}</div>${l.summary ? `<div class="out">${escH(l.summary)}</div>` : ""}</div>`).join("")}</div></div>
-  <div class="card"><h3>每一輪的驗證結果</h3>
-    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>輪次</th><th>配置（現金／收益／成長）</th><th class="n">預期報酬</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th>驗證</th></tr></thead><tbody>
-    ${S.iterations.map((it) => `<tr><td>第 ${it.iteration} 輪${it.extras.homeEquity ? "<br><span class='chip'>＋安養房貸</span>" : ""}</td><td>${pct(it.alloc.weights.cash)}／${pct(it.alloc.weights.income)}／${pct(it.alloc.weights.growth)}</td><td class="n">${(it.alloc.mu * 100).toFixed(1)}%</td><td class="n">${pct(it.mc.successProb)}</td><td class="n">${wan(it.mc.p50End)}</td>
-      <td>${it.validation.checks.map((c) => `<div class="${c.ok ? "ok" : "bad"}" style="font-size:12px">${c.ok ? "✓" : "✕"} ${escH(c.label)}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>
-    ${S.spending ? `<div class="advice" style="margin-top:10px"><b>未達標，交由客戶決定：</b>${S.spending.factor ? `若每月生活費調整到約 <b>${wan1(S.spending.monthlyLiving)}</b>（目前 ${wan1(S.client.finance.monthlyLiving)}），可達成目標；或降低期望保留財富。` : escH(S.spending.note)}</div>` : ""}</div>
-  <div class="card"><h3>需要補充或確認的資料</h3>
-    ${S.completeness.requests.length ? `<ul style="margin:0;padding-left:20px;font-size:13.5px">${S.completeness.requests.map((r) => `<li>${escH(r)}</li>`).join("")}</ul>` : "<p class='ok'>資料齊全</p>"}
-    <p class="note">AI 會先用明確標示的假設繼續規劃，補齊資料後重跑即可更新所有下游數字。</p></div>
-  <div style="text-align:right" class="noprint"><a class="btn" href="#plan/wealth">看財富配置分析 →</a></div>`;
+  <div class="card star"><span class="ey">${escH(MODE_LABEL[st.mode] || st.mode)}</span>
+    <h3>Agent 執行紀錄 <span class="status ${st.status === "completed" ? "passed" : st.status === "failed" ? "blocked" : "unmet"}">${escH(STATUS_LABEL[st.status] || st.status)}</span>${STATE.running ? ' <span class="note">（執行中…' + escH(ev && ev.phase === "thinking" ? `第 ${ev.turn} 回合：AI 思考中` : ev && ev.tool ? `執行 ${ev.tool}` : "") + '）</span>' : ""}</h3>
+    <div class="kv"><span>Run ID</span><b>${escH(st.runId)}</b></div>
+    <div class="kv"><span>模型／Prompt 版本</span><b>${escH(st.model || (st.mode === "ai" ? "（等待回應）" : "—"))}／${escH(st.promptVersion || "—")}</b></div>
+    <div class="kv"><span>AI 回合／工具呼叫／驗證</span><b>${st.turns} 回合／${n} 次／${vs.length} 次${st.usage.inputTokens ? `（tokens 輸入 ${st.usage.inputTokens.toLocaleString()}、輸出 ${st.usage.outputTokens.toLocaleString()}）` : ""}</b></div>
+    ${st.aiError || st.aiErrorBeforeFallback ? `<div class="advice" style="border-color:var(--red)"><b>${fb ? "Bedrock 失敗，已改用規則式備援：" : "AI 狀態："}</b>${escH(st.aiErrorBeforeFallback || st.aiError)}${fb ? "。下方標「規則」的步驟由程式規則決定，不是 AI；標「AI」的步驟是失敗前 AI 的真實呼叫。" : ""}</div>` : ""}
+    <p class="lead">每一步都是實際執行的工具（瀏覽器端計算），結果回傳給 ${st.mode === "ai" ? "AI 決定下一步" : "Orchestrator"}；所有數字由程式計算，不是語言模型生成。</p>
+    <div class="log">${aiLog}${ruleLog ? (aiLog ? '<div class="s p"><span class="t">規則式備援接手</span></div>' : "") + ruleLog : ""}${!n ? '<div class="s p"><span class="t">等待第一個工具呼叫…</span></div>' : ""}</div>
+    <div class="noprint" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">${!STATE.running && st.mode === "ai" && ["partial"].includes(st.status) ? '<button class="btn sm" id="contAI">繼續 AI 執行</button>' : ""}${!STATE.running && st.status !== "completed" ? '<button class="btn ghost sm" id="useRule">改用規則式完成（會清楚標示）</button>' : ""}</div></div>
+  ${vs.length ? `<div class="card"><h3>每一次驗證與重新規劃的比較</h3>
+    <div style="overflow-x:auto"><table class="tbl"><thead><tr><th>次</th><th>情境</th><th>配置（現金／收益／成長）</th><th class="n">報酬</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th class="n">商品數</th><th>結果</th></tr></thead><tbody>
+    ${vs.map((v) => `<tr><td>${v.iteration} ${byTag(v.by)}</td><td>${v.scenarioId}</td><td>${v.snapshot.allocation === "optimized" ? "最佳化" : "目前"}：${v.snapshot.weights.cash}%／${v.snapshot.weights.income}%／${v.snapshot.weights.growth}%${v.snapshot.homeEquity ? "<br><span class='chip'>＋安養房貸</span>" : ""}${v.snapshot.livingFactor !== 1 ? `<br><span class='chip'>生活費 ×${v.snapshot.livingFactor}</span>` : ""}</td><td class="n">${(v.snapshot.expectedReturn * 100).toFixed(1)}%</td><td class="n">${pct(v.snapshot.successProb)}</td><td class="n">${wan(v.snapshot.p50End)}</td><td class="n">${v.snapshot.selections}</td>
+      <td>${v.passed ? '<span class="ok">全部通過</span>' : v.checks.filter((c) => !c.ok).map((c) => `<div class="bad" style="font-size:12px">✕ ${escH(c.label)}${c.value != null && typeof c.value === "string" ? `（${escH(c.value)}）` : ""}</div>`).join("")}</td></tr>`).join("")}</tbody></table></div>
+    ${S.spending ? `<div class="advice" style="margin-top:10px"><b>未達標的取捨（交由客戶決定）：</b>${S.spending.factor ? `若每月生活費調整到約 <b>${wan1(S.spending.monthlyLiving)}</b>（目前 ${wan1(S.client.finance.monthlyLiving)}），可達成目標；或降低期望保留財富。` : escH(S.spending.note)}</div>` : ""}</div>` : ""}
+  ${S && (S.questions.length || (S.completeness && S.completeness.requests.length)) ? `<div class="card"><h3>需要補充或確認的資料</h3><ul style="margin:0;padding-left:20px;font-size:13.5px">${[...S.questions.map((q) => (q.blocking ? "【必要】" : "") + q.q), ...((S.completeness || {}).requests || [])].filter((x, i, a) => a.indexOf(x) === i).map((r) => `<li>${escH(r)}</li>`).join("")}</ul><p class="note">先用明確標示的假設繼續；補齊後重新執行，所有下游數字都會更新。</p></div>` : ""}
+  ${st.status === "completed" ? `<div style="text-align:right" class="noprint"><a class="btn" href="#plan/health">看健康分析 →</a> <a class="btn" href="#plan/wealth">看財富配置分析 →</a></div>` : ""}`;
+  const ca = $("contAI"); if (ca) ca.onclick = continueAI;
+  const ur = $("useRule"); if (ur) ur.onclick = () => { st.aiErrorBeforeFallback = st.aiErrorBeforeFallback || st.aiError || "使用者選擇改用規則式"; st.aiError = st.aiErrorBeforeFallback; st.mode = "ai"; RT.runRule(st); STATE.result = RT.view(st); saveRun(); RENDER.agent(); };
 };
+
 RENDER.wealth = () => {
-  const S = STATE.result, i = STATE.wsc != null ? STATE.wsc : S.planIndex, cf = S.cashflows[i], c = S.costs[i];
-  const before = H.currentAllocation(S.client), after = S.alloc, f = S.final;
-  const legacy = S.client.goals.legacyTarget;
+  if (needResult("p-wealth")) return;
+  const S = STATE.result, f = S.final, ids = S.costs.map((c) => c.scenarioId);
+  const i = STATE.wsc != null && S.cashflows[STATE.wsc] ? STATE.wsc : ids.indexOf(f.scenarioId), cf = S.cashflows[i], c = S.costs[i];
+  const before = S.currentAlloc || H.currentAllocation(S.client), after = S.alloc;
+  const legacy = S.client.goals.legacyTarget, wd = S.withdrawal;
+  const base = S.cashflows[ids.indexOf("A")] || S.cashflows[0];
   $("p-wealth").innerHTML = `
   <div class="card star"><span class="ey">規劃情境：${scName(f.scenarioId)}</span><h3>你的錢夠不夠用？</h3>
     <div class="r3">
       <div><div class="l">撐到 ${f.cashflow.horizonAge} 歲的機率</div><div class="v">${pct(f.mc.successProb)}</div><div class="s">1,000 次報酬隨機模擬</div></div>
       <div><div class="l">期末金融資產（中位數）</div><div class="v">${wan(f.mc.p50End)}</div><div class="s">目標保留 ${wan(legacy)}</div></div>
       <div><div class="l">一生總支出（現值）</div><div class="v">${wan(f.cashflow.totalNeedPV)}</div><div class="s">含生活、醫療、照護</div></div>
-      <div><div class="l">最低照護準備金</div><div class="v">${wan(Math.max(0, f.cashflow.totalNeedPV - S.cashflows[0].totalNeedPV))}</div><div class="s">相對健康退休情境的額外需求</div></div>
+      <div><div class="l">健康事件額外需求</div><div class="v">${wan(Math.max(0, f.cashflow.totalNeedPV - base.totalNeedPV))}</div><div class="s">相對 A 健康退休情境</div></div>
     </div>
     ${fanChart(f.mc, legacy, f.cashflow)}</div>
   <div class="card"><h3>逐年現金流（依情境切換）</h3>
@@ -691,104 +807,122 @@ RENDER.wealth = () => {
     <details><summary style="cursor:pointer;font-size:13px">展開逐年明細</summary><div style="overflow-x:auto;max-height:340px"><table class="tbl"><thead><tr><th>年齡</th><th class="n">收入＋保險</th><th class="n">生活費</th><th class="n">醫療</th><th class="n">照護</th><th class="n">一次性</th><th class="n">淨現金流</th><th class="n">年底資產</th><th>事件</th></tr></thead><tbody>
     ${cf.rows.map((r) => `<tr><td>${r.age}</td><td class="n">${wan(r.income + r.insurance)}</td><td class="n">${wan(r.living)}</td><td class="n">${wan(r.health)}</td><td class="n">${wan(r.care)}</td><td class="n">${wan(r.oneTime)}</td><td class="n ${r.net < 0 ? "bad" : ""}">${wan(r.net)}</td><td class="n">${wan(r.end)}</td><td style="font-size:12px">${escH(r.labels.join("、"))}</td></tr>`).join("")}</tbody></table></div></details></div>
   <div class="card"><h3>資產配置：調整前 → 調整後</h3>
-    <div class="alloc">${[["目前持有", before], ["AI 建議", after]].map(([t, a]) => `<div style="display:flex;gap:14px;align-items:center"><div class="donut" style="${donut(a.weights)}"></div><div><b>${t}</b><div style="font-size:13px">現金 ${pct(a.weights.cash)}（${wan(a.amounts.cash)}）<br>收益型 ${pct(a.weights.income)}（${wan(a.amounts.income)}）<br>成長型 ${pct(a.weights.growth)}（${wan(a.amounts.growth)}）<br>預期報酬 ${(a.mu * 100).toFixed(1)}%・波動 ${(a.sd * 100).toFixed(1)}%</div></div></div>`).join("")}</div>
+    <div class="alloc">${[["目前持有", before], [S.alloc === before || (S.validations.slice(-1)[0] || {}).snapshot && S.validations.slice(-1)[0].snapshot.allocation !== "optimized" ? "最終方案（維持目前配置）" : "最終方案（最佳化）", after]].map(([t, a]) => `<div style="display:flex;gap:14px;align-items:center"><div class="donut" style="${donut(a.weights)}"></div><div><b>${t}</b><div style="font-size:13px">現金 ${pct(a.weights.cash)}（${wan(a.amounts.cash)}）<br>收益型 ${pct(a.weights.income)}（${wan(a.amounts.income)}）<br>成長型 ${pct(a.weights.growth)}（${wan(a.amounts.growth)}）<br>預期報酬 ${(a.mu * 100).toFixed(1)}%・波動 ${(a.sd * 100).toFixed(1)}%</div></div></div>`).join("")}</div>
     <div class="legend" style="margin-top:8px"><span><i style="background:#c9ced6"></i>現金準備</span><span><i style="background:#0f7a52"></i>收益／債券型</span><span><i style="background:#2f6fb0"></i>成長型</span></div>
-    <p class="note">${escH(after.label || "")}。${escH(after.rule || "")}。</p></div>`;
+    <p class="note">${escH(after.label || "")}。健康狀況只改變現金流與流動性需求，不改變風險承受度（KYC ${escH(H.RISK_LABEL[S.client.goals.riskTolerance])}）。</p></div>
+  ${wd ? `<div class="card"><h3>四層資產與提領順序</h3><table class="tbl"><thead><tr><th>層</th><th>用途</th><th class="n">金額</th><th class="n">對應需求</th><th class="n">覆蓋倍數</th></tr></thead><tbody>
+    ${wd.layers.map((l) => `<tr><td>L${l.layer} ${escH(l.name)}</td><td style="font-size:12.5px">${escH(l.use)}</td><td class="n">${wan(l.amount)}</td><td class="n">${wan(l.needs)}</td><td class="n ${l.coverage != null && l.coverage < 1 ? "bad" : ""}">${l.coverage == null ? "—" : l.coverage + " 倍"}</td></tr>`).join("")}</tbody></table>
+    <p class="note">每年由第 3 層補回第 1、2 層，維持 2 年現金準備；長期成長資金不用於短期照護支出。</p></div>` : ""}`;
   $("p-wealth").querySelectorAll("[data-sc]").forEach((b) => b.onclick = () => { STATE.wsc = +b.dataset.sc; RENDER.wealth(); });
 };
+
 function adviceList(S) {
-  const a = [], hp = S.profile, c = S.client, f = S.final;
-  const hi = S.risks.filter((r) => H.PRI[r.planningPriority] >= 2);
-  if (!hi.length) a.push("健檢沒有達「中」以上的規劃風險：重點放在退休提領與長壽，資產可保留較多成長部位（仍依 KYC 上限）。");
-  else a.push(`健康重點：${hi.map((r) => r.riskCategory).join("、")}。建議每年做成人預防保健與 ICOPE，健檢結果更新後重跑規劃。`);
-  a.push(`現金準備 ${wan(S.alloc.amounts.cash)}：放活存／定存，支應前 2 年缺口與緊急醫療，不要投入波動資產。`);
-  if (S.scenarioSet.selected.includes("B")) a.push("慢性病管理費用已列入每月支出；若醫師開始用藥，請更新健康資料以重新估算。");
-  if (S.scenarioSet.selected.includes("C")) a.push("重大疾病情境顯示一次性醫療與復健支出，確認既有醫療險的理賠條件，再決定是否補重大傷病保障。");
-  if (S.trust) a.push(`認知或行動退化情境：建議${S.trust.urgency.includes("儘速") ? "儘速" : "趁清醒時"}簽安養信託（約 ${wan(S.trust.trustTotal)}），並同步意定監護。`);
-  if (S.extras.homeEquity) a.push(`金融資產不足以同時支應照護與傳承目標：AI 評估以安養房貸每月補 ${wan1(S.homeEquity.monthly)}，但會降低留給家人的房產價值，需家人共同討論。`);
-  if (S.status === "unmet") a.push("目前方案未完全達標：請客戶在「降低生活費」與「降低保留財富」之間做選擇，再重新規劃。");
-  if (S.estate.estateTaxNow > 0) a.push(`目前估遺產稅約 ${wan(S.estate.estateTaxNow)}，壽險可透過保險金信託專款支應。`);
-  else a.push("以目前資產估算，遺產淨額在免稅額與扣除額內，傳承重點放在分配安排與遺囑。");
+  const a = [], hi = S.risks.filter((r) => H.PRI[r.planningPriority] >= 2), f = S.final;
+  a.push(hi.length ? `健康重點：${hi.map((r) => r.riskCategory).join("、")}。建議每年做成人預防保健與 ICOPE，健檢結果更新後重新規劃。` : "健檢沒有達「中」以上的規劃風險：重點放在退休提領與長壽。");
+  a.push(`現金準備 ${wan(S.alloc.amounts.cash)}：支應前 2 年缺口與緊急醫療，不投入波動資產。`);
+  if (S.scenarioSet.selected.includes("B")) a.push("慢性病管理費用已列入每月支出；若醫師開始用藥，請更新健康資料重新估算。");
+  if (S.scenarioSet.selected.includes("C")) a.push("重大疾病情境顯示一次性醫療與復健支出，先確認既有醫療險理賠條件。");
+  if (S.scenarioSet.selected.includes("G")) a.push("家庭照顧人力不足情境：照護費用已含聘僱看護或機構，請與家人確認照護分工。");
+  if (S.trust) a.push(`失能後財產管理：安養信託試算本金約 ${wan(S.trust.trustTotal)}；${S.trust.urgency}。`);
+  if (S.extras.homeEquity) a.push(`以安養房貸每月補 ${wan1(S.homeEquity.monthly)}，會降低留給家人的房產價值，需家人共同討論。`);
+  if (f && f.validation && !f.validation.passed) a.push("目前方案未完全達標：請客戶在取捨方案中做選擇後重新規劃。");
+  if (S.estate) a.push(S.estate.estateTaxNow > 0 ? `目前估遺產稅約 ${wan(S.estate.estateTaxNow)}，壽險可透過保險金信託專款支應。` : "以目前資產估算，遺產淨額在免稅額與扣除額內，傳承重點放在分配與遺囑。");
   return a;
 }
 RENDER.products = () => {
-  const S = STATE.result;
-  $("p-products").innerHTML = `
-  <div class="card star"><span class="ey y">客戶專屬諮詢建議</span><h3>給 ${escH(S.client.name)} 的建議</h3>
-    <div class="advice"><ol style="margin:0;padding-left:20px">${adviceList(S).map((x) => `<li>${escH(x)}</li>`).join("")}</ol></div>
-    <div style="margin-top:10px" class="noprint"><button class="btn ghost sm" id="aiSum">請雲端 AI 撰寫口語化顧問摘要</button> <span id="aiOut" class="note"></span></div></div>
-  <div class="card"><span class="ey">華南產品推薦</span><h3>每一項都對應到一個風險、情境或缺口</h3>
-    <p class="lead">不為了展示產品而硬推；沒有需求的產品不會出現。標「模擬商品」者不是華南真實商品。</p>
-    ${S.recommendations.map((r) => `<div class="rec"><div><h4><span class="cat">${escH(r.cat)}</span>${escH(r.name)}${r.simulated ? '<span class="tagdemo">模擬商品</span>' : ""}</h4><div style="font-size:13px;color:#555">${escH(r.why)}</div><div style="margin-top:3px">對應：${trace(r.trace)}</div></div><div class="amt">${r.amount ? wan(r.amount) : ""}<div class="note" style="margin:0;font-weight:400">${escH(r.unit || "")}</div></div></div>`).join("")}</div>
-  ${S.insurance ? `<div class="card"><h3>保險候選（含不建議的原因）</h3>
-    <table class="tbl"><thead><tr><th>商品</th><th>對應缺口</th><th>給付</th><th class="n">年保費（估）</th><th>結果</th></tr></thead><tbody>
-    ${S.insurance.candidates.map((k) => `<tr><td>${escH(k.product.name)}${k.product.simulated ? '<span class="tagdemo">模擬</span>' : ""}</td><td>${escH(k.forGap)}</td><td>${escH(k.benefit || "依條款")}</td><td class="n">${k.annualPremiumEstimate ? wan1(k.annualPremiumEstimate) : "—"}</td><td>${k.eligible ? '<span class="ok">可評估投保</span>' : `<span class="bad">不建議：${escH(k.reasons.join("、"))}</span>`}</td></tr>`).join("")}</tbody></table>
-    <p class="note">${escH(S.insurance.principle)}。保險缺口：${S.insGap.gaps.map((g) => `${g.need}${g.gapMonthly != null ? `每月缺 ${wan1(g.gapMonthly)}` : `一次缺 ${wan(g.gapLump)}`}`).join("；")}。${escH(S.insGap.note)}。</p></div>` : ""}
-  <div class="card"><h3>基金配置（華南代銷）</h3>
-    <table class="tbl"><thead><tr><th>用途</th><th>基金</th><th class="n">金額</th><th class="n">申購手續費率</th></tr></thead><tbody>
-    ${[["收益型（第 3–10 年支出）", S.funds.income], ["成長型（10 年後）", S.funds.growth]].map(([t, l]) => l.map((x) => `<tr><td>${t}</td><td>${escH(x.name)}<br><span class="note">代號 ${x.code}・${x.ccy}</span></td><td class="n">${wan(x.amount)}</td><td class="n">${(x.fee * 100).toFixed(2)}%</td></tr>`).join("")).join("")}</tbody></table>
-    <p class="note">${escH(S.funds.note)}</p></div>`;
-  $("aiSum").onclick = async () => {
-    $("aiOut").textContent = "連線中…";
-    try {
-      const msg = `請用 150 字以內、口語化的繁體中文，向客戶說明以下規劃重點。不要新增或修改任何數字：${adviceList(S).join(" ")}`;
-      const r = await fetch("api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: msg }) });
-      const j = await r.json();
-      $("aiOut").textContent = r.ok && j.answer ? j.answer : `雲端 AI 未連線（${j.error || r.status}）——上面的建議由規則程式依工具結果產生，數字不受影響。`;
-    } catch (e) { $("aiOut").textContent = "雲端 AI 未連線——上面的建議由規則程式依工具結果產生。"; }
+  if (needResult("p-products")) return;
+  const S = STATE.result, st = STATE.run, rep = st.report, C = CATALOG;
+  const sels = S.selections;
+  const costRows = sels.filter((s) => s.amount);
+  const chain = (s) => {
+    const risks = s.relatedRiskIds.length ? trace(s.relatedRiskIds) : '<span class="note">—</span>';
+    const scs = s.relatedScenarioIds.length ? trace(s.relatedScenarioIds) : '<span class="note">—</span>';
+    const p = C.byId[s.productId];
+    return `<div class="rec" style="display:block"><div class="chain" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px"><b>健康風險</b> ${risks} <i>→</i> <b>人生情境</b> ${scs} <i>→</i> <b>規劃用途</b> <span class="chip y">${escH(s.planningPurpose || CATL.NEED_LABEL[s.purpose] || s.purpose)}</span> <i>→</i> <b>商品</b></div>
+      <h4 style="margin:6px 0 2px"><span class="cat">${escH({ fund: "基金", insurance: "保險", trust: "信託" }[s.category])}</span>${escH(s.productId)} ${escH(s.productName)} ${stBadge(s.eligibilityStatus)} ${byTag(s.by)}</h4>
+      <div style="font-size:13px;color:#444">${s.amount ? `<b>${wan(s.amount)}</b>${s.heldInTrust ? `（放在 ${escH(s.heldInTrust)} 信託內，不重複計算）` : ""}・` : ""}${escH(p.currency || "幣別未知")}${p.riskLevel != null ? "・RR" + p.riskLevel : p.category === "fund" ? "・RR 未知" : ""}・費用：${escH(s.estimatedCost.basis)}</div>
+      ${s.matchReasons.length ? `<div style="font-size:12.5px">理由：${escH(s.matchReasons.join("；"))}</div>` : ""}
+      <div class="warn" style="font-size:12px">需人工確認：${escH(s.pendingReasons.join("；"))}</div>
+      <div style="font-size:12px;color:#777">${srcLink(p)}・資料缺漏：${escH(p.missingInformation.slice(0, 4).join("、"))}</div></div>`;
   };
+  $("p-products").innerHTML = `
+  <div class="card star"><span class="ey y">客戶專屬諮詢建議</span><h3>顧問摘要 ${rep ? byTag(rep.by) : ""}</h3>
+    ${rep ? `<div class="advice" style="white-space:pre-wrap">${escH(rep.advisorSummary)}</div>${rep.unverifiedNumbers.length ? `<p class="warn" style="font-size:12.5px">以下數字無法對應工具輸出，請勿引用：${escH(rep.unverifiedNumbers.join("、"))}</p>` : '<p class="note">摘要中的數字已逐一比對工具輸出（數字來源檢查通過）。</p>'}
+      ${rep.keyActions.length ? `<ol style="font-size:13.5px">${rep.keyActions.map((x) => `<li>${escH(x)}</li>`).join("")}</ol>` : ""}` : "<p>尚未產生報告。</p>"}
+    <details><summary style="cursor:pointer;font-size:13px">規則式重點提醒</summary><ol style="font-size:13px">${adviceList(S).map((x) => `<li>${escH(x)}</li>`).join("")}</ol></details></div>
+  <div class="card"><span class="ey">華南商品資料庫・兩階段媒合</span><h3>商品方案：每一項都對應到健康風險 → 情境 → 用途</h3>
+    <p class="lead">資料庫 ${C.stats.total} 項（基金 ${C.stats.funds}、保險 ${C.stats.insurance}、信託 ${C.stats.trusts}；資料日期 ${escH(C.asOf)}）。先用硬性條件（KYC 風險等級、用途標籤、幣別、年齡、家庭條件）排除不符者，再以 Demo 規則比較。資料庫中沒有任何一項已確認「現行銷售中」，所以全部最多只能是「待人工確認」。</p>
+    ${sels.length ? sels.map(chain).join("") : "<p>沒有選入任何商品。</p>"}</div>
+  <div class="card"><h3>費用比較</h3><table class="tbl"><thead><tr><th>商品</th><th class="n">金額</th><th class="n">一次性費用</th><th class="n">每年費用</th><th>計算依據</th></tr></thead><tbody>
+    ${costRows.map((s) => `<tr><td>${escH(s.productId)} ${escH(s.productName)}</td><td class="n">${wan(s.amount)}</td><td class="n">${s.estimatedCost.oneTime == null ? '<span class="warn">未知</span>' : s.estimatedCost.oneTime.toLocaleString() + " 元"}</td><td class="n">${s.estimatedCost.annual == null ? '<span class="warn">未知</span>' : s.estimatedCost.annual.toLocaleString() + " 元"}</td><td style="font-size:12px">${escH(s.estimatedCost.basis)}</td></tr>`).join("") || '<tr><td colspan="5">沒有含金額的項目</td></tr>'}
+    </tbody></table><p class="note">「未知」代表資料庫沒有費率，不是 0；申購費為公示上限，實際依通路優惠。</p></div>
+  <div class="card"><h3>搜尋與篩選紀錄</h3><table class="tbl"><thead><tr><th>類別／需求</th><th class="n">候選</th><th class="n">不符</th><th>不符原因（件數）</th></tr></thead><tbody>
+    ${S.searches.map((x) => `<tr><td>${escH({ fund: "基金", insurance: "保險", trust: "信託" }[x.category])}／${escH(CATL.NEED_LABEL[x.purpose] || x.purpose)}</td><td class="n">${x.candidateCount}</td><td class="n">${x.ineligibleCount}</td><td style="font-size:12px">${x.noMatch ? `<b class="warn">${escH(x.noMatch)}</b><br>` : ""}${escH(Object.entries(x.ineligibleReasons).map(([k, v]) => `${k}（${v}）`).join("；"))}</td></tr>`).join("") || '<tr><td colspan="4">沒有搜尋紀錄</td></tr>'}
+    </tbody></table><p class="note">媒合分數是 Demo 規則（${escH(CATL.RULES.version)}），不是銀行正式核准的適合度制度；所有商品都需理專人工確認後才能向客戶說明。</p></div>`;
 };
+
 RENDER.trust = () => {
-  const S = STATE.result, t = S.trust, e = S.estate;
-  const manual = !t ? `<p>這位客戶的情境中<b>沒有</b>失能後財產管理需求（未觸發認知或行動退化情境），AI 沒有把安養信託列為必要。</p>
-    <button class="btn ghost sm noprint" id="tManual">仍要試算預開型安養信託（健康時預先規劃）</button><div id="tOut"></div>` : "";
-  const trustHTML = (x) => `<div class="r3"><div><div class="l">安養信託本金</div><div class="v">${wan(x.trustTotal)}</div><div class="s">現金 ${wan(x.cash)}／基金 ${wan(x.fund)}</div></div>
+  if (needResult("p-trust")) return;
+  const S = STATE.result, t = S.trust, e = S.estate, C = CATALOG;
+  const tsel = S.selections.filter((s) => s.category === "trust");
+  const trustHTML = (x) => `<div class="r3"><div><div class="l">安養信託本金（試算）</div><div class="v">${wan(x.trustTotal)}</div><div class="s">現金 ${wan(x.cash)}／基金 ${wan(x.fund)}</div></div>
       <div><div class="l">每月撥付</div><div class="v">${wan1(x.careMonthly)}</div><div class="s">${x.careYears} 年（照護費＋一半生活費）</div></div>
       <div><div class="l">撐滿機率</div><div class="v">${pct(x.successProb)}</div><div class="s">既有引擎 simulate_trust</div></div>
       <div><div class="l">失能時受限資產</div><div class="v" style="font-size:19px">${pct(x.stressBefore)} → ${pct(x.stressAfter)}</div><div class="s">放入信託前後</div></div></div>
-    <div class="kv"><span>急迫性</span><b>${escH(x.urgency)}</b></div><div class="kv"><span>啟動條件</span><b>${escH(x.contractTrigger)}</b></div>
-    <div class="kv"><span>遺產稅稅源</span><b>${escH(x.tax.how)}</b></div>
-    <details><summary style="cursor:pointer;font-size:13px">既有引擎試算紀錄</summary><ul style="font-size:12.5px">${x.trace.map((l) => `<li><code>${escH(l.tool)}</code> ${escH(l.msg)}</li>`).join("")}</ul></details>`;
+    <div class="kv"><span>急迫性</span><b>${escH(x.urgency)}</b></div><div class="kv"><span>啟動條件</span><b>${escH(x.contractTrigger)}</b></div>`;
   $("p-trust").innerHTML = `
-  <div class="card star"><span class="ey">失能前規劃</span><h3>安養信託</h3>${t ? trustHTML(t) : manual}</div>
-  <div class="card"><span class="ey g">財富傳承</span><h3>遺產與傳承</h3>
+  <div class="card star"><span class="ey">失能前規劃</span><h3>安養信託</h3>${t ? trustHTML(t) : `<p>這位客戶的情境中<b>沒有</b>失能後財產管理需求，Agent 沒有把安養信託列為必要。</p><button class="btn ghost sm noprint" id="tManual">仍要試算預開型安養信託</button><div id="tOut"></div>`}</div>
+  <div class="card"><span class="ey">華南信託商品（資料庫）</span><h3>選入的信託</h3>
+    ${tsel.length ? `<table class="tbl"><thead><tr><th>信託</th><th>用途</th><th class="n">本金</th><th>費用</th><th>狀態</th></tr></thead><tbody>${tsel.map((s) => `<tr><td>${escH(s.productId)} ${escH(s.productName)}<br><span class="note">${escH(C.byId[s.productId].mechanism || "")}</span></td><td>${escH(CATL.NEED_LABEL[s.purpose] || s.purpose)}</td><td class="n">${s.amount ? wan(s.amount) : "—"}</td><td style="font-size:12px">${escH(s.estimatedCost.basis)}</td><td>${stBadge(s.eligibilityStatus)}<br><span style="font-size:11.5px">${srcLink(C.byId[s.productId])}</span></td></tr>`).join("")}</tbody></table>` : "<p>沒有選入信託商品。</p>"}
+    <p class="note">信託契約條件、啟動方式與現行費率都需華南信託部人工確認；系統不會自動簽約。</p></div>
+  ${e ? `<div class="card"><span class="ey g">財富傳承</span><h3>遺產與傳承</h3>
     <div class="kv"><span>目前遺產總額（課稅價值）</span><b>${wan(e.grossEstateNow)}</b></div>
     <div class="kv"><span>目前估遺產稅</span><b>${wan(e.estateTaxNow)}（邊際稅率 ${pct(e.marginalRate)}）</b></div>
     <div class="kv"><span>規劃情境期末金融資產</span><b>${wan(e.projectedEndLiquid)}</b></div>
     <div class="kv"><span>規劃情境期末淨資產（含房產、扣安養房貸）</span><b>${wan(e.projectedEndEstate)}</b></div>
     <div class="kv"><span>壽險理賠（可接保險金信託）</span><b>${wan(e.lifeInsuranceCash)}</b></div>
     <div class="kv"><span>繳稅流動性</span><b class="${e.liquidityForTax ? "ok" : "bad"}">${e.liquidityForTax ? "足夠" : "不足，需規劃稅源"}</b></div>
-    <p class="note">待確認：${escH(e.pending.join("；"))}。所有信託、保險、貸款都需人員審核與客戶簽署，系統不會自動執行。</p></div>`;
+    <p class="note">待確認：${escH(e.pending.join("；"))}。</p></div>` : `<div class="card"><p>Agent 未執行遺產試算（estimateEstate）。</p></div>`}`;
   const tm = $("tManual");
-  if (tm) tm.onclick = () => { const x = H.planTrust(S.client, S.profile, S.costs[S.planIndex], S.risks); $("tOut").innerHTML = `<p class="note">手動試算（非 AI 判定的必要項目）：</p>` + trustHTML(x); };
+  if (tm) tm.onclick = () => { const k = S.costs[S.costs.findIndex((c) => c.scenarioId === S.final.scenarioId)]; const x = H.planTrust(S.client, S.profile, k, S.risks); $("tOut").innerHTML = `<p class="note">手動試算（非 Agent 判定的必要項目）：</p>` + trustHTML(x); };
 };
+
 RENDER.report = () => {
-  const S = STATE.result, c = S.client, hp = S.profile, f = S.final, today = "2026-12-04";
+  if (needResult("p-report")) return;
+  const S = STATE.result, st = STATE.run, c = S.client, hp = S.profile, f = S.final, today = "2026-12-04", C = CATALOG, rep = st.report;
   const sec = (n, t, body) => `<h2>${n}. ${t}</h2>${body}`;
   const fields = Object.values(hp.fields).filter(Boolean);
+  const vs = S.validations, v0 = vs[0], vN = vs[vs.length - 1];
+  const docs = st.input.docs || [];
   $("p-report").innerHTML = `
   <div class="noprint" style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px"><button class="btn sm" onclick="window.print()">列印／另存 PDF</button></div>
   <div class="cover"><div style="font-size:13px;opacity:.9">華南銀行・樂養老 AI 健康與財富規劃（概念示範）</div><h1>個人化健康與財富規劃報告</h1>
-    <div style="font-size:14px;margin-top:6px">${escH(c.name)}・${c.age} 歲・產出日期 ${today}・規劃狀態：${S.status === "passed" ? "方案通過驗證" : "未完全達標，待客戶決定"}</div></div>
+    <div style="font-size:14px;margin-top:6px">${escH(c.name)}・${c.age} 歲・產出日期 ${today}・${escH(MODE_LABEL[st.mode])}・規劃狀態：${vN.passed ? "方案通過驗證" : "未完全達標，待客戶決定"}</div>
+    <div style="font-size:12px;margin-top:4px;opacity:.85">Run ${escH(st.runId)}・模型 ${escH(st.model || "—")}・Prompt ${escH(st.promptVersion || "—")}・商品資料 ${escH(C.asOf)}</div></div>
   ${sec(1, "客戶摘要與目標", `<div class="kv"><span>金融資產</span><b>${wan(H.liquidOf(c))}</b></div><div class="kv"><span>自住／其他不動產</span><b>${wan(c.finance.realEstateHome)}／${wan(c.finance.realEstateOther)}</b></div><div class="kv"><span>每月收入／生活費</span><b>${wan1(c.finance.monthlyIncome)}／${wan1(c.finance.monthlyLiving)}</b></div><div class="kv"><span>家庭</span><b>${c.family.spouse ? "配偶、" : ""}子女 ${c.family.children} 人・照顧人力${({ enough: "足夠", limited: "有限", none: "沒有" })[c.family.careCapacity]}</b></div><div class="kv"><span>目標</span><b>資產撐到規劃年限機率 ≥ ${pct(c.goals.successTarget)}、保留金融資產 ${wan(c.goals.legacyTarget)}、KYC ${H.RISK_LABEL[c.goals.riskTolerance]}</b></div>`)}
-  ${sec(2, "健康檢查報告分析", fields.length ? `<table class="tbl"><thead><tr><th>項目</th><th class="n">數值</th><th>日期</th><th>來源</th></tr></thead><tbody>${fields.map((x) => `<tr><td>${escH(x.label)}</td><td class="n">${x.value} ${escH(x.unit)}</td><td>${x.date || "—"}</td><td>${escH(x.source)}</td></tr>`).join("")}</tbody></table>` : "<p>沒有健檢數值。</p>")}
-  ${sec(3, "健康存摺及醫療歷史摘要", `<p>${hp.medicalHistory.length ? hp.medicalHistory.map((d) => `${escH(d.label)}（${escH(d.source)}${d.date ? "，" + d.date : ""}）`).join("；") : "無就醫病史紀錄。"}${hp.medications.length ? "　用藥：" + hp.medications.map((m) => escH(m.name)).join("、") : ""}${hp.cancerScreening.length ? "　癌篩：" + hp.cancerScreening.map((m) => escH(m.type + " " + m.result)).join("、") : ""}</p><p class="note">健康存摺資料為模擬格式、虛構資料，未介接健保署。</p>`)}
-  ${sec(4, "健康風險因子及長者功能評估", `<table class="tbl"><thead><tr><th>領域</th><th>規劃優先度</th><th>依據</th></tr></thead><tbody>${S.risks.map((r) => `<tr><td>${escH(r.riskCategory)}</td><td><span class="pri ${r.planningPriority}">${PRI[r.planningPriority]}</span></td><td>${escH(r.riskFactors.join("、") || "—")}</td></tr>`).join("")}</tbody></table><p>ICOPE：${Object.entries(H.ICOPE).map(([k, l]) => `${l} ${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}`).join("、")}</p>`)}
-  ${sec(5, "未來人生情境分析", S.scenarioSet.scenarios.map((s) => `<p><b>${scName(s.scenarioId)}</b>：${escH(s.reason)}。${escH(s.planningAssumptions.join("；"))}</p>`).join(""))}
-  ${sec(6, "醫療、長照及生活支出估算", `<div style="overflow-x:auto">${scImpact(S)}</div><p class="note">費用假設：${H.COSTS.filter((x) => x.isAssumption).slice(0, 6).map((x) => `${x.name} ${x.baseEstimate.toLocaleString()} ${x.unit}`).join("；")}…（示範假設）；長照給付依衛福部給付標準，需照管專員核定，主試算不扣除。</p>`)}
-  ${sec(7, "各情境的財務現金流", cashChart(f.cashflow))}
-  ${sec(8, "資產耗盡與蒙地卡羅分析", `${fanChart(f.mc, c.goals.legacyTarget, f.cashflow)}<p>規劃情境 ${scName(f.scenarioId)}：撐到 ${f.cashflow.horizonAge} 歲機率 <b>${pct(f.mc.successProb)}</b>，期末中位數 <b>${wan(f.mc.p50End)}</b>，10% 悲觀情況 ${wan(f.mc.p10End)}${f.mc.medianDepletionAge ? `，失敗路徑中位耗盡年齡 ${f.mc.medianDepletionAge} 歲` : ""}。</p>`)}
-  ${sec(9, "保險保障缺口及商品候選方案", S.insurance ? `<p>${S.insGap.gaps.map((g) => `${g.need}：${g.gapMonthly != null ? `每月缺 ${wan1(g.gapMonthly)}（${g.years} 年）` : `一次缺 ${wan(g.gapLump)}`}`).join("；")}</p><p>${S.insurance.candidates.map((k) => `${escH(k.product.name)}：${k.eligible ? "可評估投保" : "不建議（" + escH(k.reasons.join("、")) + "）"}`).join("；")}</p>` : "<p>情境沒有照護或重大疾病支出，未做保險缺口分析。</p>")}
-  ${sec(10, "基金配置及投資策略", `<p>${escH(S.alloc.label)}。預期報酬 ${(S.alloc.mu * 100).toFixed(1)}%、波動 ${(S.alloc.sd * 100).toFixed(1)}%。</p><p>${[...S.funds.income, ...S.funds.growth].map((x) => `${escH(x.name)} ${wan(x.amount)}`).join("；")}</p>`)}
-  ${sec(11, "資產提領與緊急準備金", `<p>現金準備 ${wan(S.alloc.amounts.cash)}（需求 ${wan(f.liquidity.requirement)}）；${f.cashflow.rows.find((r) => r.net < 0) ? `${f.cashflow.rows.find((r) => r.net < 0).age} 歲起每年需從資產提領，最大年度缺口 ${wan(f.liquidity.maxAnnualShortfall)}。` : "收入足以支應支出。"}${S.extras.homeEquity ? ` 另以安養房貸每月補 ${wan1(S.homeEquity.monthly)}、${S.homeEquity.years} 年。` : ""}</p>`)}
-  ${sec(12, "安養信託與失能前規劃", S.trust ? `<p>安養信託本金 ${wan(S.trust.trustTotal)}，每月撥付 ${wan1(S.trust.careMonthly)} × ${S.trust.careYears} 年，撐滿機率 ${pct(S.trust.successProb)}。${escH(S.trust.urgency)}。${escH(S.trust.contractTrigger)}。</p>` : "<p>未觸發失能後財產管理需求情境；可視意願於健康時簽預開型安養信託。</p>")}
-  ${sec(13, "財富傳承及遺產安排", `<p>目前估遺產稅 ${wan(S.estate.estateTaxNow)}；規劃情境期末淨資產 ${wan(S.estate.projectedEndEstate)}；繳稅流動性${S.estate.liquidityForTax ? "足夠" : "不足"}。${escH(S.estate.pending.join("；"))}。</p>`)}
-  ${sec(14, "金融方案的整合驗證與比較", `<table class="tbl"><thead><tr><th>輪次</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th>結果</th></tr></thead><tbody>${S.iterations.map((it) => `<tr><td>第 ${it.iteration} 輪</td><td class="n">${pct(it.mc.successProb)}</td><td class="n">${wan(it.mc.p50End)}</td><td>${it.validation.passed ? '<span class="ok">通過</span>' : `<span class="bad">未通過：${it.validation.checks.filter((x) => !x.ok).map((x) => escH(x.label)).join("；")}</span>`}</td></tr>`).join("")}</tbody></table>`)}
-  ${sec(15, "優先執行事項、待確認資料及專業轉介", `<ol>${adviceList(S).map((x) => `<li>${escH(x)}</li>`).join("")}</ol>${S.completeness.requests.length ? `<p><b>待確認資料：</b>${escH(S.completeness.requests.join("；"))}</p>` : ""}<p><b>專業轉介：</b>醫師（健康數值解讀、意思能力評估）、律師（意定監護、遺囑）、會計師（遺產稅）。</p>`)}
-  <p class="note" style="margin-top:20px">本報告所有數字取自系統工具實際輸出（執行紀錄 ${S.log.filter((l) => l.tool).length} 次工具呼叫）。健康風險為規劃優先度，不是疾病機率或醫療診斷；費用多為示範假設；未經臨床、政府或金融法遵驗證。所有金融交易、投保與信託契約均需人工審核。客戶資料為虛構。</p>`;
+  ${sec(2, "資料來源與解析結果", `<table class="tbl"><thead><tr><th>文件</th><th>類型</th><th>解析</th></tr></thead><tbody>${docs.map((d) => { const s = hp.sources.find((x) => x.name === d.name) || {}; return `<tr><td>${escH(d.name)}</td><td>${d.kind === "pdf" ? "健檢報告 PDF（pdf.js 文字層）" : d.kind === "text" ? "健檢報告文字檔" : "健康存摺 " + d.kind.toUpperCase() + "（模擬格式）"}</td><td>${s.error ? `<span class="bad">${escH(s.error)}</span>` : `${s.records || 0} 筆數值、${s.diagnoses || 0} 筆病史`}</td></tr>`; }).join("") || '<tr><td colspan="3">沒有健康文件</td></tr>'}</tbody></table>`)}
+  ${sec(3, "健康檢查數值", fields.length ? `<table class="tbl"><thead><tr><th>項目</th><th class="n">數值</th><th>日期</th><th>來源</th><th>趨勢</th></tr></thead><tbody>${fields.map((x) => `<tr><td>${escH(x.label)}</td><td class="n">${x.value} ${escH(x.unit)}</td><td>${x.date || "—"}</td><td>${escH(x.source)}</td><td>${x.trend ? `${x.trend.from}→${x.trend.to}` : ""}</td></tr>`).join("")}</tbody></table>` : "<p>沒有健檢數值。</p>")}
+  ${sec(4, "健康存摺及醫療歷史摘要", `<p>${hp.medicalHistory.length ? hp.medicalHistory.map((d) => `${escH(d.label)}（${escH(d.source)}${d.date ? "，" + d.date : ""}）`).join("；") : "無就醫病史紀錄。"}${hp.medications.length ? "　用藥：" + hp.medications.map((m) => escH(m.name)).join("、") : ""}${hp.cancerScreening.length ? "　癌篩：" + hp.cancerScreening.map((m) => escH(m.type + " " + m.result)).join("、") : ""}</p><p class="note">健康存摺資料為模擬格式、虛構資料，未介接健保署。</p>`)}
+  ${sec(5, "健康風險因子及長者功能評估", `<table class="tbl"><thead><tr><th>領域</th><th>規劃優先度</th><th>依據</th></tr></thead><tbody>${S.risks.map((r) => `<tr><td>${escH(r.riskCategory)}</td><td><span class="pri ${r.planningPriority}">${PRI[r.planningPriority]}</span></td><td>${escH(r.riskFactors.join("、") || "—")}</td></tr>`).join("")}</tbody></table><p>ICOPE：${Object.entries(H.ICOPE).map(([k, l]) => `${l} ${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}`).join("、")}。規劃優先度不是疾病機率或醫療診斷。</p>`)}
+  ${sec(6, "未來人生情境分析", S.scenarioSet.scenarios.map((s) => `<p><b>${scName(s.scenarioId)}</b>：${escH((S.scenarioSet.why.find((w) => w.scenarioId === s.scenarioId) || {}).reason || "")}。${escH(s.planningAssumptions.join("；"))}</p>`).join("") + (S.scenarioSet.skipped.length ? `<p class="note">未分析：${S.scenarioSet.skipped.map((s) => `${s.scenarioId}（${escH(s.reason)}）`).join("；")}</p>` : ""))}
+  ${sec(7, "醫療、長照及生活支出估算", `<div style="overflow-x:auto">${scImpact(S)}</div><p class="note">費用假設：${H.COSTS.filter((x) => x.isAssumption).slice(0, 6).map((x) => `${x.name} ${x.baseEstimate.toLocaleString()} ${x.unit}`).join("；")}…（示範假設）；長照給付依衛福部給付標準，需照管專員核定，主試算不扣除。</p>`)}
+  ${sec(8, "規劃情境的終身現金流", cashChart(f.cashflow))}
+  ${sec(9, "資產耗盡與蒙地卡羅分析", `${fanChart(f.mc, c.goals.legacyTarget, f.cashflow)}<p>規劃情境 ${scName(f.scenarioId)}：撐到 ${f.cashflow.horizonAge} 歲機率 <b>${pct(f.mc.successProb)}</b>，期末中位數 <b>${wan(f.mc.p50End)}</b>，10% 悲觀情況 ${wan(f.mc.p10End)}${f.mc.medianDepletionAge ? `，失敗路徑中位耗盡年齡 ${f.mc.medianDepletionAge} 歲` : ""}。</p>`)}
+  ${sec(10, "流動性與四層資產", S.withdrawal ? `<table class="tbl"><thead><tr><th>層</th><th class="n">金額</th><th class="n">對應需求</th></tr></thead><tbody>${S.withdrawal.layers.map((l) => `<tr><td>L${l.layer} ${escH(l.name)}</td><td class="n">${wan(l.amount)}</td><td class="n">${wan(l.needs)}</td></tr>`).join("")}</tbody></table>` : `<p>現金準備 ${wan(S.alloc.amounts.cash)}（需求 ${wan(f.liquidity.requirement)}）。</p>`)}
+  ${sec(11, "資產配置及投資策略", `<p>${escH(S.alloc.label || "目前持有配置")}。預期報酬 ${(S.alloc.mu * 100).toFixed(1)}%、波動 ${(S.alloc.sd * 100).toFixed(1)}%。現金 ${pct(S.alloc.weights.cash)}／收益 ${pct(S.alloc.weights.income)}／成長 ${pct(S.alloc.weights.growth)}。${S.extras.homeEquity ? ` 另以安養房貸每月補 ${wan1(S.homeEquity.monthly)}、${S.homeEquity.years} 年。` : ""}</p>`)}
+  ${sec(12, "保險保障缺口", S.insGap ? `<p>${S.insGap.gaps.map((g) => `${g.need}：${g.gapMonthly != null ? `每月缺 ${wan1(g.gapMonthly)}（${g.years} 年）` : `一次缺 ${wan(g.gapLump)}`}`).join("；") || "沒有缺口"}。${escH(S.insGap.note)}。</p>${S.searches.filter((x) => x.category === "insurance").map((x) => `<p>${escH(CATL.NEED_LABEL[x.purpose])}：${x.noMatch ? escH(x.noMatch) : `候選 ${x.candidateCount} 項（全部待核保確認）`}</p>`).join("")}` : "<p>Agent 判斷情境沒有照護或重大疾病支出，未做保險缺口分析。</p>")}
+  ${sec(13, "華南商品方案與適合度狀態", `<table class="tbl"><thead><tr><th>商品</th><th>健康風險 → 情境 → 用途</th><th class="n">金額</th><th>狀態</th></tr></thead><tbody>${S.selections.map((s) => `<tr><td>${escH(s.productId)} ${escH(s.productName)}<br><span class="note">${escH(C.byId[s.productId].provider || "")}・${escH(s.currency || "")}</span></td><td style="font-size:12px">${escH(s.relatedRiskIds.map(riskName).join("、") || "—")} → ${escH(s.relatedScenarioIds.join("、") || "—")} → ${escH(s.planningPurpose)}</td><td class="n">${s.amount ? wan(s.amount) : "—"}</td><td>${escH(CATL.STATUS_LABEL[s.eligibilityStatus])}</td></tr>`).join("") || '<tr><td colspan="4">沒有選入商品</td></tr>'}</tbody></table>`)}
+  ${sec(14, "商品費用比較", `<table class="tbl"><thead><tr><th>商品</th><th class="n">一次性</th><th class="n">每年</th></tr></thead><tbody>${S.selections.filter((s) => s.amount).map((s) => `<tr><td>${escH(s.productId)} ${escH(s.productName)}</td><td class="n">${s.estimatedCost.oneTime == null ? "未知" : s.estimatedCost.oneTime.toLocaleString() + " 元"}</td><td class="n">${s.estimatedCost.annual == null ? "未知" : s.estimatedCost.annual.toLocaleString() + " 元"}</td></tr>`).join("")}</tbody></table><p class="note">未知＝資料庫無費率，不是 0。</p>`)}
+  ${sec(15, "安養信託、失能前規劃與財富傳承", `${S.trust ? `<p>安養信託試算本金 ${wan(S.trust.trustTotal)}，每月撥付 ${wan1(S.trust.careMonthly)} × ${S.trust.careYears} 年，撐滿機率 ${pct(S.trust.successProb)}。${escH(S.trust.urgency)}。${escH(S.trust.contractTrigger)}。</p>` : "<p>未觸發失能後財產管理需求情境。</p>"}${S.estate ? `<p>目前估遺產稅 ${wan(S.estate.estateTaxNow)}；規劃情境期末淨資產 ${wan(S.estate.projectedEndEstate)}；繳稅流動性${S.estate.liquidityForTax ? "足夠" : "不足"}。${escH(S.estate.pending.join("；"))}。</p>` : ""}`)}
+  ${sec(16, "方案驗證與重新規劃比較", `<table class="tbl"><thead><tr><th>次</th><th>配置</th><th class="n">撐到期末機率</th><th class="n">期末中位數</th><th>結果</th></tr></thead><tbody>${vs.map((v) => `<tr><td>第 ${v.iteration} 次（${v.scenarioId}）</td><td>${v.snapshot.weights.cash}%／${v.snapshot.weights.income}%／${v.snapshot.weights.growth}%${v.snapshot.homeEquity ? "＋安養房貸" : ""}</td><td class="n">${pct(v.snapshot.successProb)}</td><td class="n">${wan(v.snapshot.p50End)}</td><td>${v.passed ? '<span class="ok">通過</span>' : `<span class="bad">未通過：${v.checks.filter((x) => !x.ok).map((x) => escH(x.label)).join("；")}</span>`}</td></tr>`).join("")}</tbody></table>${vs.length > 1 ? `<p>原方案 → 調整後：撐到期末機率 ${pct(v0.snapshot.successProb)} → ${pct(vN.snapshot.successProb)}；期末中位數 ${wan(v0.snapshot.p50End)} → ${wan(vN.snapshot.p50End)}。</p>` : ""}`)}
+  ${sec(17, "顧問摘要、優先事項與專業轉介", `${rep ? `<p style="white-space:pre-wrap">${escH(rep.advisorSummary)}</p><p class="note">${rep.by === "ai" ? "由 AI 依工具結果撰寫；數字已比對工具輸出" : "規則式產生"}${rep.unverifiedNumbers.length ? `；無法驗證的數字：${escH(rep.unverifiedNumbers.join("、"))}` : ""}。</p><ol>${rep.keyActions.map((x) => `<li>${escH(x)}</li>`).join("")}</ol>` : ""}${S.questions.length ? `<p><b>待確認資料：</b>${escH(S.questions.map((q) => q.q).join("；"))}</p>` : ""}<p><b>專業轉介：</b>醫師（健康數值解讀、意思能力評估）、律師（意定監護、遺囑）、會計師（遺產稅）。</p>`)}
+  ${sec(18, "執行紀錄、資料來源、假設與限制", `<p>本次由 ${escH(MODE_LABEL[st.mode])} 完成：${st.turns ? st.turns + " 個 AI 回合、" : ""}${st.log.length} 次工具呼叫、${vs.length} 次驗證。工具順序：${escH(st.log.map((l) => l.tool).join(" → "))}</p>
+    <p><b>資料來源：</b>華南商品資料庫（${C.stats.total} 項，查詢日期 ${escH(C.asOf)}，${escH(C.scope)}）；長照給付標準（衛福部 1966 網站）；健康數值閾值參考國健署成人預防保健常用判讀。</p>
+    <p><b>假設與限制：</b>健康風險為規劃優先度，不是疾病機率或醫療診斷；費用多為示範假設；報酬與波動為示範假設；所有商品未確認現行銷售，均需人工確認；保險無保費與核保資料；健康存摺為模擬格式；客戶資料為虛構。本報告未經臨床、政府或金融法遵驗證，所有交易、投保與信託契約均需人工審核與客戶簽署，系統不會自動執行。</p>`)}`;
 };
 
 route();
+restoreRun();
 </script>
 </body>
 </html>

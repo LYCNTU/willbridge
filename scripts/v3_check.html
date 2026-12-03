@@ -1,0 +1,121 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WillBridge V3 checks</title>
+<style>body{font:13px/1.5 monospace;margin:16px}.ok{color:#0a7}.bad{color:#c00;font-weight:bold}</style>
+<h3>WillBridge V3 — 商品資料庫／工具執行層／E2E 驗收測試（python -m http.server 後開 /scripts/v3_check.html）</h3>
+<div id="out"></div>
+<script src="../public/engine.js"></script>
+<script src="../public/products.js"></script>
+<script src="../public/care.js"></script>
+<script src="../public/health.js"></script>
+<script src="../public/catalog.js"></script>
+<script src="../public/runtime.js"></script>
+<script src="../public/demo_clients.js"></script>
+<script>
+const H = WBHealth, CAT = WBCatalog, R = WBRuntime, out = document.getElementById("out"), results = [];
+const line = (t, cls) => { const d = document.createElement("div"); d.className = cls || ""; d.textContent = t; out.appendChild(d); };
+function check(id, cond, msg) { results.push({ id, ok: !!cond, msg }); line(`${cond ? "PASS" : "FAIL"} ${id} ${msg}`, cond ? "ok" : "bad"); }
+const fetcher = (u) => fetch("../public/" + u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.text(); });
+const clone = (x) => JSON.parse(JSON.stringify(x));
+async function input(key, mutate) {
+  const d = WBDemos.DEMOS[key]; const docs = await WBDemos.loadDocs(d, fetcher);
+  const i = { client: clone(d.client), docs: docs.map((x) => x.kind === "pdf" ? { ...x, kind: "text" } : x), icope: d.icope, manual: [] };
+  if (mutate) mutate(i); return i;
+}
+const wan = (x) => Math.round(x / 1e4);
+(async () => {
+  try {
+    const C = await CAT.load(fetcher); window.__C = C;
+    check("CAT01", C.stats.funds === 53 && C.stats.insurance === 17 && C.stats.trusts === 15 && C.stats.total === 85 && C.stats.duplicateIds === 0, `匯入 ${JSON.stringify(C.stats)}`);
+    const f = C.byId["F-008052"];
+    check("CAT02", f && f.riskLevel === 2 && f.currency === "TWD" && f.fees.subscription === 0.03 && f.buckets[0] === "income" && f.raw["基金代號"] === "008052", "標準化欄位＋保留原始中文欄位（008052）");
+    const unk = C.byId["F-008014"];
+    check("CAT03", unk.riskLevel === null && unk.fees.subscription === null && unk.missingInformation.some((m) => /RR/.test(m)) && CAT.cost(unk, 1e6).oneTime === null, "未知 RR／費率 → null 並列入 missingInformation（不當成 0）");
+    const fake = CAT.normFund({ ...f.raw, "申購費率（公示）": 3, "基金代號": "X" });
+    check("CAT04", fake.fees.subscription === 0.03 && fake.normalizationNotes.length === 1, `百分數正規化：3 → ${fake.fees.subscription}（${fake.normalizationNotes[0]}）`);
+    const ctx3 = { client: { age: 65, goals: { riskTolerance: 3 }, family: {} }, profile: { medicalHistory: [] } };
+    const a1 = CAT.assess(C.byId["F-008004"], "growth", ctx3), a2 = CAT.assess(C.byId["F-008052"], "income", ctx3), a3 = CAT.assess(C.byId["F-008004"], "cash", { ...ctx3, client: { ...ctx3.client, goals: { riskTolerance: 5 } } });
+    check("CAT05", a1.status === "ineligible" && /RR4/.test(a1.hardFails.join()) && a2.status === "pending_verification" && a3.status === "ineligible", `硬性條件：RR4 對 KYC3 → ${a1.status}；RR2 收益型 → ${a2.status}（銷售未確認最多 pending）；成長型當現金 → ${a3.status}`);
+    check("CAT06", C.all.every((p) => CAT.assess(p, p.category === "fund" ? (p.buckets[0] || "growth") : (p.needs[0] || "legacy"), ctx3).status !== "eligible_candidate"), "未確認現行銷售的商品沒有任何一項被標成 eligible_candidate");
+    const ltc = CAT.searchInsurance(C, "ltc", ctx3);
+    check("CAT07", ltc.candidateCount === 0 && ltc.noMatch, `長照險：${ltc.noMatch}`);
+    const dep = CAT.assess(C.byId["T-003"], "dependent_care", ctx3);
+    check("CAT08", dep.status === "ineligible", `沒有身心障礙家屬 → T-003 ${dep.status}`);
+    const usdCash = CAT.assess(C.byId["F-3092"], "cash", ctx3);
+    check("CAT09", usdCash.status === "ineligible" && /匯率/.test(usdCash.hardFails.join()), "美元貨幣型不得當短期支出準備");
+
+    // ---- Runtime（規則式驅動同一組工具）
+    const runs = {};
+    for (const k of ["A", "B", "C"]) { const st = R.createRun(await input(k), C, { mode: "rule" }); R.runRule(st); runs[k] = st; }
+    window.__runs = runs;
+    for (const k of ["A", "B", "C"]) { const s = runs[k], c = s.ctx, v = c.validations[c.validations.length - 1];
+      line(`${k}: status=${s.status} sc=${c.scenarioSet.selected.join("")} plan=${c.planning} PV=${wan(c.cashflows[c.planning].totalNeedPV)}萬 success=${c.mc[c.planning] && c.mc[c.planning].successProb} validations=${c.validations.map((x) => x.passed ? "P" : "F:" + x.failed.join("/")).join(" → ")} selections=${c.selections.map((x) => x.productId + ":" + x.purpose + ":" + (x.amount == null ? "-" : wan(x.amount))).join(",")} ${s.ruleError || ""}`); }
+    check("RT01", ["A", "B", "C"].every((k) => runs[k].status === "completed" && runs[k].report), "三組示範客戶都由工具完成並產生報告");
+    check("RT02", runs.C.ctx.scenarioSet.selected.includes("G") && runs.C.ctx.scenarioSet.selected.includes("H") && !runs.A.ctx.scenarioSet.selected.includes("G"), `情境 G/H：A=${runs.A.ctx.scenarioSet.selected} B=${runs.B.ctx.scenarioSet.selected} C=${runs.C.ctx.scenarioSet.selected}`);
+    const hC = runs.C.ctx.costs.H, eC = runs.C.ctx.costs.E;
+    check("RT03", hC && hC.totalHealthCostToday >= eC.totalHealthCostToday && hC.totalHealthCostToday < eC.totalHealthCostToday + runs.C.ctx.costs.D.totalHealthCostToday, `H 多重風險不重複計算：H ${wan(hC.totalHealthCostToday)} 萬 ≥ E ${wan(eC.totalHealthCostToday)} 萬，且 < D+E`);
+    check("RT04", ["A", "B", "C"].every((k) => runs[k].log.every((l) => R.TOOLS[l.tool] && typeof l.ms === "number")), "執行紀錄每一步都是真實工具呼叫");
+    check("RT05", ["A", "B", "C"].every((k) => runs[k].ctx.selections.every((s) => s.eligibilityStatus !== "ineligible" && s.requiresHumanReview && s.sourceURL !== undefined && s.relatedScenarioIds && s.planningPurpose)), "選入商品都有狀態、來源、情境與用途，且需人工確認");
+    check("RT06", runs.C.ctx.selections.some((s) => s.category === "trust" && s.purpose === "care_payment") && !runs.A.ctx.selections.some((s) => s.purpose === "care_payment"), "C 選入照護支付信託、A 不需要");
+    check("RT07", new Set(["A", "B", "C"].map((k) => runs[k].ctx.selections.map((s) => s.productId + s.purpose + s.amount).join())).size === 3, "三組客戶商品方案不同");
+    check("RT08", ["A", "B", "C"].every((k) => runs[k].report.unverifiedNumbers.length === 0), "報告摘要中的數字都能對應工具輸出");
+
+    // ---- 硬性限制：工具層拒絕
+    const st = runs.B;
+    const rej = R.execTool(st, "selectProducts", { items: [{ productId: "F-008004", purpose: "growth", amount: 1e6, planningPurpose: "x", matchReasons: [] }, { productId: "F-NOPE", purpose: "growth", planningPurpose: "x", matchReasons: [] }] }, "test");
+    check("RT09", rej.ok && rej.model.rejected.length === 2 && rej.model.accepted.length === 0, `RR4 商品與不存在的商品都被拒絕：${rej.model.rejected.map((r) => r.productId + "：" + r.reason).join(" | ")}`);
+    const pre = R.execTool(R.createRun(await input("A"), C), "calculateCashflow", {}, "test");
+    check("RT10", !pre.ok && /generateLifeScenarios/.test(pre.error), `缺少前置步驟時回報錯誤：${pre.error}`);
+    const prov = R.checkNumbers(runs.A, "資產撐到 95 歲機率 37%，需要 8,765 萬");
+    check("RT11", prov.includes("8,765 萬"), `數字來源檢查抓到捏造數字：${prov.join("、")}`);
+
+    // ---- E2E Test 1：健康數值改變 → 下游全部改變
+    const B1 = runs.B, B2 = R.createRun(await input("B", (i) => { i.manual = [{ key: "fastingGlucose", value: 140 }, { key: "systolicBP", value: 165 }]; }), C); R.runRule(B2);
+    check("E2E1", R.isStale(B1, B2.input) && B2.ctx.risks.find((r) => r.riskId === "R-META").planningPriority === "high" && B2.ctx.costs.B.recurringMedicalCost > B1.ctx.costs.B.recurringMedicalCost && B2.ctx.cashflows[B2.ctx.planning].totalNeedPV > B1.ctx.cashflows[B1.ctx.planning].totalNeedPV,
+      `血糖 118→140、收縮壓 148→165：輸入雜湊改變（舊結果失效）；代謝風險 ${B1.ctx.risks.find((r) => r.riskId === "R-META").planningPriority}→high；B 每月醫療 ${B1.ctx.costs.B.recurringMedicalCost}→${B2.ctx.costs.B.recurringMedicalCost}；規劃 PV ${wan(B1.ctx.cashflows[B1.ctx.planning].totalNeedPV)}→${wan(B2.ctx.cashflows[B2.ctx.planning].totalNeedPV)} 萬；成功率 ${B1.ctx.mc[B1.ctx.planning].successProb}→${B2.ctx.mc[B2.ctx.planning].successProb}`);
+
+    // ---- E2E Test 2：方案失敗 → 依驗證結果修正 → 再驗證（以 by:"ai" 模擬一段 AI 工具序列，驗證工具層的自我修正機制；真正的 Bedrock 紀錄見線上測試）
+    const T = R.createRun(await input("C"), C), x = (n, a) => R.execTool(T, n, a, "ai", 1);
+    ["parseHealthPDF", "importHealthBank", "buildHealthProfile", "assessHealthRisks"].forEach((n) => x(n, {}));
+    x("generateLifeScenarios", {}); x("estimateMedicalCosts", {}); x("estimateCareCosts", {}); x("calculateCashflow", { allocation: "current" });
+    const sid = T.ctx.planning;
+    x("selectProducts", { items: [{ productId: "F-008052", purpose: "income", amount: 9e6, planningPurpose: "中期", matchReasons: [] }, { productId: "F-3084", purpose: "income", amount: 1.2e7, planningPurpose: "中期", matchReasons: [] }] });
+    const v1 = x("validatePlan", { scenarioId: "A" });
+    x("optimizeAssetAllocation", { scenarioId: sid }); x("calculateCashflow", { allocation: "optimized" }); x("planTrust", { scenarioId: sid });
+    x("selectProducts", { mode: "replace", items: [{ productId: "T-001", purpose: "care_payment", amount: Math.min(T.ctx.trust.trustTotal, T.ctx.activeAlloc.amounts.cash + T.ctx.activeAlloc.amounts.income), planningPurpose: "照護支付", matchReasons: [] }, { productId: "F-008052", purpose: "income", amount: Math.round(T.ctx.activeAlloc.amounts.income * 0.5), heldInTrust: "T-001", planningPurpose: "中期", matchReasons: [] }] });
+    T.ctx.selections = T.ctx.selections.filter((s) => s.productId !== "F-3084");
+    const v2 = x("validatePlan", { scenarioId: sid });
+    line(`E2E2 v1 failed=${v1.model.failed} → v2 failed=${v2.model.failed}`);
+    check("E2E2", !v1.model.passed && v1.model.failed.includes("planningScenario") && v1.model.failed.includes("bucketLimit") && ["planningScenario", "bucketLimit", "trust", "currencyConcentration"].every((k) => !v2.model.failed.includes(k)) && T.ctx.validations.length === 2,
+      `第 1 次驗證失敗（${v1.model.failed.join("、")}）→ 重新配置＋換商品 → 第 2 次：${v2.model.passed ? "全部通過" : "剩 " + v2.model.failed.join("、")}`);
+    const rep = x("generateReport", { advisorSummary: "客戶需要 12,345 萬照護費，請盡快處理這件事情。", keyActions: [] });
+    const rep2 = x("generateReport", { advisorSummary: "客戶需要 12,345 萬照護費，請盡快處理這件事情。", keyActions: [] });
+    check("E2E2b", !rep.ok && /12,345/.test(rep.error) && rep2.ok && T.report.unverifiedNumbers.length, "報告引用捏造數字 → 第一次被退回要求修正；仍堅持時接受但標示未驗證數字");
+
+    // ---- AI 迴圈協定測試（假 Bedrock：回傳 Converse 格式的 toolUse；驗證 toolResult 配對、錯誤回報與停止條件；真正的 Bedrock 測試在線上）
+    const script = [
+      [{ text: "先解析文件" }, { toolUse: { toolUseId: "t1", name: "parseHealthPDF", input: {} } }, { toolUse: { toolUseId: "t2", name: "importHealthBank", input: {} } }],
+      [{ toolUse: { toolUseId: "t3", name: "calculateCashflow", input: {} } }],
+      [{ toolUse: { toolUseId: "t4", name: "buildHealthProfile", input: {} } }, { toolUse: { toolUseId: "t5", name: "assessHealthRisks", input: {} } }],
+      [{ toolUse: { toolUseId: "t6", name: "generateLifeScenarios", input: { include: ["G"], reason: "測試加入" } } }],
+      [{ toolUse: { toolUseId: "t7", name: "estimateMedicalCosts", input: {} } }, { toolUse: { toolUseId: "t8", name: "estimateCareCosts", input: {} } }],
+      [{ toolUse: { toolUseId: "t9", name: "calculateCashflow", input: { allocation: "current" } } }],
+      [{ toolUse: { toolUseId: "t10", name: "validatePlan", input: { scenarioId: "A" } } }],
+      [{ text: "完成" }, { toolUse: { toolUseId: "t11", name: "generateReport", input: { advisorSummary: "這是測試用的顧問摘要，沒有引用任何數字。", keyActions: ["確認資料"] } } }],
+    ];
+    const seen = []; let k = 0;
+    const fakePost = async (body) => { seen.push(JSON.parse(JSON.stringify(body.messages))); const content = script[k++]; return { message: { role: "assistant", content }, stopReason: "tool_use", usage: { inputTokens: 10, outputTokens: 5 }, promptVersion: "test", model: "fake" }; };
+    const ai = R.createRun(await input("B"), C);
+    await R.runAI(ai, { post: fakePost, maxTurns: 20 });
+    const lastMsgs = seen[seen.length - 1], m2 = seen[2];
+    const tr = m2[m2.length - 1].content[0].toolResult;
+    check("AI01", ai.status === "completed" && ai.turns === 8 && ai.report && ai.report.by === "ai" && ai.log.every((l) => l.by === "ai") && ai.decisions.length === 2,
+      `AI 迴圈：${ai.turns} 回合、${ai.log.length} 次工具、狀態 ${ai.status}`);
+    check("AI02", tr.toolUseId === "t3" && tr.status === "error" && /generateLifeScenarios/.test(JSON.stringify(tr.content)) && lastMsgs.every((m, i) => m.role === (i % 2 ? "assistant" : "user")),
+      `前置步驟錯誤以 toolResult status=error 回傳給模型（${JSON.stringify(tr.content[0].json).slice(0, 60)}…）；訊息角色交替正確`);
+    check("AI03", ai.ctx.scenarioSet.selected.includes("G") && ai.ctx.scenarioSet.aiAdjustments.includes("加入 G"), "AI 的 include 調整會被記錄並追溯");
+  } catch (e) { line("ERROR " + e.stack, "bad"); results.push({ id: "ERR", ok: false, msg: e.message }); }
+  window.__results = results;
+  line(`== ${results.filter((r) => r.ok).length}/${results.length} passed`, results.every((r) => r.ok) ? "ok" : "bad");
+})();
+</script>

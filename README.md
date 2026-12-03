@@ -70,6 +70,28 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 - 驗收測試：`python -m http.server 8765` 後開 `http://localhost:8765/scripts/health_check.html`（24 項，含 AC01–AC20 的主要條件）。
 - 限制：健康風險是規劃優先度，不是疾病機率；未實作國健署慢性病風險模型（未取得公式）；費用多為示範假設；PDF 只支援文字型（以 pdf.js 讀取），掃描檔需 OCR 尚未啟用；文件自動化尚未開通。
 
+## V3：真正的 AI Agent（Bedrock Tool Use）＋ 華南商品資料庫
+
+**架構**：瀏覽器保存統一的 Agent Run State（`runId`、`status` pending/running/needs_input/partial/completed/failed、完整工具紀錄、AI 決策文字、驗證歷程），七個頁面共用。每一步由瀏覽器把對話送到 `api/plan.py`；後端**只在伺服器端**載入 `prompts/` 的 System Prompt 與 `prompts/tools.json`（前端無法覆寫），呼叫一次 Bedrock Converse 後回傳模型訊息。模型回傳的 `toolUse` 由瀏覽器端 `public/runtime.js` **實際執行**（健康／財務引擎＋商品資料庫），以 `toolResult` 回傳，直到模型呼叫 `generateReport`（上限 24 回合；每次請求只呼叫一次模型，不會超過 Vercel 60 秒限制；中斷後可「繼續 AI 執行」）。
+
+- **System Prompt**：`prompts/base.md`（全域規則）＋ `orchestrator.md` ＋ 10 個專業模組（健康文件、健康風險、人生情境、財務規劃、投資、保險、信託傳承、商品媒合、驗證、報告）。修改檔案並重新部署即可；`promptVersion`（所有 prompt＋工具定義的 SHA-256 前 12 碼）會記錄在每次執行與報告中，變更紀錄見 `prompts/CHANGELOG.md`。
+- **工具（28 個）**：parseHealthPDF、importHealthBank、buildHealthProfile、assessHealthRisks、requestMissingInfo、generateLifeScenarios、estimateMedicalCosts、estimateCareCosts、calculateCashflow、evaluateLiquidity、runMonteCarlo、optimizeAssetAllocation、calculateWithdrawalPlan、analyzeInsuranceGap、searchFundProducts、searchInsuranceProducts、searchTrustProducts、getProductDetails、compareProducts、validateProductSuitability、calculateProductCosts、selectProducts、evaluateHomeEquity、planTrust、estimateEstate、solveSpendingAdjustment、validatePlan、generateReport。前置步驟不足、參數錯誤、商品不符資格時，工具回傳 `status: error`，由模型自行修正。
+- **人生情境 A–H**：新增 G 家庭照護人力不足、H 多重風險同時發生（照護費用逐年取較高者、一次性費用相加，避免重複計算）。
+- **驗證（validatePlan）**：達標機率、傳承目標、緊急準備金、KYC 上限、以最吃緊情境驗證、配置已套用、照護信託安排、商品資格、各桶金額上限、商品＋信託不超過金融資產、保險／信託／投資不重複計算、外幣集中度（≤30%）、KYC 不因健康改變。未通過時回傳修正建議，模型重新規劃（每次驗證都留快照，可比較原方案與調整後方案）。
+- **報告數字來源檢查**：`generateReport` 會比對顧問摘要中的每個數字是否來自工具輸出或客戶輸入；第一次有捏造數字會被退回要求修正。
+- **備援**：Bedrock 未上線或呼叫失敗時，自動改用規則式 Orchestrator 跑**同一組工具**，畫面、執行紀錄、報告都標示「規則式備援，非 AI」。輸入頁另有「離線規則式」按鈕。
+- **安全**：AWS 金鑰只放在 Vercel 環境變數；送到 Bedrock 的只有去識別化的示範資料（不含姓名、身分證）；上傳檔案只接受 PDF／TXT／CSV（≤5 MB）與 JSON／XML（≤2 MB）；後端驗證訊息格式、工具白名單、請求大小，並禁止在訊息中覆寫 system。
+
+### 商品資料庫（85 項：基金 53、保險 17、信託 15）
+- 位置：`public/data/hncb-catalog.json`（由 `data/products/WillBridge_HNCB_金融商品資料庫.xlsx` 匯出，資料日期 2026-12-04）。
+- 標準化：`public/catalog.js` 保留原始中文欄位（`raw`），另產生標準欄位：`productId`（基金 `F-代號`、保險 `I-…`、信託 `T-…`）、`riskLevel`（RR 數字）、`currency`、`buckets`（由「Agent用途（設計標籤）」對應 cash/income/growth）、`needs`（保險類型與信託類別對應）、`fees`（小數；>1 視為百分數換算並記錄）、`sourceURL`、`sourceDate`、`missingInformation`。未知值一律為 `null`，不當作 0，也不當作符合。
+- 兩階段媒合：硬性條件（KYC→最高 RR、用途標籤、短期資金不得外幣、保險類型／保障年齡、信託家庭條件）→ Demo 計分（`RULES.scoring`，不是銀行正式適合度制度）。狀態：`eligible_candidate`／`pending_verification`／`ineligible`／`unavailable`。資料庫中沒有任何商品已確認現行銷售，所以全部最多是 `pending_verification`，且都標示需人工確認。資料庫沒有長照保險，搜尋會明說「目前資料庫無符合條件的商品」。
+- 更新：取得新 JSON 後執行 `python scripts/validate_catalog.py --from-json 新檔.json`（驗證通過才覆蓋）；對照規則（KYC→RR、用途標籤、信託需求、計分權重）在 `public/catalog.js` 的 `RULES`。
+
+### 示範健檢 PDF 與測試
+- `public/samples/health_report_{A,B,C}.pdf`：三頁、文字型、虛構資料（`python scripts/make_demo_pdfs.py` 以 Edge 產生），頁面以 pdf.js 實際解析；解析器會還原 PDF 字型常見的康熙部首碼位（例如「⾝⾼」→「身高」）與中文字間空白。
+- 測試（`python -m http.server 8765` 後開）：`/scripts/v3_check.html`（26 項：商品匯入與正規化、硬性條件、工具前置檢查、三組示範、E2E 健康數值改變→下游全部改變、E2E 方案失敗→修正→再驗證、報告數字來源、AI 迴圈協定）與 `/scripts/health_check.html`（V2 24 項）。真正的 Bedrock 執行需在 Vercel 上測試。
+
 ## 設計原則
 
 1. **金額全由程式計算**：Python 引擎（`willbridge/`）與瀏覽器版（`public/engine.js`）邏輯相同，`scripts/parity_check.py` 比對兩邊結果。

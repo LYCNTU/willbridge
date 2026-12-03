@@ -84,10 +84,18 @@
   /* =====================================================================
    * 2. Health Document Parser（文字／PDF 文字層／健康存摺 JSON／XML）
    * ===================================================================== */
+  // PDF 文字層常見問題：字型把「身、高、血、白、行、力」等字對應到康熙部首（U+2F00–U+2FDF）或部首補充（U+2E80–U+2EFF）碼位，
+  // 且在中文字之間插入空白。逐字 NFKC 還原部首、移除中文字之間的空白（不動全形標點與數字）。
+  function normalizeExtractedText(text) {
+    const CJK = "\u3400-\u9FFF\u3000-\u303F\uFF01-\uFF1F（）【】";
+    return String(text).replace(/[\u2E80-\u2EFF\u2F00-\u2FDF]/g, (ch) => ch.normalize("NFKC"))
+      .replace(new RegExp(`([${CJK}])[ \t]+(?=[${CJK}])`, "g"), "$1")
+      .replace(/^[ \t]+|[ \t]+$/gm, "");
+  }
   function parseHealthText(text, source = "上傳文件") {
     const out = { source, records: [], diagnoses: [], icope: {}, person: {}, lifestyle: {}, warnings: [] };
     if (!text || !text.trim()) { out.error = "文件沒有可讀取的文字（若是掃描檔，需 OCR 或具視覺能力的模型，目前雲端未啟用）"; return out; }
-    const t = text.replace(/\r/g, "");
+    const t = normalizeExtractedText(text.replace(/\r/g, ""));
     const date = normDate((t.match(/(檢查日期|檢驗日期|報告日期|採檢日期|Date)[^\d\n]{0,8}([\d\/\-.年月]{6,12})/) || [])[2]);
     const lines = t.split("\n");
     const seen = new Set();
@@ -368,7 +376,7 @@
   /* =====================================================================
    * 6. Life Scenario Engine — Agent 依風險自主挑選情境
    * ===================================================================== */
-  const SC_NAME = { A: "健康退休", B: "慢性疾病管理", C: "突發重大疾病與復健", D: "行動功能退化及長期照護", E: "認知退化與失能後財產管理", F: "長壽及高齡資產耗盡" };
+  const SC_NAME = { A: "健康退休", B: "慢性疾病管理", C: "突發重大疾病與復健", D: "行動功能退化及長期照護", E: "認知退化與失能後財產管理", F: "長壽及高齡資產耗盡", G: "家庭照護人力不足", H: "多重風險同時發生" };
   function generateLifeScenarios(hp, risks, client) {
     const r = Object.fromEntries(risks.map((x) => [x.riskId, x]));
     const P = (id) => (r[id] ? PRI[r[id].planningPriority] : 0);
@@ -383,10 +391,30 @@
     if (P("R-CV") >= 2 || P("R-KID") >= 3 || r["R-CA"]) pick("C", `心血管／腎臟／癌症規劃優先度達「${PRI_LABEL[r["R-CV"].planningPriority]}」，需要壓力測試突發重大疾病`, ["R-CV", "R-KID", "R-CA"].filter((id) => r[id] && P(id) >= 2));
     if (P("R-MOB") >= 2 || age >= 75) pick("D", P("R-MOB") >= 2 ? "行動功能有退化訊號" : "75 歲以上，納入高齡照護情境", ["R-MOB"]);
     if (P("R-COG") >= 2) pick("E", "有認知退化訊號：需要照護資金與失能後的財產管理安排", ["R-COG"]);
-    const skipped = Object.keys(SC_NAME).filter((k) => !selected.includes(k)).map((k) => ({ scenarioId: k, reason: k === "B" ? "沒有達「中」以上的慢性病風險因子" : k === "C" ? "心血管／腎臟規劃優先度未達「中」" : k === "D" ? "未見行動功能退化訊號且未滿 75 歲" : k === "E" ? "未見認知退化訊號" : "未滿 60 歲" }));
+    const fam = client.family || {}, capacity = fam.careCapacity || "enough";
+    const careSc = selected.filter((id) => ["C", "D", "E"].includes(id));
+    if (capacity !== "enough" && (careSc.length || age >= 70)) pick("G", `家庭照顧人力「${capacity === "none" ? "沒有" : "有限"}」${careSc.length ? `，且有 ${careSc.join("、")} 照護情境` : "，且已 70 歲以上"}：壓力測試主要照顧者無法負擔時改用聘僱看護／機構`, careSc.length ? careSc.map((id) => (why.find((w) => w.scenarioId === id) || {}).triggeringRiskFactors || []).flat() : ["R-LONG"]);
+    const multi = selected.filter((id) => ["B", "C", "D", "E", "G"].includes(id));
+    if (multi.length >= 2) pick("H", `同時有 ${multi.join("、")} 等情境：疊加成多重風險情境（逐年取各項照護費用較高者、一次性費用與慢性病費用合併）`, [...new Set(multi.flatMap((id) => (why.find((w) => w.scenarioId === id) || {}).triggeringRiskFactors || []))]);
+    const SKIP = { B: "沒有達「中」以上的慢性病風險因子", C: "心血管／腎臟規劃優先度未達「中」", D: "未見行動功能退化訊號且未滿 75 歲", E: "未見認知退化訊號", F: "未滿 60 歲", G: capacity === "enough" ? "家庭照顧人力足夠" : "沒有照護情境且未滿 70 歲", H: "未同時出現兩項以上健康情境" };
+    const skipped = Object.keys(SC_NAME).filter((k) => !selected.includes(k)).map((k) => ({ scenarioId: k, reason: SKIP[k] }));
     const chronicLoad = +chronic.reduce((s, id) => s + (id !== "R-LIPID" && P(id) >= 3 ? 1.6 : 1), 0).toFixed(1);
     const ctx = { chronicCount: chronic.length, chronicLoad, cv: P("R-CV"), mob: P("R-MOB"), cog: P("R-COG"), age };
-    return { selected, why, skipped, ctx, scenarios: selected.map((id) => scenarioDef(id, ctx, client, why.find((w) => w.scenarioId === id))) };
+    const set = { selected, why, skipped, ctx };
+    set.scenarios = selected.map((id) => makeScenario(id, set, client));
+    return set;
+  }
+  // 依 id 建立情境（AI 可用 include 加入系統未自動挑選的情境）
+  function makeScenario(id, set, client) {
+    const w = set.why.find((x) => x.scenarioId === id);
+    if (id !== "H") return scenarioDef(id, set.ctx, client, w);
+    const comps = set.selected.filter((k) => ["B", "C", "D", "E", "G"].includes(k));
+    const base = scenarioDef("H", set.ctx, client, w);
+    base.components = (comps.length ? comps : ["B", "C"]).map((k) => scenarioDef(k, set.ctx, client, set.why.find((x) => x.scenarioId === k)));
+    base.chronicLoad = set.ctx.chronicLoad; base.chronicCount = set.ctx.chronicCount;
+    base.financialManagementRequirement = base.components.some((c) => c.financialManagementRequirement);
+    base.planningAssumptions = [`疊加 ${base.components.map((c) => c.scenarioId).join("、")}：照護與看護費用逐年取較高者（避免同一位照顧者重複計算），一次性醫療與復健費用相加`, `規劃到 ${base.horizonAge} 歲`];
+    return base;
   }
   function scenarioDef(id, ctx, client, w) {
     const fam = client.family || {}, capacity = fam.careCapacity || "enough", pref = fam.carePreference || "home";
@@ -417,10 +445,16 @@
       if (longTermCareMode === "institution") base.phases.push({ from: s + 3, years: 7, cost: "institution", label: "中重度：住宿式機構", ltc: 8 });
       else { base.phases.push({ from: s + 3, years: 7, cost: "severe_care", label: "中重度：高度依賴照護", ltc: 8 }); if (longTermCareMode === "home+caregiver") base.phases.push({ from: s + 3, years: 7, cost: "live_in_caregiver", label: "住家看護（家庭照顧人力不足）", family: true }); }
     }
+    if (id === "G") {
+      const s = startOf(Math.max(ctx.cog, ctx.mob), 1, 4, 85), mode = capacity === "none" || pref === "institution" ? "institution" : "home+caregiver";
+      base.longTermCareMode = mode; base.assumedStartYear = s; base.assumedDuration = 8; base.financialManagementRequirement = ctx.cog >= 2;
+      if (mode === "institution") base.phases.push({ from: s, years: 8, cost: "institution", label: "主要照顧者無法負擔：住宿式機構", ltc: 5 });
+      else { base.phases.push({ from: s, years: 8, cost: "home_care", label: "居家照護", ltc: 5 }); base.phases.push({ from: s, years: 8, cost: "live_in_caregiver", label: "主要照顧者無法負擔：聘僱住家看護", family: true }); }
+    }
     base.planningAssumptions = [
       base.chronicCount ? `目前已有 ${base.chronicCount} 項慢性病風險因子（規劃優先度「高」者以 1.6 倍計），每項每月自付管理費用（示範假設）` : null,
       base.assumedStartYear != null ? `假設第 ${base.assumedStartYear} 年（${ctx.age + base.assumedStartYear} 歲）發生，持續約 ${base.assumedDuration} 年——時間點是規劃假設，不是預測` : null,
-      ["D", "E"].includes(id) ? `照護方式：${longTermCareMode === "institution" ? "住宿式機構" : longTermCareMode === "home+caregiver" ? "居家＋聘僱看護（家庭照顧人力不足）" : "居家照護（家人可協助）"}` : null,
+      ["D", "E", "G"].includes(id) ? `照護方式：${longTermCareMode === "institution" ? "住宿式機構" : longTermCareMode === "home+caregiver" ? "居家＋聘僱看護（家庭照顧人力不足）" : "居家照護（家人可協助）"}` : null,
       `規劃到 ${base.horizonAge} 歲`,
     ].filter(Boolean);
     return base;
@@ -435,6 +469,18 @@
     const years = [];
     for (let t = 0; t < H; t++) years.push({ t, age: client.age + t, medical: 0, chronic: 0, rehab: 0, ltc: 0, familyCare: 0, oneTime: 0, ltcBenefitIfApproved: 0, labels: [] });
     for (const y of years) { y.medical = C.baseline_medical * 12; y.chronic = C.chronic_condition * 12 * (sc.chronicLoad || 0); }
+    if (sc.components) {
+      // 多重風險：逐年合併（照護取較高者、一次性與復健相加），避免同一照顧需求重複計算
+      const parts = sc.components.map((c) => estimateHealthcareCosts({ ...c, horizonAge: sc.horizonAge }, client, opts));
+      for (const y of years) {
+        const ys = parts.map((p) => p.years[y.t]).filter(Boolean);
+        y.rehab = Math.max(0, ...ys.map((x) => x.rehab)); y.oneTime = ys.reduce((a, x) => a + x.oneTime, 0);
+        const care = ys.reduce((b, x) => (x.ltc + x.familyCare > b.ltc + b.familyCare ? x : b), { ltc: 0, familyCare: 0 });
+        y.ltc = care.ltc; y.familyCare = care.familyCare; y.ltcBenefitIfApproved = Math.max(0, ...ys.map((x) => x.ltcBenefitIfApproved));
+        y.labels = [...new Set(ys.flatMap((x) => x.labels))];
+      }
+      sc = { ...sc, phases: [], oneTime: [] };
+    }
     for (const ph of sc.phases) for (let t = ph.from; t < Math.min(H, ph.from + ph.years); t++) {
       const amt = C[ph.cost] * 12, y = years[t];
       if (ph.cost === "rehab") y.rehab += amt; else if (ph.family) y.familyCare += amt; else y.ltc += amt;
@@ -760,7 +806,7 @@
     const planIdx = () => { let k = 0; S.cashflows.forEach((f, i) => { if (f.endLiquid < S.cashflows[k].endLiquid) k = i; }); return k; };
     let pi = planIdx();
     note("Plan", `以最吃緊的情境「${S.costs[pi].scenarioId} ${SC_NAME[S.costs[pi].scenarioId]}」作為規劃情境（期末資產最低）`);
-    S.needsTrust = S.scenarioSet.scenarios.some((s) => s.financialManagementRequirement || s.scenarioId === "D");
+    S.needsTrust = S.scenarioSet.scenarios.some((s) => s.financialManagementRequirement || ["D", "G"].includes(s.scenarioId));
     let extras = {};
     for (let it = 1; it <= maxIter; it++) {
       const cf = S.cashflows[pi], cost = S.costs[pi];
@@ -831,9 +877,9 @@
   }
 
   const api = { FIELDS, ICOPE, ICD, DX_LABEL, COSTS, SC_NAME, BUCKET, GROWTH_CAP, RISK_LABEL, PRI, PRI_LABEL, SIM_PRODUCTS, TOOLS,
-    parseHealthText, parseNhiJson, parseNhiXml, parseHealthDocuments, buildHealthProfile, assessHealthRisks, generateLifeScenarios, estimateHealthcareCosts,
+    parseHealthText, normalizeExtractedText, parseNhiJson, parseNhiXml, parseHealthDocuments, buildHealthProfile, assessHealthRisks, generateLifeScenarios, estimateHealthcareCosts,
     currentAllocation, calculateLifetimeCashflow, runMonteCarloSimulation, optimizeAssetAllocation, evaluateLiquidity, analyzeInsuranceGap, searchInsuranceProducts,
-    searchFundProducts, planTrust, estimateEstate, evaluateHomeEquity, validateFinancialPlan, checkDataCompleteness, solveSpendingAdjustment, runAgent, liquidOf, costTable, toLegacyClient };
+    searchFundProducts, planTrust, estimateEstate, evaluateHomeEquity, validateFinancialPlan, checkDataCompleteness, solveSpendingAdjustment, runAgent, liquidOf, costTable, toLegacyClient, makeScenario, portfolioStats };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBHealth = api;
 })(typeof window !== "undefined" ? window : globalThis);
