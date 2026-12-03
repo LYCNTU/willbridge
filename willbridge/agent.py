@@ -24,7 +24,7 @@ SYSTEM_PROMPT = """你是 WillBridge AI，華南銀行財富管理與信託顧�
 規則：
 1. 所有金額、稅額、狀態一律呼叫工具取得，不可自行計算或猜測。
 2. 介紹華南產品時，只能使用 search_hua_nan_products 回傳的產品與名稱，不可自行杜撰產品。優先推基金（華南永昌投信）與保險（凱基、台灣人壽、華南產險）。
-3. 不以年齡判斷客戶是否失能；不從交易推論任何疾病。
+3. 不以年齡判斷客戶是否失能；不從交易推論任何疾病。估照護費用時，先用 estimate_long_term_care 依長照 2.0 給付算出「自付淨額」，再把它當作信託每月要撥付的金額；CMS 等級與核定須由照管專員評估，不可自行推定。
 4. 只有健康時才建議新投保或新申購基金；客戶已確診或失能後，不提出任何新的贈與、節稅、投保或申購建議，只把既有保單接上保險金信託、依清醒時的契約執行。
 5. 每個結論附上工具回傳的依據（法條或計算結果），稅務與法律結論註明需會計師、律師確認。
 6. 所有執行項目都標示為「待人員審核」。用繁體中文回答，簡潔、口語。"""
@@ -69,6 +69,14 @@ TOOL_SPECS = [
                   "inputSchema": {"json": {"type": "object", "properties": {
                       "stage": {"type": "string", "enum": ["healthy", "health_change", "incapacitated"], "description": "客戶階段：健康時 / 健康變化時 / 失能後"},
                       "keyword": {"type": "string", "description": "依產品名稱或用途關鍵字篩選，例如『基金』『保險』『安養』『家族辦公室』"}}}}}},
+    {"toolSpec": {"name": "estimate_long_term_care",
+                  "description": "依長照 2.0 給付及支付基準，試算某照護情境每月的『自付淨額』（給付後家庭要付、信託要撥付的金額）。資料來自 data/ltc_benefits_tw.json（衛福部）。CMS 等級與給付須經照管專員評估核定，未核定時保守不扣給付。",
+                  "inputSchema": {"json": {"type": "object", "properties": {
+                      "cms": {"type": "integer", "description": "長照失能等級 CMS 2–8（需經照管專員評估，勿自行推定）"},
+                      "identity": {"type": "integer", "enum": [1, 2, 3], "description": "身分別：1 低收入戶、2 中低收入戶、3 一般戶"},
+                      "gross_care_monthly": {"type": "integer", "description": "每月照護毛費用（由理專/個案提供的實際或示範金額）"},
+                      "confirmed": {"type": "boolean", "description": "是否已完成長照核定；true 才抵扣給付"}},
+                      "required": ["cms", "gross_care_monthly"]}}}},
 ]
 
 
@@ -132,6 +140,22 @@ def dispatch(name: str, args: dict) -> dict:
         return {"count": len(items), "note": "只能使用以下華南現有產品與名稱，優先基金與保險；費率與限制依華南公告。",
                 "products": [{"name": p["name"], "unit": p["unit"], "purpose": p["purpose"],
                               "stage": p.get("stage"), "sources": [s["t"] for s in p.get("sources", [])]} for p in items]}
+    if name == "estimate_long_term_care":
+        ltc = json.loads((DATA / "ltc_benefits_tw.json").read_text(encoding="utf-8"))
+        cms = str(args.get("cms"))
+        identity = str(args.get("identity", 3))
+        gross = int(args.get("gross_care_monthly", 0))
+        confirmed = bool(args.get("confirmed", False))
+        tariff = int(ltc["care_monthly"].get(cms, 0))
+        copay = ltc["copay_percent"].get(identity, {}).get("care", 16)
+        offset = round(tariff * (1 - copay / 100))
+        applied = min(offset, gross) if (confirmed and tariff) else 0
+        net = max(0, gross - applied)
+        return {"cms": args.get("cms"), "identity": int(identity), "gross_care_monthly": gross,
+                "care_tariff_monthly": tariff, "copay_percent": copay, "benefit_offset": offset,
+                "applied_offset": applied, "net_self_pay_monthly": net, "confirmed": confirmed,
+                "note": "給付後自付淨額即信託每月要撥付的金額；未核定(confirmed=false)不扣給付，保守以毛額計。CMS 與核定須經照管專員評估。",
+                "source": "衛福部《長期照顧給付及支付基準》 data/ltc_benefits_tw.json；長照申請 1966"}
     return {"error": f"unknown tool {name}"}
 
 
