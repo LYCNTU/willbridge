@@ -60,6 +60,11 @@ const wan = (x) => Math.round(x / 1e4);
     check("RT07", new Set(["A", "B", "C"].map((k) => runs[k].ctx.selections.map((s) => s.productId + s.purpose + s.amount).join())).size === 3, "三組客戶商品方案不同");
     check("RT08", ["A", "B", "C"].every((k) => runs[k].report.unverifiedNumbers.length === 0), "報告摘要中的數字都能對應工具輸出");
 
+    // ---- AC25：沒有可行方案 → 停止並說明（不強行產生合格結論）
+    const poor = R.createRun(await input("C", (i) => { Object.assign(i.client.finance, { deposits: 2e6, funds: 0, bonds: 0, realEstateHome: 0 }); }), C); R.runRule(poor);
+    const pv = poor.ctx.validations[poor.ctx.validations.length - 1];
+    check("RT12", poor.status === "completed" && !pv.passed && poor.ctx.spending && poor.log.some((l) => l.tool === "solveSpendingAdjustment") && /未完全達標/.test(poor.report.advisorSummary),
+      `資產 200 萬、無房產：驗證 ${poor.ctx.validations.length} 次仍未通過（${pv.failed.join("、")}）→ 計算取捨（${poor.ctx.spending.factor ? "生活費 ×" + poor.ctx.spending.factor : poor.ctx.spending.note}）並在報告說明未達標`);
     // ---- 硬性限制：工具層拒絕
     const st = runs.B;
     const rej = R.execTool(st, "selectProducts", { items: [{ productId: "F-008004", purpose: "growth", amount: 1e6, planningPurpose: "x", matchReasons: [] }, { productId: "F-NOPE", purpose: "growth", planningPurpose: "x", matchReasons: [] }] }, "test");

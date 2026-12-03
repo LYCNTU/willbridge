@@ -90,7 +90,7 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 
 ### 示範健檢 PDF 與測試
 - `public/samples/health_report_{A,B,C}.pdf`：三頁、文字型、虛構資料（`python scripts/make_demo_pdfs.py` 以 Edge 產生），頁面以 pdf.js 實際解析；解析器會還原 PDF 字型常見的康熙部首碼位（例如「⾝⾼」→「身高」）與中文字間空白。
-- 測試（`python -m http.server 8765` 後開）：`/scripts/v3_check.html`（27 項：商品匯入與正規化、硬性條件、工具前置檢查、三組示範、E2E 健康數值改變→下游全部改變、E2E 方案失敗→修正→再驗證、報告數字來源、AI 迴圈協定）與 `/scripts/health_check.html`（V2 24 項）。真正的 Bedrock 執行需在 Vercel 上測試。
+- 測試（`python -m http.server 8765` 後開）：`/scripts/v3_check.html`（28 項：商品匯入與正規化、硬性條件、工具前置檢查、三組示範、E2E 健康數值改變→下游全部改變、E2E 方案失敗→修正→再驗證、報告數字來源、AI 迴圈協定、無可行方案）。線上 Bedrock 實測紀錄與 AC 驗收狀態見 `docs/V3_DELIVERY.md`與 `/scripts/health_check.html`（V2 24 項）。真正的 Bedrock 執行需在 Vercel 上測試。
 
 ## 設計原則
 
