@@ -224,6 +224,7 @@
       <div class="on"><span class="n">4</span>華南產品配置</div>
     </div>
     <div class="card star" id="cHealth"></div>
+    <div class="card star" id="cCare"></div>
     <div class="card" id="cData"></div>
     <div class="card star" id="cAI"></div>
     <div class="card" id="cAlloc"></div>
@@ -239,8 +240,9 @@
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="check.js"></script>
+<script src="care.js"></script>
 <script>
-const WB=window.WB, MP=window.WBProducts, CK=window.WBCheck;
+const WB=window.WB, MP=window.WBProducts, CK=window.WBCheck, CA=window.WBCare;
 const $=(id)=>document.getElementById(id);
 const wan=(x)=> x>=1e8 ? (x/1e8).toFixed(x%1e8?1:0)+" 億" : Math.round(x/1e4).toLocaleString()+" 萬";
 const pct=(x)=>Math.round(x*100)+"%";
@@ -304,9 +306,44 @@ function buildCustom(){
 }
 $("f_run").addEventListener("click",()=>{ const c=buildCustom(); if(!c)return; CUROBJ=c; showForm(false); renderFlow(c); });
 
+function renderCare(c){
+  if(!c._careSc) c._careSc = c.health==="healthy"?"healthy":c.health==="early_cognitive"?"moderate_dementia":"mild_dementia";
+  if(c._careId==null) c._careId=3;
+  const est=CA.estimate(c._careSc,c._careId,!!c._careConf);
+  const scBtns=Object.keys(CA.SCENARIOS).map(k=>`<button type="button" data-sc="${k}" class="scb ${k===c._careSc?'on':''}" style="border:1.5px solid ${k===c._careSc?'var(--hn)':'var(--line)'};background:${k===c._careSc?'var(--hn)':'#fff'};color:${k===c._careSc?'#fff':'#555'};border-radius:999px;padding:6px 12px;font-size:12.5px;cursor:pointer">${CA.SCENARIOS[k].label}</button>`).join("");
+  const idOpts=[3,2,1].map(k=>`<option value="${k}" ${String(k)===String(c._careId)?'selected':''}>${CA.IDENTITY_LABEL[k]}</option>`).join("");
+  const useBudget=est.gross<=0;
+  const svc=est.services&&est.services.length?`<div class="note" style="margin:0 0 8px"><b>可探詢的長照服務：</b>${est.services.join("、")}</div>`:"";
+  const needs=est.needs&&est.needs.length?`<div class="note" style="margin:0 0 10px"><b>照護需求：</b>${est.needs.join("、")}</div>`:"";
+  $("cCare").innerHTML=`<span class="ey">醫療這關 ・ 健康 → 長照費用</span>
+    <h3>醫療與長照費用推估</h3>
+    <p class="lead">把健康情境換算成「每月要花多少」、長照 2.0 給付後「自己付多少」——這是試算的輸入，不是醫療診斷（資料來自夥伴建立、附官方來源的長照資料庫）</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">${scBtns}</div>
+    <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center;margin-bottom:12px;font-size:13.5px">
+      <label>身分別：<select id="care_id" style="border:1px solid var(--line);border-radius:8px;padding:6px 8px">${idOpts}</select></label>
+      <label><input type="checkbox" id="care_conf" ${c._careConf?'checked':''}> 已完成長照核定（打勾才抵扣給付）</label>
+    </div>
+    ${needs}${svc}
+    ${useBudget?`<div class="result3"><div><div class="l">目前每月照護預算</div><div class="v">${wan(c._careMonthly||c.goals.care_monthly)}</div><div class="s">健康時先用預算準備</div></div>
+      <div><div class="l">長照 2.0 給付</div><div class="v" style="font-size:20px">尚無資格</div><div class="s">失能評估後才有</div></div>
+      <div><div class="l">自付淨額 / 月</div><div class="v">${wan(c._careMonthly||c.goals.care_monthly)}</div><div class="s">全額自備</div></div></div>`
+    :`<div class="result3">
+      <div><div class="l">每月照護毛費用</div><div class="v">${wan(est.gross)}</div><div class="s">${est.scenario}</div></div>
+      <div><div class="l">長照 2.0 給付（估）</div><div class="v" style="color:var(--jade)">${est.applied?('−'+wan(est.applied)):'未抵扣'}</div><div class="s">CMS ${est.cms}・額度 ${est.tariff.toLocaleString()}</div></div>
+      <div><div class="l">自付淨額 / 月</div><div class="v">${wan(est.net)}</div><div class="s">信託要撥付這塊</div></div></div>
+      <div style="margin-top:12px"><button class="btn" id="care_apply">用「自付淨額 ${wan(est.net)}／月」重新試算 →</button></div>`}
+    <p class="note">${est.note}　依據：${CA.SOURCES[0]}；長照申請見 1966。CMS 等級與給付須經照管專員評估核定，此為示範試算。</p>`;
+  const el=$("cCare");
+  el.querySelectorAll("[data-sc]").forEach(b=>b.onclick=()=>{c._careSc=b.dataset.sc;c._careConf=c._careConf&&CA.SCENARIOS[c._careSc].cms>0;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);});
+  const idSel=$("care_id"); if(idSel) idSel.onchange=()=>{c._careId=idSel.value;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);};
+  const cf=$("care_conf"); if(cf) cf.onchange=()=>{c._careConf=cf.checked;const e2=CA.estimate(c._careSc,c._careId,!!c._careConf);c._careMonthly=e2.gross>0?e2.net:null;renderFlow(c);};
+  const ap=$("care_apply"); if(ap) ap.onclick=()=>{c._careMonthly=est.net;renderFlow(c);};
+}
 function renderFlow(c){
   const asOf="2026-12-01";
-  const r=WB.plan(c,c.goals,{},c.health,asOf,true);
+  const goals={...c.goals}; if(c._careMonthly) goals.care_monthly=c._careMonthly;
+  const r=WB.plan(c,goals,{},c.health,asOf,true);
+  renderCare(c);
   const m=MP.match(c,r,c.health);
   const fp=MP.fundInsurancePlan(c,r,c.health);
   const cc=MP.clientContribution(c,r,c.health);
