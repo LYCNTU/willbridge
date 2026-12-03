@@ -67,6 +67,8 @@ const wan = (x) => Math.round(x / 1e4);
     const pre = R.execTool(R.createRun(await input("A"), C), "calculateCashflow", {}, "test");
     check("RT10", !pre.ok && /generateLifeScenarios/.test(pre.error), `缺少前置步驟時回報錯誤：${pre.error}`);
     const prov = R.checkNumbers(runs.A, "資產撐到 95 歲機率 37%，需要 8,765 萬");
+    const prov2 = R.checkNumbers(runs.A, "選入華南永昌鳳翔貨幣市場基金（008007）、F-008052、T-005 與 RR3 商品");
+    check("RT11b", prov2.length === 0, `商品代號不會被誤判為捏造數字（${prov2.join("、") || "無誤判"}）`);
     check("RT11", prov.includes("8,765 萬"), `數字來源檢查抓到捏造數字：${prov.join("、")}`);
 
     // ---- E2E Test 1：健康數值改變 → 下游全部改變

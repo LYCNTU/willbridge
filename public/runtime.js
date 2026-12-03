@@ -359,8 +359,8 @@
 
   /* ---------------- 數字來源檢查（報告只能引用工具輸出） ---------------- */
   function collectNumbers(x, out) {
-    if (typeof x === "number" && isFinite(x)) out.push(x);
-    else if (typeof x === "string") { for (const m of x.matchAll(/-?\d[\d,]*(?:\.\d+)?/g)) out.push(parseFloat(m[0].replace(/,/g, ""))); }
+    if (typeof x === "number" && isFinite(x)) out.push(x, Math.abs(x));
+    else if (typeof x === "string") { for (const m of x.matchAll(/\d[\d,]*(?:\.\d+)?/g)) out.push(parseFloat(m[0].replace(/,/g, ""))); }
     else if (Array.isArray(x)) x.forEach((v) => collectNumbers(v, out));
     else if (x && typeof x === "object") Object.values(x).forEach((v) => collectNumbers(v, out));
   }
@@ -373,6 +373,9 @@
     const bad = [];
     for (const m of text.matchAll(/(\d[\d,]*(?:\.\d+)?)\s*(萬|億|%|％|歲|年|元|個月|倍)?/g)) {
       const v = parseFloat(m[1].replace(/,/g, "")), u = m[2] || "";
+      // 商品代號／內部 ID（F-008007、008052、T-001、RR3、3069 基金代號）不是金額
+      const before = text.slice(Math.max(0, m.index - 3), m.index);
+      if (/[A-Za-z]-?$/.test(before) || (/^0\d/.test(m[1]) && !u) || (st.catalog && st.catalog.byId["F-" + m[1]] && !u)) continue;
       if (!u && v <= 12) continue;
       if (/^(19|20)\d\d$/.test(m[1]) && (!u || u === "年")) continue;
       if (u === "年" && v <= 40) continue;
