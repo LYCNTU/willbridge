@@ -135,18 +135,27 @@ def dispatch(name: str, args: dict) -> dict:
     return {"error": f"unknown tool {name}"}
 
 
+_MOCK_AGENT_REPLY = (
+    "（Mock 模式）已用模擬資料跑完三階段流程：先判斷客戶階段、試算安養信託本金與"
+    "達標率、估算遺產稅稅源缺口，再對應到華南現有的基金與保險，最後交由顧問覆核。"
+    "雲端為模擬輸出，真實模型回覆請在本機設定 AWS 憑證後執行。"
+)
+
+
 def run(user_message: str, max_turns: int = 8, trace: list | None = None) -> str:
-    import boto3  # 僅在呼叫 Bedrock 時需要
-    client = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "us-east-1"))
-    model_id = os.environ["BEDROCK_MODEL_ID"]
+    """跑一輪 Agent 工具迴圈。真實模式呼叫 Bedrock；Mock 模式回傳模擬輸出。"""
+    from . import bedrock  # 共用的 Bedrock 呼叫模組（含 mock/real、限流、錯誤處理）
+
     messages = [{"role": "user", "content": [{"text": user_message}]}]
     for _ in range(max_turns):
-        resp = client.converse(modelId=model_id, system=[{"text": SYSTEM_PROMPT}],
-                               messages=messages, toolConfig={"tools": TOOL_SPECS})
+        resp = bedrock.converse(
+            messages, system=SYSTEM_PROMPT, tool_config={"tools": TOOL_SPECS},
+            mock_message=_MOCK_AGENT_REPLY,
+        )
         msg = resp["output"]["message"]
         messages.append(msg)
-        if resp["stopReason"] != "tool_use":
-            return "".join(b.get("text", "") for b in msg["content"])
+        if resp.get("stopReason") != "tool_use":
+            return bedrock.extract_text(msg)  # 只取文字，丟掉 reasoningContent/signature
         results = []
         for block in msg["content"]:
             if "toolUse" in block:

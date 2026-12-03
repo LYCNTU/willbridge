@@ -12,7 +12,12 @@
 import base64
 import json
 import os
+import sys
 from http.server import BaseHTTPRequestHandler
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+from willbridge import bedrock  # noqa: E402  共用的 Bedrock 呼叫模組（mock/real、限流、錯誤處理）
 
 MAX_BYTES = 4_000_000
 
@@ -111,8 +116,10 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        if not os.getenv("BEDROCK_MODEL_ID"):
-            return self._send(503, {"offline": True, "error": "尚未設定 BEDROCK_MODEL_ID"})
+        # Mock 模式（雲端、無憑證）回 503，前端自動改用內建範例；真實擷取由本機設好 AWS 後執行。
+        if bedrock.current_mode() == "mock":
+            return self._send(503, {"offline": True,
+                                    "error": "雲端目前為 Mock 模式，未串接真實 Bedrock；請改用文字檔／內建範例，或在本機設定 AWS 憑證後執行"})
         try:
             length = int(self.headers.get("Content-Length", 0))
             req = json.loads(self.rfile.read(length) or b"{}")
@@ -125,18 +132,20 @@ class handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             media = mime in AUDIO or mime in VIDEO
-            model = (os.getenv("BEDROCK_MEDIA_MODEL_ID") if media else None) or os.environ["BEDROCK_MODEL_ID"]
-            import boto3
-            client = boto3.client("bedrock-runtime", region_name=os.getenv("AWS_REGION", "us-east-1"))
-            resp = client.converse(
-                modelId=model,
+            # 錄音／錄影可用專屬媒體模型；未設定時交給共用模組用預設模型
+            model = (os.getenv("BEDROCK_MEDIA_MODEL_ID") if media else None)
+            resp = bedrock.get_session().converse(
                 messages=[{"role": "user", "content": blocks + [{"text": PROMPT.format(hint=SLOT_HINT.get(slot, "客戶文件"))}]}],
-                toolConfig={"tools": [{"toolSpec": {"name": "record_document", "description": "記錄文件內容",
-                                                    "inputSchema": {"json": SCHEMA}}}],
-                            "toolChoice": {"tool": {"name": "record_document"}}},
+                tool_config={"tools": [{"toolSpec": {"name": "record_document", "description": "記錄文件內容",
+                                                     "inputSchema": {"json": SCHEMA}}}],
+                             "toolChoice": {"tool": {"name": "record_document"}}},
+                model_id=model,
             )
             out = next(b["toolUse"]["input"] for b in resp["output"]["message"]["content"] if "toolUse" in b)
-            self._send(200, normalize(out, name, model, media))
+            self._send(200, normalize(out, name, model or bedrock.get_session().model_id, media))
+        except bedrock.BedrockError as e:
+            # 憑證過期、逾時、節流、權限不足等，回傳乾淨訊息
+            self._send(502, {"error": str(e)})
         except Exception as e:
             msg = str(e)
             if "audio" in msg.lower() or "video" in msg.lower():
