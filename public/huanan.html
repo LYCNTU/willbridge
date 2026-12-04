@@ -332,10 +332,11 @@ svg text{font-family:inherit}
               <div class="icope form" id="icopeForm" style="margin-top:6px"></div></div>
             <div style="margin-top:14px"><b style="font-size:14px">已知病史</b>
               <div class="dxs" id="dxForm" style="margin-top:6px"></div></div>
+            <div id="ctxFill"></div>
             <div class="form f3" style="margin-top:12px">
               <label>吸菸<select id="i_smoke"><option value="unknown">未填</option><option value="never">不吸菸</option><option value="former">已戒</option><option value="current">目前吸菸</option></select></label>
               <label>運動<select id="i_ex"><option value="unknown">未填</option><option value="regular">規律</option><option value="occasional">偶爾</option><option value="rare">很少</option></select></label>
-              <label>家族史<select id="i_fam"><option value="">無／未填</option><option value="stroke">中風</option><option value="chd">冠心病</option><option value="diabetes">糖尿病</option></select></label>
+              <label>家族史<select id="i_fam"><option value="">無／未填</option><option value="stroke">中風</option><option value="chd">冠心病</option><option value="diabetes">糖尿病</option><option value="hypertension">高血壓</option><option value="dementia">失智症</option><option value="cancer">癌症</option></select></label>
             </div>
           </div>
 
@@ -440,10 +441,10 @@ svg text{font-family:inherit}
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="care.js"></script>
-<script src="health.js?v=6f"></script>
-<script src="catalog.js?v=6f"></script>
-<script src="runtime.js?v=6f"></script>
-<script src="demo_clients.js?v=6f"></script>
+<script src="health.js?v=6g"></script>
+<script src="catalog.js?v=6g"></script>
+<script src="runtime.js?v=6g"></script>
+<script src="demo_clients.js?v=6g"></script>
 <script>
 "use strict";
 const H = window.WBHealth, D = window.WBDemos;
@@ -492,7 +493,7 @@ $("tabs").addEventListener("click", (e) => { const b = e.target.closest("button"
 })();
 
 /* ---------------- input form ---------------- */
-const MANUAL = ["height", "weight", "bmi", "waistCircumference", "systolicBP", "diastolicBP", "fastingGlucose", "hba1c", "totalCholesterol", "ldl", "hdl", "triglycerides", "creatinine", "egfr", "urineProtein", "ast", "alt", "uricAcid"];
+const MANUAL = ["height", "weight", "bmi", "waistCircumference", "systolicBP", "diastolicBP", "fastingGlucose", "hba1c", "totalCholesterol", "ldl", "hdl", "triglycerides", "creatinine", "egfr", "urineProtein", "ast", "alt", "uricAcid", "uacr"];
 $("manualForm").innerHTML = MANUAL.map((k) => `<label data-mk="${k}"><span class="fl">${H.FIELDS[k].label} <span class="u">${H.FIELDS[k].unit}</span></span><input data-m="${k}" type="number" step="any" placeholder="${H.FIELDS[k].unit}"><span class="fb" data-fb="${k}"></span></label>`).join("");
 $("icopeForm").innerHTML = Object.entries(H.ICOPE).map(([k, l]) => `<label>${l}<select data-i="${k}"><option value="unknown">未評估</option><option value="normal">正常</option><option value="concern">有疑慮</option></select></label>`).join("");
 const DXS = ["hypertension", "diabetes", "hyperlipidemia", "ckd", "chd", "stroke", "mci", "dementia", "parkinson", "osteoarthritis", "cancer", "depression"];
@@ -560,11 +561,19 @@ function autofill(doc) {
     }
     STATE.meta[r.key] = meta; document.querySelector(`[data-m="${r.key}"]`).value = r.value; n.add(r.key);
   }
-  // ICOPE／生活習慣：表單仍是「未評估／未填」才填入
-  for (const [k, v] of Object.entries(parsed.icope || {})) { const el = document.querySelector(`[data-i="${k}"]`); if (el && el.value === "unknown" && (v === "normal" || v === "concern")) el.value = v; }
+  // ICOPE／病史／生活習慣／家族史：表單仍是「未評估／未填／未勾選」才填入，並記下來源供確認
+  STATE.ctxMeta = STATE.ctxMeta || {};
+  const cm = (key, label, value, x) => { if (STATE.ctxMeta[key] && STATE.ctxMeta[key].fromDoc !== doc.name) return false; STATE.ctxMeta[key] = { label, value, fromDoc: doc.name, page: (x && x.sourcePage) || null, originalText: (x && (x.originalText || x.excerpt)) || "", method: (x && x.extractionMethod) || "pdf_text", status: "unconfirmed" }; return true; };
+  const IC_T = { normal: "正常", concern: "有疑慮" };
+  for (const [k, v] of Object.entries(parsed.icope || {})) { const el = document.querySelector(`[data-i="${k}"]`); if (!el || !(v === "normal" || v === "concern")) continue; const owned = STATE.ctxMeta["icope:" + k] && STATE.ctxMeta["icope:" + k].fromDoc === doc.name; if (el.value === "unknown" || owned) { el.value = v; cm("icope:" + k, "ICOPE " + H.ICOPE[k], IC_T[v] + ((parsed.icopeDetail || {})[k] && parsed.icopeDetail[k].resultText ? `（${parsed.icopeDetail[k].resultText}）` : ""), (parsed.icopeDetail || {})[k]); } }
+  for (const d of parsed.diagnoses || []) { const el = document.querySelector(`[data-dx="${d.code}"]`); if (el && (!el.checked || (STATE.ctxMeta["dx:" + d.code] || {}).fromDoc === doc.name)) { el.checked = true; cm("dx:" + d.code, "病史", d.label + (d.durationYears ? ` ${d.durationYears} 年` : ""), d); } }
   const ls = parsed.lifestyle || {};
-  if (ls.smokingStatus && $("i_smoke").value === "unknown") $("i_smoke").value = ls.smokingStatus;
-  if (ls.exerciseStatus && $("i_ex").value === "unknown") $("i_ex").value = ls.exerciseStatus;
+  const SMK = { never: "不吸菸", former: "已戒", current: "目前吸菸" }, EXR = { regular: "規律", occasional: "偶爾", rare: "很少" };
+  if (ls.smokingStatus && ($("i_smoke").value === "unknown" || (STATE.ctxMeta.smoke || {}).fromDoc === doc.name)) { $("i_smoke").value = ls.smokingStatus; cm("smoke", "吸菸", SMK[ls.smokingStatus], null); }
+  if (ls.exerciseStatus && ($("i_ex").value === "unknown" || (STATE.ctxMeta.ex || {}).fromDoc === doc.name)) { $("i_ex").value = ls.exerciseStatus; cm("ex", "運動", EXR[ls.exerciseStatus], null); }
+  const famPick = ["dementia", "stroke", "chd", "diabetes", "cancer", "hypertension"].find((c) => (parsed.familyHistory || []).includes(c));
+  if (famPick && ($("i_fam").value === "" || (STATE.ctxMeta.fam || {}).fromDoc === doc.name)) { $("i_fam").value = famPick; const det = (parsed.familyHistoryDetail || []); cm("fam", "家族史", det.length ? det.map((x) => `${x.relation || ""}${x.label}`).join("、") : H.DX_LABEL[famPick], det[0]); }
+  renderCtxFill();
   const ps = parsed.person || {};
   doc.personNote = [];
   if (ps.age && +$("i_age").value !== ps.age) doc.personNote.push(`文件年齡 ${ps.age} 歲，與表單 ${$("i_age").value} 歲不同，請確認`);
@@ -572,22 +581,55 @@ function autofill(doc) {
   renderFieldBadges();
   return n.size;
 }
+// 文件中的非數值資訊：每項標示來源頁碼與擷取方式（文件解析／AI）
+function docDetail(p) {
+  const tag = (x) => `${x && /bedrock/.test(x.extractionMethod || "") ? "AI" : "文件"}${x && x.sourcePage ? "・p" + x.sourcePage : ""}`;
+  const row = (t, arr) => arr.length ? `<div><b>${t}：</b>${arr.join("；")}</div>` : "";
+  const hist = (p.records || []).filter((r) => r.historical || (p.date && r.date && r.date !== p.date));
+  const histDates = [...new Set(hist.map((r) => r.date))].sort();
+  const html = [
+    row("病史", (p.diagnoses || []).map((d) => `${escH(d.label)}${d.durationYears ? ` ${d.durationYears} 年` : ""}（${tag(d)}）`)),
+    row("用藥", (p.meds || []).map((m) => `${escH(m.detail || m.name)}（${tag(m)}）`)),
+    row("家族史", (p.familyHistoryDetail || []).map((f) => `${escH(f.relation || "")}${escH(f.label)}（${tag(f)}）`)),
+    row("ICOPE", Object.entries(p.icopeDetail || {}).map(([k, x]) => `${H.ICOPE[k]} ${x.result === "concern" ? "有疑慮" : "正常"}${x.resultText ? `「${escH(x.resultText)}」` : ""}（${tag(x)}）`)),
+    row("日常功能", [...(p.functionalNotes || []).map((x) => `${x.domain}：${escH(x.text)}（${tag(x)}）`), ...(p.falls ? [`跌倒：${escH(p.falls.text)}（${tag(p.falls)}）`] : [])]),
+    row("影像", (p.findings || []).map((f) => `${escH(f.exam)}${f.abnormal ? `：<span class="warn">${escH(f.abnormalText)}</span>` : "：未見明顯異常"}（${tag(f)}）`)),
+    row("追蹤建議", (p.doctorAdvice || []).slice(0, 4).map((a) => `${escH(a.timeframe || "")} ${escH(String(a.text || a).slice(0, 40))}`)),
+    hist.length ? `<div><b>歷年數據：</b>${histDates.map(escH).join("、")} 共 ${hist.length} 筆（存為歷史紀錄、用於趨勢，不填入本次欄位）</div>` : "",
+  ].join("");
+  return html ? `<details class="note" style="margin:4px 0 0;font-size:12.5px"><summary style="cursor:pointer">文件中的病史、用藥、功能評估與影像（待確認）</summary>${html}</details>` : "";
+}
+function renderCtxFill() {
+  const items = Object.entries(STATE.ctxMeta || {});
+  const el = $("ctxFill"); if (!el) return;
+  if (!items.length) { el.innerHTML = ""; return; }
+  const un = items.filter(([, m]) => m.status === "unconfirmed").length;
+  el.innerHTML = `<div class="note" style="margin-top:10px;font-size:13px"><b>由文件自動填入上方欄位（${items.length} 項，待確認 ${un} 項）：</b>
+    ${items.map(([k, m]) => `<span class="fbadge ${m.status === "unconfirmed" ? "warn" : "ok"}" title="${escH(m.originalText || "")}">${/bedrock/.test(m.method) ? "AI" : "文件"}・${escH(m.label)}：${escH(m.value)}${m.page ? `・p${m.page}` : ""}</span>`).join(" ")}
+    ${un ? ' <button type="button" class="btn sm" id="ctxConfirm">我已核對，全部確認</button>' : ""}
+    <div style="font-size:12px;margin-top:3px">滑鼠移到標籤上可看原文。認知篩檢「有疑慮」不等於失智症診斷；家人病史不會列為本人病史。</div></div>`;
+  if ($("ctxConfirm")) $("ctxConfirm").onclick = () => { for (const m of Object.values(STATE.ctxMeta)) m.status = "confirmed"; renderCtxFill(); };
+}
 function renderDocs() {
   $("docList").innerHTML = STATE.docs.length ? STATE.docs.map((d, i) => {
     const p = d.parsed || d.preview;
     const kindL = { pdf: "健檢報告 PDF（文字層）", text: "健檢報告", image: `健檢照片 ${d.pages || 1} 張（Bedrock 視覺辨識）`, scan: `掃描型 PDF ${d.pages || 1} 頁（Bedrock 視覺辨識）`, json: "健康存摺 JSON（模擬格式）", xml: "健康存摺 XML（模擬格式）" }[d.kind] || d.kind;
     const recs = p && p.records ? p.records.filter((r) => r.value != null).length : 0;
-    const st = !p ? "" : p.error ? `<span class="bad">✕ ${escH(p.error)}</span>` : `<span class="ok">✓ 擷取 ${recs} 項數值、${p.diagnoses.length} 筆病史${d.filled != null ? `，自動填入 ${d.filled} 欄` : ""}</span>${p.date ? `・檢查日期 ${p.date}` : ""}${p.warnings.length ? ` <span class="warn">（${p.warnings.length} 項待確認）</span>` : ""}`;
+    const st = !p ? "" : p.error ? `<span class="bad">✕ ${escH(p.error)}</span>` : `<span class="ok">✓ 擷取 ${recs} 項數值${p.records.some((r) => r.historical) ? `（本次 ${p.records.filter((r) => r.value != null && !r.historical).length}、歷年 ${p.records.filter((r) => r.historical).length}）` : ""}、${p.diagnoses.length} 筆病史${d.filled != null ? `，自動填入 ${d.filled} 欄` : ""}</span>${p.date ? `・檢查日期 ${p.date}` : ""}${p.warnings.length ? ` <span class="warn">（${p.warnings.length} 項待確認）</span>` : ""}`;
     const notes = p && !p.error ? [...(d.personNote || []), ...(p.quality || []).map((q) => "影像品質：" + q), ...p.warnings] : [];
     const warn = notes.length ? `<div class="note" style="margin:3px 0 0">${escH(notes.slice(0, 6).join("；"))}</div>` : "";
-    return `<div class="d"><div><b>${escH(d.name)}</b> <span class="chip">${escH(kindL)}</span><br>${st}${warn}</div><button class="x" data-rm="${i}" aria-label="移除">✕</button></div>`;
+    const ai = !d.ai ? "" : d.ai.status === "running" ? `<div class="note" style="margin:3px 0 0">🤖 Amazon Bedrock 語意理解中（病史、用藥、家族史、ICOPE、影像、歷年數據）…</div>`
+      : d.ai.status === "failed" ? `<div class="warn" style="margin:3px 0 0;font-size:12.5px">🤖 AI 語意理解失敗：${escH(d.ai.error)}（僅使用規則式解析結果）</div>`
+      : `<div class="ok" style="margin:3px 0 0;font-size:12.5px">🤖 AI 語意理解完成（${d.ai.sec} 秒）：新增 ${d.ai.stat ? d.ai.stat.added : 0} 項、與規則式一致 ${d.ai.stat ? d.ai.stat.confirmedRule : 0} 項${d.ai.stat && d.ai.stat.conflicts ? `、<span class="warn">不一致 ${d.ai.stat.conflicts} 項</span>` : ""}${d.ai.stat && d.ai.stat.rejected.length ? `、原文找不到而未採用 ${d.ai.stat.rejected.length} 項` : ""}</div>`;
+    const detail = p && !p.error ? docDetail(p) : "";
+    return `<div class="d"><div><b>${escH(d.name)}</b> <span class="chip">${escH(kindL)}</span><br>${st}${ai}${warn}${detail}</div><button class="x" data-rm="${i}" aria-label="移除">✕</button></div>`;
   }).join("") : `<p class="note" style="margin:0">尚未加入健康文件。</p>`;
   const okDocs = STATE.docs.filter((d) => { const p = d.parsed || d.preview; return p && !p.error; });
   const cnt = (ds, f) => ds.reduce((n, d) => n + (d.parsed || d.preview).records.filter(f).length, 0);
   const vis = okDocs.filter((d) => ["image", "scan"].includes(d.kind)), txt = okDocs.filter((d) => !["image", "scan"].includes(d.kind));
-  const nV = cnt(vis, (r) => r.value != null), nT = cnt(txt, (r) => r.value != null), nIll = cnt(okDocs, (r) => r.status === "illegible"), nUnit = cnt(okDocs, (r) => r.status === "unit_unconfirmed");
+  const nV = cnt(vis, (r) => r.value != null), nT = cnt(txt, (r) => r.value != null && !/bedrock/.test(r.extractionMethod || "")), nS = txt.reduce((n, d) => n + ((d.ai && d.ai.stat) ? d.ai.stat.added : 0), 0), nIll = cnt(okDocs, (r) => r.status === "illegible"), nUnit = cnt(okDocs, (r) => r.status === "unit_unconfirmed");
   const filled = Object.values(STATE.meta).filter((m) => m && m.fromDoc && m.status === "unconfirmed").length;
-  $("extractSummary").innerHTML = okDocs.length ? `<div class="aisum">${nV ? `🤖 <b>AI 已擷取 ${nV} 項資料</b>（${vis.length} 份照片／掃描文件，Amazon Bedrock 視覺辨識）` : ""}${nV && nT ? "；" : ""}${nT ? `📄 <b>文件解析擷取 ${nT} 項資料</b>（${txt.length} 份 PDF 文字層／健康存摺，規則式解析，非 AI）` : ""}。
+  $("extractSummary").innerHTML = okDocs.length ? `<div class="aisum">${nV ? `🤖 <b>AI 已擷取 ${nV} 項資料</b>（${vis.length} 份照片／掃描文件，Amazon Bedrock 視覺辨識）` : ""}${nV && nT ? "；" : ""}${nT ? `📄 <b>文件解析擷取 ${nT} 項數值</b>（${txt.length} 份 PDF 文字層／健康存摺，規則式解析）` : ""}${nS ? `；🤖 <b>AI 語意理解補充 ${nS} 項</b>（病史、用藥、功能評估等，Amazon Bedrock，已回查原文）` : ""}。
     已自動填入表單 ${filled} 欄待你確認${nIll || nUnit ? `・看不清楚 ${nIll} 項、單位不明 ${nUnit} 項（不填入、不進入分析）` : ""}。</div>` : "";
   if (typeof markStale === "function" && STATE.run) markStale();
   refreshMissingSoon();
@@ -600,6 +642,13 @@ $("docList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-rm]"); if (!b) return;
   const d = STATE.docs.splice(+b.dataset.rm, 1)[0];
   for (const [k, m] of Object.entries(STATE.meta)) if (m.fromDoc === d.name && m.status === "unconfirmed") { delete STATE.meta[k]; document.querySelector(`[data-m="${k}"]`).value = ""; }
+  for (const [k, m] of Object.entries(STATE.ctxMeta || {})) if (m.fromDoc === d.name && m.status === "unconfirmed") {
+    delete STATE.ctxMeta[k];
+    if (k.startsWith("icope:")) document.querySelector(`[data-i="${k.slice(6)}"]`).value = "unknown";
+    else if (k.startsWith("dx:")) document.querySelector(`[data-dx="${k.slice(3)}"]`).checked = false;
+    else if (k === "smoke") $("i_smoke").value = "unknown"; else if (k === "ex") $("i_ex").value = "unknown"; else if (k === "fam") $("i_fam").value = "";
+  }
+  renderCtxFill();
   renderFieldBadges(); renderDocs();
 });
 
@@ -762,18 +811,52 @@ async function recognizePhotos() {
   if (doc.missingImportant && doc.missingImportant.length) { STATE.aiQuestions.push(...doc.missingImportant.map((x) => ({ q: `文件沒有：${x}`, from: "AI 文件辨識" }))); refreshMissing(); }
 }
 
+// 文字型 PDF／TXT：規則式解析先完成並填表；再送 Bedrock 做語意理解（病史、家族史、用藥、ICOPE、影像、歷年數據），以原文回查後補齊
+async function semanticExtract(doc) {
+  if (!doc.content || !doc.preview || doc.preview.error && !doc.content.trim()) return;
+  const pages = [];
+  const parts = doc.content.split(/\n\[\[第\s*(\d+)\s*頁\]\]\n/);
+  if (parts.length > 1) for (let i = 1; i < parts.length; i += 2) pages.push({ page: +parts[i], text: H.normalizeExtractedText(parts[i + 1] || "") });
+  else pages.push({ page: 1, text: H.normalizeExtractedText(doc.content) });
+  doc.ai = { status: "running" }; renderDocs();
+  const t0 = Date.now();
+  try {
+    // 一頁一個請求（最多 4 個同時），避免單次輸出過長超過 Vercel 60 秒上限；結果合併後再回查原文
+    const res = new Array(pages.length), errs = [], usage = { inputTokens: 0, outputTokens: 0 }; let model = null, ver = null;
+    const q = pages.map((pg, i) => async () => {
+      try { const j = await postAssist({ task: "health_semantic", docName: doc.name, pages: [pg], totalPages: pages.length }, 65000); res[i] = j.result; model = j.model; ver = j.promptVersion; for (const k of Object.keys(usage)) usage[k] += (j.usage || {})[k] || 0; }
+      catch (e) { errs.push(`第 ${pg.page} 頁：${e.message}`); }
+    });
+    await Promise.all([0, 1, 2, 3].map(async () => { while (q.length) await q.shift()(); }));
+    if (!STATE.docs.includes(doc)) return;
+    const ok = res.filter(Boolean); if (!ok.length) throw new Error(errs[0] || "沒有結果");
+    const merged = { examinationDate: (ok.find((x) => x.examinationDate) || {}).examinationDate || null, lifestyle: Object.assign({}, ...ok.map((x) => x.lifestyle || {})) };
+    for (const k of ["diagnoses", "familyHistory", "medications", "functional", "imaging", "doctorAdvice", "measurements", "notStated", "warnings"]) merged[k] = ok.flatMap((x) => x[k] || []);
+    const lsT = ok.map((x) => (x.lifestyle || {}).originalText).filter(Boolean); if (lsT.length) merged.lifestyle.originalText = lsT[0];
+    doc.semantic = merged; doc.ai = { status: "done", model, usage, sec: Math.round((Date.now() - t0) / 1000), promptVersion: ver, pageErrors: errs };
+    doc.preview = H.parseHealthDocuments([doc]).documents[0];
+    doc.ai.stat = doc.preview.aiSemantic;
+    doc.filled = autofill(doc);
+    if (doc.ai.stat && doc.ai.stat.notStated.length) { STATE.aiQuestions = STATE.aiQuestions || []; STATE.aiQuestions.push(...doc.ai.stat.notStated.slice(0, 5).map((x) => ({ q: `文件沒有記載：${x}`, from: "AI 文件語意理解" }))); }
+  } catch (e) {
+    if (!STATE.docs.includes(doc)) return;
+    doc.ai = { status: "failed", error: e.message };
+  }
+  renderDocs();
+}
+
 // 檔案類型與大小檢查（文字型／掃描型 PDF、TXT、CSV；健康存摺 JSON／XML）
 const rejectFile = (f, why) => { STATE.docs.push({ name: f.name, kind: "text", content: "", preview: { records: [], diagnoses: [], warnings: [], error: why } }); renderDocs(); };
 $("f_rep").addEventListener("change", async (e) => {
   for (const f of e.target.files) {
     if (!/\.(pdf|txt|csv)$/i.test(f.name)) { rejectFile(f, "不支援的檔案類型（只接受 PDF、TXT、CSV）"); continue; }
     if (f.size > 10 * 1024 * 1024) { rejectFile(f, "檔案超過 10 MB"); continue; }
-    if (!/\.pdf$/i.test(f.name)) { addDoc({ name: f.name, kind: "text", content: await f.text() }); continue; }
+    if (!/\.pdf$/i.test(f.name)) { const doc = { name: f.name, kind: "text", content: await f.text() }; addDoc(doc); semanticExtract(doc); continue; }
     let r;
     try { r = await pdfRead(f); } catch (err) { rejectFile(f, "PDF 無法開啟（檔案損壞、有密碼，或 PDF 元件載入失敗）"); continue; }
     const textPages = [], scanPages = [];
     r.pages.forEach((t, i) => (H.normalizeExtractedText(t).replace(/\s/g, "").length >= 30 ? textPages : scanPages).push(i + 1));
-    if (textPages.length) addDoc({ name: f.name, kind: "pdf", content: textPages.map((n) => r.pages[n - 1]).join("") });
+    if (textPages.length) { const doc = { name: f.name, kind: "pdf", content: textPages.map((n) => `\n[[第 ${n} 頁]]\n` + r.pages[n - 1]).join(""), totalPages: r.pages.length }; addDoc(doc); semanticExtract(doc); }
     if (scanPages.length) {
       const pages = [], msg = (t) => ($("runMsg").textContent = t);
       for (const n of scanPages.slice(0, 8)) { msg(`掃描頁轉成影像：第 ${n} 頁…`); pages.push({ blob: await toBlob(await renderPdfPage(r.pdf, n), 0.85), page: n }); }
@@ -910,7 +993,7 @@ async function loadDemo(k) {
   setV("i_econ", "base"); setV("i_hor", ""); STATE.econOverrides = null; STATE.plan = {};
   document.querySelectorAll("[data-i]").forEach((x) => (x.value = (d.icope && d.icope[x.dataset.i]) || "unknown"));
   document.querySelectorAll("[data-dx]").forEach((x) => (x.checked = false));
-  setV("i_smoke", "unknown"); setV("i_ex", "unknown"); setV("i_fam", "");
+  setV("i_smoke", "unknown"); setV("i_ex", "unknown"); setV("i_fam", ""); STATE.ctxMeta = {}; renderCtxFill();
   STATE.docs = []; renderDocs();
   for (const doc of await D.loadDocs(d, null, pdfText)) addDoc(doc);
   STATE.demo = k;
@@ -942,7 +1025,7 @@ function readInput() {
   const diagnoses = [...document.querySelectorAll("[data-dx]:checked")].map((x) => x.dataset.dx);
   const lifestyle = { smokingStatus: $("i_smoke").value, exerciseStatus: $("i_ex").value };
   const econ = { scenario: $("i_econ").value === "custom" ? "base" : $("i_econ").value }; if (STATE.econOverrides) econ.overrides = STATE.econOverrides; if ($("i_hor").value) econ.horizonAge = +$("i_hor").value;
-  return { client, docs: STATE.docs.filter((d) => d.content || d.parsed).map(({ name, kind, content, parsed, pages }) => (parsed ? { name, kind, parsed, pages } : { name, kind, content })), manual, icope, diagnoses, lifestyle, familyHistory: $("i_fam").value ? [$("i_fam").value] : [],
+  return { client, docs: STATE.docs.filter((d) => d.content || d.parsed).map(({ name, kind, content, parsed, pages, semantic }) => (parsed ? { name, kind, parsed, pages } : { name, kind, content, semantic })), manual, icope, diagnoses, lifestyle, familyHistory: $("i_fam").value ? [$("i_fam").value] : [],
     econ, plan: { ...STATE.plan }, provided: provided() };
 }
 /* ---------------- V3：AI Agent 執行（Bedrock tool use，工具在瀏覽器實際執行） ---------------- */
@@ -1281,7 +1364,10 @@ RENDER.health = () => {
     ${hp.sources.length ? hp.sources.map((s) => `<tr><td>${escH(s.name)}</td><td>${escH(s.source)}</td><td class="n">${s.records}</td><td class="n">${s.diagnoses}</td><td>${s.error ? `<span class="bad">${escH(s.error)}</span>` : s.warnings.length ? `<span class="warn">${escH(s.warnings.join("；"))}</span>` : '<span class="ok">✓</span>'}</td></tr>`).join("") : `<tr><td colspan="5" class="warn">沒有上傳健康文件，只使用手動輸入</td></tr>`}
     ${failed.map((f) => `<tr><td>${escH(f.name)}</td><td colspan="4" class="bad">解析失敗：${escH(f.error)}（未納入分析）</td></tr>`).join("")}</tbody></table>
     ${hp.medicalHistory.length ? `<p style="margin:10px 0 0;font-size:13.5px"><b>就醫病史：</b>${hp.medicalHistory.map((d) => `<span class="chip r">${escH(d.label)}${d.icd10 ? " " + d.icd10 : ""}（${escH(d.source)}）</span>`).join("")}</p>` : ""}
-    ${hp.medications.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>用藥：</b>${hp.medications.map((m) => `<span class="chip">${escH(m.name)}</span>`).join("")}</p>` : ""}
+    ${hp.medications.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>用藥：</b>${hp.medications.map((m) => `<span class="chip">${escH(m.detail || m.name)}</span>`).join("")}</p>` : ""}
+    ${(hp.familyHistoryDetail || []).length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>家族史：</b>${hp.familyHistoryDetail.map((f) => `<span class="chip">${escH((f.relation || "") + f.label)}</span>`).join("")}<span class="note">（家人病史，不代表本人罹病）</span></p>` : ""}
+    ${(hp.findings || []).some((f) => f.abnormal) ? `<p style="margin:6px 0 0;font-size:13.5px"><b>影像發現：</b>${hp.findings.filter((f) => f.abnormal).map((f) => `<span class="chip r">${escH(f.exam)}：${escH(f.abnormalText)}</span>`).join("")}</p>` : ""}
+    ${hp.falls || (hp.functionalNotes || []).length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>日常功能：</b>${(hp.functionalNotes || []).map((x) => `<span class="chip ${x.concern ? "r" : ""}">${x.domain}：${escH(x.text.slice(0, 28))}</span>`).join("")}${hp.falls ? `<span class="chip ${hp.falls.hasFall ? "r" : ""}">跌倒：${escH(hp.falls.text)}</span>` : ""}</p>` : ""}
     ${hp.cancerScreening.length ? `<p style="margin:6px 0 0;font-size:13.5px"><b>癌症篩檢：</b>${hp.cancerScreening.map((m) => `<span class="chip g">${escH(m.type)} ${escH(m.result)}</span>`).join("")}</p>` : ""}
     <p style="margin:6px 0 0;font-size:13.5px"><b>ICOPE：</b>${Object.entries(H.ICOPE).map(([k, l]) => `<span class="chip ${hp.icope[k] === "concern" ? "r" : hp.icope[k] === "normal" ? "g" : ""}">${l}：${hp.icope[k] === "concern" ? "有疑慮" : hp.icope[k] === "normal" ? "正常" : "未評估"}</span>`).join("")}</p>
     <p class="note">健康存摺 JSON／XML 為本專案自訂模擬格式，未連接健保署。</p></div>

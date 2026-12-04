@@ -8,10 +8,10 @@
 <script src="../public/engine.js"></script>
 <script src="../public/products.js"></script>
 <script src="../public/care.js"></script>
-<script src="../public/health.js?v=6f"></script>
-<script src="../public/catalog.js?v=6f"></script>
-<script src="../public/runtime.js?v=6f"></script>
-<script src="../public/demo_clients.js?v=6f"></script>
+<script src="../public/health.js?v=6g"></script>
+<script src="../public/catalog.js?v=6g"></script>
+<script src="../public/runtime.js?v=6g"></script>
+<script src="../public/demo_clients.js?v=6g"></script>
 <script type="module">
 const H = WBHealth, CAT = WBCatalog, R = WBRuntime, out = document.getElementById("out"), results = [];
 const line = (t, cls) => { const d = document.createElement("div"); d.className = cls || "info"; d.textContent = t; out.appendChild(d); };
@@ -185,6 +185,51 @@ try {
   for (const kk of ["A", "B", "C"]) { const s = M2[kk], c = s.ctx, v = c.validations[c.validations.length - 1]; line(`M2 ${kk}：情境 ${c.scenarioSet.selected.join("")}、規劃 ${c.planning}、PV ${wan(c.cashflows[c.planning].totalNeedPV)} 萬、達標 ${c.mc[c.planning].successProb}、壓力測試 ${c.stress ? c.stress.rows.map((r) => r.economicScenario).join("/") : "—"}、驗證 ${v.passed ? "通過" : "未通過 " + v.failed.join("/")}`); }
   check("M2", M2.C.ctx.cashflows[M2.C.ctx.planning].totalNeedPV > M2.A.ctx.cashflows[M2.A.ctx.planning].totalNeedPV && new Set(["A", "B", "C"].map((x) => M2[x].ctx.scenarioSet.selected.join(""))).size === 3,
     "三位客戶情境組合不同，C（失能照護）需求現值最高");
+
+  /* ===== 9. 非結構化文字（無冒號表格、病史／家族史、ICOPE、歷年表、影像）＋ AI 語意合併 ===== */
+  const NX = `\n[[第 1 頁]]\n示範診所 健康評估（虛構）\n受檢者：王小明（虛構）｜ 女性 70 歲 ｜ 檢查日期：2026/10/15\n項目 結果\n血壓 136/82 mmHg\n既往病史 高血壓 6 年、血脂異常 3 年；疑似冠心病待排除\n目前用藥 Amlodipine 5 mg 每日一次；Rosuvastatin 5 mg 每晚一次\n家族史 父親曾中風；姊姊有糖尿病\n生活習慣 不吸菸；每週快走 4 次\n綜合評估：認知篩檢出現警訊，尚未確診失智症。\n[[第 2 頁]]\n空腹血糖 FPG 108 mg/dL 70–99\n肌酸酐 Creatinine 1.10 mg/dL 0.6–1.1\n腎絲球過濾率 eGFR 52 mL/min/1.73 m² ≥ 60\n尿白蛋白/肌酸酐比 UACR 45 mg/g < 30\n尿蛋白 Urine protein 1+ — 陰性\n[[第 3 頁]]\n心電圖 ECG 竇性心律；未見缺血變化\n腹部超音波 US 中度脂肪肝；右腎小結石\n指標 2024/10/01 2025/10/03 2026/10/15 趨勢\n空腹血糖 (mg/dL) 99 104 108 上升\neGFR (mL/min/1.73 m²) 66 58 52 下降\n收縮壓 (mmHg) 128 131 136 上升\n[[第 4 頁]]\n認知功能 時間定向正確；延遲回憶 2/3 需複評\n行動能力 起立行走 11 秒 無明顯警訊\n營養 食慾正常，無體重下降 無明顯警訊\n跌倒史：近一年跌倒兩次。\n工具性日常生活（IADL）：購物需家人協助。\n`;
+  const nx = H.parseHealthText(NX, "NX");
+  const up = (s) => H.parseHealthText(`檢查日期：2026/01/01\n${s}`, "u").records.find((r) => r.key === "urineProtein");
+  const upCases = [["尿蛋白 Urine protein Trace — 陰性", 0.5], ["尿蛋白：微量", 0.5], ["尿蛋白 ±", 0.5], ["尿蛋白 (定性) 陰性", 0], ["Urine Protein 2+", 2], ["尿蛋白 +++", 3], ["尿蛋白 negative", 0]];
+  const upOk = upCases.every(([s, v]) => (up(s) || {}).value === v) && !up("尿白蛋白 Urine albumin 30 mg/L");
+  check("S01", upOk && rec(nx, "urineProtein").value === 1, `尿蛋白定性 ${upCases.map(([s, v]) => `${s}→${(up(s) || {}).value}`).join("、")}；「尿白蛋白」不當成尿蛋白`);
+  check("S02", rec(nx, "uacr") && rec(nx, "uacr").value === 45 && rec(nx, "creatinine").value === 1.1, `UACR 45 mg/g 獨立擷取，不誤當肌酸酐（肌酸酐 ${rec(nx, "creatinine").value}）`);
+  const dxc = nx.diagnoses.map((d) => d.code).sort().join(",");
+  check("S03", dxc === "hyperlipidemia,hypertension" && nx.diagnoses.every((d) => d.sourcePage === 1), `無冒號「既往病史」→ ${dxc}；「疑似冠心病」與「尚未確診失智症」不列入（頁碼 p1）`);
+  check("S04", nx.familyHistory.sort().join(",") === "diabetes,stroke" && !nx.diagnoses.some((d) => ["stroke", "diabetes"].includes(d.code)) && nx.familyHistoryDetail.some((f) => f.relation === "父親"), "家族史（父親中風、姊姊糖尿病）不會變成本人病史");
+  check("S05", nx.meds.length === 2 && nx.meds[0].name === "Amlodipine" && nx.lifestyle.smokingStatus === "never" && nx.lifestyle.exerciseStatus === "regular", `用藥 ${nx.meds.map((m) => m.detail).join("／")}；不吸菸、每週 4 次 → 規律運動`);
+  check("S06", nx.icope.cognition === "concern" && nx.icope.mobility === "normal" && nx.icope.nutrition === "normal" && nx.icopeDetail.cognition.sourcePage === 4 && !nx.diagnoses.some((d) => d.code === "dementia"),
+    "ICOPE 表格列（需複評／無明顯警訊）正確；認知需複評不等於失智症");
+  const fg = nx.records.filter((r) => r.key === "fastingGlucose").map((r) => `${r.date}:${r.value}`).sort().join(" ");
+  check("S07", rec(nx, "fastingGlucose").value === 108 && rec(nx, "fastingGlucose").date === "2026-10-15" && fg === "2024-10-01:99 2025-10-03:104 2026-10-15:108" && nx.records.filter((r) => r.historical).length === 6,
+    `歷年比較表存為歷史（${fg}），本次值仍為 108，不被舊年度取代`);
+  const liver = nx.findings.find((f) => /超音波/.test(f.exam)), ecg = nx.findings.find((f) => /心電圖/.test(f.exam));
+  check("S08", liver && liver.abnormal && /脂肪肝/.test(liver.abnormalText) && ecg && !ecg.abnormal && nx.falls && nx.falls.hasFall && nx.functionalNotes.some((x) => x.domain === "IADL" && x.concern),
+    `影像：${liver && liver.abnormalText}（異常）、心電圖未見異常；跌倒史、IADL 需協助`);
+  const nhp = H.buildHealthProfile({ person: { age: 70, sex: "F" }, parsed: [{ name: "NX", ...nx }] }), nrk = H.assessHealthRisks(nhp);
+  const rk = (id) => nrk.find((r) => r.riskId === id);
+  check("S09", rk("R-KID").planningPriority === "high" && rk("R-KID").riskFactors.some((f) => /UACR/.test(f)) && rk("R-LIV").riskFactors.some((f) => /脂肪肝/.test(f)) && rk("R-MOB").riskFactors.some((f) => /跌倒/.test(f)) && nhp.fields.fastingGlucose.trend,
+    `風險引擎使用新資料：腎 ${rk("R-KID").planningPriority}（UACR＋eGFR）、肝「${rk("R-LIV").riskFactors.join("、")}」、行動「${rk("R-MOB").riskFactors.join("、")}」`);
+  // AI 語意合併：原文回查、篩檢不變診斷、家人不變本人、歷年不當本次、衝突標示
+  const fake = { examinationDate: "2026-10-15",
+    diagnoses: [{ condition: "高血壓", status: "confirmed", originalText: "高血壓 6 年", page: 1 }, { condition: "慢性腎臟病", status: "confirmed", originalText: "慢性腎臟病第三期", page: 2 },
+      { condition: "失智症", status: "confirmed", originalText: "認知篩檢出現警訊，尚未確診失智症", page: 1 }, { condition: "冠心病", status: "suspected", originalText: "疑似冠心病待排除", page: 1 }],
+    familyHistory: [{ relation: "父親", condition: "中風", originalText: "父親曾中風", page: 1 }],
+    medications: [{ name: "Metformin", dose: "500 mg", originalText: "Metformin 500 mg", page: 1 }],
+    functional: [{ domain: "vision", result: "concern", detail: "看不清楚", originalText: "視力 看不清楚 需複評", page: 4 }, { domain: "mobility", result: "concern", originalText: "起立行走 11 秒", page: 4 }],
+    imaging: [{ exam: "腹部超音波", finding: "中度脂肪肝", abnormal: true, originalText: "中度脂肪肝", page: 3 }],
+    measurements: [{ fieldId: "egfr", fieldName: "eGFR", resultText: "58", value: 58, unit: "mL/min/1.73 m²", examinationDate: "2025-10-03", isCurrentExam: false, originalText: "eGFR (mL/min/1.73 m²) 66 58 52", page: 3 },
+      { fieldId: "hba1c", fieldName: "HbA1c", resultText: "6.1", value: 6.1, unit: "%", examinationDate: null, isCurrentExam: true, originalText: "HbA1c 6.1 %", page: 2 },
+      { fieldId: "fastingGlucose", fieldName: "空腹血糖", resultText: "118", value: 118, unit: "mg/dL", examinationDate: null, isCurrentExam: true, originalText: "空腹血糖 FPG 118 mg/dL", page: 2 },
+      { fieldId: "systolicBP", fieldName: "收縮壓", resultText: "128", value: 128, unit: "mmHg", examinationDate: "2026-10-15", isCurrentExam: false, originalText: "收縮壓 (mmHg) 128 131 136", page: 3 }],
+    notStated: ["過敏史"] };
+  const sm = H.applySemantic(nx, fake, NX), ss = sm.aiSemantic;
+  check("S10", !sm.diagnoses.some((d) => ["ckd", "dementia", "chd"].includes(d.code)) && sm.diagnoses.find((d) => d.code === "hypertension").aiConfirmed && ss.rejected.some((x) => /HbA1c|Metformin|慢性腎臟病|看不清楚/.test(x)),
+    `AI 結果原文回查：找不到原文的 ${ss.rejected.length} 項不採用（${ss.rejected.slice(0, 3).join("、")}）；篩檢警訊、疑似不列為診斷`);
+  check("S11", rec(sm, "fastingGlucose").value === 108 && sm.warnings.some((w) => /空腹血糖.*不同/.test(w)) === false && !sm.records.some((r) => r.key === "hba1c") && sm.records.filter((r) => r.key === "systolicBP" && r.date === "2026-10-15").length === 1 && rec(sm, "systolicBP").value === 136,
+    "AI 讀到的數值原文不符就不用；歷年欄位不會覆蓋本次（收縮壓仍 136）；規則式數值優先");
+  check("S12", sm.icope.mobility === "normal" && sm.warnings.some((w) => /ICOPE 行動/.test(w)) && ss.conflicts >= 1 && sm.familyHistory.includes("stroke") && !sm.diagnoses.some((d) => d.code === "stroke"),
+    `規則與 AI 判讀不同時保留規則、標示待確認（衝突 ${ss.conflicts} 項）；家族史不轉為本人病史`);
 } catch (e) { line("ERROR " + (e.stack || e), "bad"); results.push({ id: "ERR", ok: false }); }
 line(`== ${results.filter((r) => r.ok).length}/${results.length} passed`, results.every((r) => r.ok) ? "ok" : "bad");
 window.__results = results;

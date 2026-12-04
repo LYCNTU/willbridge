@@ -52,7 +52,12 @@
   function docModel(res) {
     return { documents: res.documents.length, parsedOk: res.parsedCount, failed: res.failed,
       extracted: res.documents.filter((d) => !d.error).map((d) => ({ name: d.name, values: (d.records || []).map((r) => `${r.key}=${r.value}${r.unit ? " " + r.unit : ""}${r.date ? " @" + r.date : ""}${r.status && !["ok", "manual"].includes(r.status) ? " [" + r.status + "]" : ""}`),
-        diagnoses: (d.diagnoses || []).map((x) => x.label || x.code), icope: d.icope && Object.keys(d.icope).length ? d.icope : undefined, warnings: (d.warnings || []).slice(0, 3) })) };
+        diagnoses: (d.diagnoses || []).map((x) => `${x.label || x.code}${x.sourcePage ? "（p" + x.sourcePage + "）" : ""}`), icope: d.icope && Object.keys(d.icope).length ? d.icope : undefined,
+        medications: (d.meds || []).length ? d.meds.map((m) => m.detail || m.name) : undefined, familyHistory: (d.familyHistoryDetail || []).length ? d.familyHistoryDetail.map((f) => `${f.relation || ""}${f.label}`) : undefined,
+        imagingAbnormal: (d.findings || []).filter((f) => f.abnormal).map((f) => `${f.exam}：${f.abnormalText}`), falls: d.falls ? d.falls.text : undefined,
+        historicalValues: (d.records || []).filter((r) => r.historical).length || undefined,
+        aiSemantic: d.aiSemantic ? { added: d.aiSemantic.added, agreedWithRules: d.aiSemantic.confirmedRule, conflicts: d.aiSemantic.conflicts, rejectedNotInText: d.aiSemantic.rejected.length } : undefined,
+        warnings: (d.warnings || []).slice(0, 4) })) };
   }
   function planningOf(c) {
     const ids = Object.keys(c.cashflows); if (!ids.length) return null;
@@ -87,7 +92,12 @@
       c.profile = H.buildHealthProfile({ person: { age: cl.age, sex: cl.sex }, parsed, manual: inp.manual, icope: inp.icope, diagnoses: inp.diagnoses, lifestyle: inp.lifestyle, familyHistory: inp.familyHistory });
       const p = c.profile, F = H.FIELDS;
       const known = Object.entries(p.fields).filter(([, v]) => v).map(([k, v]) => `${F[k] ? F[k].label : k}=${v.value}${v.unit ? " " + v.unit : ""}（${v.source}${v.date ? "，" + v.date : ""}${v.trend ? `；趨勢 ${v.trend.from}→${v.trend.to}` : ""}${v.status === "conflict" ? "；有衝突" : ""}）`);
-      return { model: { age: p.person.age, sex: p.person.sex, knownFields: known, medicalHistory: p.medicalHistory.map((d) => `${d.label || d.code}（${d.source || "文件"}）`), icope: p.icope, lifestyle: p.lifestyle,
+      return { model: { age: p.person.age, sex: p.person.sex, knownFields: known, medicalHistory: p.medicalHistory.map((d) => `${d.label || d.code}${d.durationYears ? " " + d.durationYears + " 年" : ""}（${d.source || "文件"}${d.sourcePage ? " p" + d.sourcePage : ""}）`), icope: p.icope,
+        icopeDetail: Object.fromEntries(Object.entries(p.icopeDetail || {}).map(([k, x]) => [k, x.originalText])), lifestyle: p.lifestyle,
+        medications: (p.medications || []).map((m) => m.detail || m.name), familyHistory: (p.familyHistoryDetail || []).map((f) => `${f.relation || ""}${f.label}`),
+        functional: [...(p.functionalNotes || []).map((x) => `${x.domain}：${x.text}`), ...(p.falls ? [`跌倒：${p.falls.text}`] : [])],
+        imaging: (p.findings || []).map((f) => `${f.exam}：${f.abnormal ? f.abnormalText : "未見明顯異常"}`), doctorAdvice: (p.doctorAdvice || []).slice(0, 5).map((a) => `${a.timeframe || ""} ${a.text || a}`.trim()),
+        dataNotes: "家族史不是本人病史；ICOPE 認知『有疑慮』是篩檢警訊，不是失智症診斷；所有文件擷取資料尚待客戶確認",
         confirmations: p.confirmations, sources: p.sources.map((s) => `${s.name}：${s.records} 筆${s.error ? "（" + s.error + "）" : ""}`) },
         summary: `已知 ${p.knownFieldCount} 項數值、${p.medicalHistory.length} 項病史；待確認 ${p.confirmations.length} 項` };
     },
