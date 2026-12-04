@@ -6,6 +6,28 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 
 高資產客戶定義（對齊華南 KYC 口徑）：往來金融機構投資資產 ≥ 3,000 萬為財富管理高資產客戶；可投資資產淨值＋保險商品價值 ≥ 1 億為私人銀行客戶。
 
+## 合併版本狀態（2026 競賽 Demo）
+
+統一入口是 `public/index.html`（WillBridge）。首頁有四個入口：照護準備度檢查、長輩與家人版、華南顧問工作台，以及「AI 健康與財富規劃」（開啟組員 V3 的 `huanan.html`，該頁頂端有返回 WillBridge 顧問工作台的連結）。`hncb.html` 保留為備份頁。
+
+兩套流程**各自使用自己的示範客戶與計算引擎**：
+- WillBridge 顧問工作台：林董、陳董（快速模式，`planning.plan`）與張姓家戶（詳細模式，照護資金只來自 `care_pipeline`），以及 A～E 金融配置（`product_sets`）。
+- V3 `huanan.html`：DEMO-A/B/C，瀏覽器端 `health.js`／`runtime.js` 的 28 個工具與 85 項商品資料庫。
+- 兩邊資料**不會自動互相帶入**，數字也不互相對應；尚未統一計算引擎。
+
+| 狀態 | 功能 |
+|---|---|
+| 已完成、有自動測試 | 快速／詳細模式工具層（客戶識別、資料隔離、金額追溯 [R#]、工具白名單）；`/api/tool`；`/api/agent` 的驗證、離線與錯誤處理；第四批七步驟流程、家戶詳細規劃、健康階段卡、申購試算；文件辨識未知欄位為 `null`＋`unknown_fields`；V3 工具、商品資料庫、報告數字來源檢查（`v3_check.html`、`health_check.html`）；`bedrock.py` Mock 模式、限流、錯誤對應 |
+| 模擬 | Bedrock Mock 模式（不是真實 AI，API 回 503 並標示 `mode: mock`，前端改用離線／規則式）；健保健康存摺（自訂模擬格式）；轉介送出 |
+| 尚未實測 | 真實 Bedrock 呼叫（`/api/agent`、`/api/plan`、`/api/extract`；請在 Vercel Preview 受控測試）；錄音與錄影；設定 `WILLBRIDGE_API_TOKEN` 時 V3 前端尚未帶權杖標頭 |
+| 規劃中（P1／P2） | 兩套引擎與示範客戶統一；85 項商品接入 `product_sets`；V3 健康風險接入 `care_pipeline`；跨執行個體的 AI 呼叫配額 |
+
+AI 狀態統一欄位（`/api/agent`、`/api/plan`、`/api/extract`）：`real`（真實 Bedrock）、`mock`（Mock，不呼叫模型）、`offline`（未設定 `BEDROCK_MODEL_ID`）。只有 `real` 會呼叫模型；`mock`／`offline` 一律回 503，不會把模擬文字當作 AI 回答。錯誤回應只含錯誤類型與固定說明，不含原始例外、ARN 或憑證；模型 ID 若是 ARN 只顯示最後的資源名稱。
+
+真實 AI 只用於受控展示：只在展示期間於 Vercel 設定 AWS 臨時憑證；公開網址建議設定 `WILLBRIDGE_API_TOKEN`；每個執行個體最多 `WILLBRIDGE_MAX_AI_CALLS` 次（預設 300，設 0 即停用），並保留 `bedrock.py` 每秒 1 次的限流。這些是最低限度的保護，不是正式的身分驗證或配額系統。
+
+組員 V3 的 `estimate_long_term_care`（模型傳 `confirmed=true` 即扣除長照給付）**未接入**，長照給付只在 `care_pipeline` 依已核定資料扣除一次；參考試算請用工具層的 `ltc_benefit_estimate`（不計入照護資金）。
+
 兩個示範客戶：**陳董**（健康企業主，第一階段，存款多、有稅源缺口，用來展示新申購基金＋美元利變壽險）、**林董**（已確診失智初期，第三階段，以既有資產保全為主、不新投保）。
 
 網站分兩個版本：
@@ -57,6 +79,41 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 
 > 全部使用虛構資料，不連接真實帳戶。費率等假設值可在畫面上調整；稅務與法律結果須由會計師、律師確認。不涉及虛擬資產。
 
+## V2：健康驅動的 AI 財富規劃（華南版 `huanan.html`）
+
+入口：首頁「樂養老・AI 健康與財富規劃」→ `huanan.html#plan/input`。
+
+**資料流**：健保健康存摺（模擬）＋健檢報告＋ICOPE → `HealthProfile` → 8 個健康風險領域 → Agent 自主挑選人生情境（A 健康退休／B 慢性病／C 重大疾病／D 長期照護／E 認知退化／F 長壽）→ 醫療與長照費用（逐年）→ 終身現金流 → 蒙地卡羅 → 資產配置／流動性／保險缺口／安養信託／遺產 → 驗證，不達標就重新規劃 → 15 章報告。
+
+- 引擎：`public/health.js`（瀏覽器與 Node 共用）。照護費用不需理專先填，由情境推導；長照 2.0 給付與未確認保單只列為條件情境。
+- Agent：`runAgent()` 依中間結果選工具（例：有失能情境才呼叫 `planTrust`；配置後仍不達標才評估安養房貸；全部用上仍不達標就計算需要的生活費調整並停止）。執行紀錄來自真實的工具呼叫。雲端 Bedrock 為 Mock 時，規劃器是規則式；所有數字都由程式計算。
+- 重用既有引擎：安養信託與遺產稅沿用 `engine.js` 的 `plan()`／`estimateEstateTax()`，長照給付沿用 `care.js`，基金沿用 `products.js`。
+- 示範客戶：`public/demo_clients.js`＋`public/samples/`。三位財務完全相同、只有健康不同。健康存摺 JSON／XML 為本專案自訂的**模擬格式**，未介接健保署。
+- 驗收測試：`python -m http.server 8765` 後開 `http://localhost:8765/scripts/health_check.html`（24 項，含 AC01–AC20 的主要條件）。
+- 限制：健康風險是規劃優先度，不是疾病機率；未實作國健署慢性病風險模型（未取得公式）；費用多為示範假設；PDF 只支援文字型（以 pdf.js 讀取），掃描檔需 OCR 尚未啟用；文件自動化尚未開通。
+
+## V3：真正的 AI Agent（Bedrock Tool Use）＋ 華南商品資料庫
+
+**架構**：瀏覽器保存統一的 Agent Run State（`runId`、`status` pending/running/needs_input/partial/completed/failed、完整工具紀錄、AI 決策文字、驗證歷程），七個頁面共用。每一步由瀏覽器把對話送到 `api/plan.py`；後端**只在伺服器端**載入 `prompts/` 的 System Prompt 與 `prompts/tools.json`（前端無法覆寫），呼叫一次 Bedrock Converse 後回傳模型訊息。模型回傳的 `toolUse` 由瀏覽器端 `public/runtime.js` **實際執行**（健康／財務引擎＋商品資料庫），以 `toolResult` 回傳，直到模型呼叫 `generateReport`（上限 24 回合；每次請求只呼叫一次模型，不會超過 Vercel 60 秒限制；中斷後可「繼續 AI 執行」）。
+
+- **System Prompt**：`prompts/base.md`（全域規則）＋ `orchestrator.md` ＋ 10 個專業模組（健康文件、健康風險、人生情境、財務規劃、投資、保險、信託傳承、商品媒合、驗證、報告）。修改檔案並重新部署即可；`promptVersion`（所有 prompt＋工具定義的 SHA-256 前 12 碼）會記錄在每次執行與報告中，變更紀錄見 `prompts/CHANGELOG.md`。
+- **工具（28 個）**：parseHealthPDF、importHealthBank、buildHealthProfile、assessHealthRisks、requestMissingInfo、generateLifeScenarios、estimateMedicalCosts、estimateCareCosts、calculateCashflow、evaluateLiquidity、runMonteCarlo、optimizeAssetAllocation、calculateWithdrawalPlan、analyzeInsuranceGap、searchFundProducts、searchInsuranceProducts、searchTrustProducts、getProductDetails、compareProducts、validateProductSuitability、calculateProductCosts、selectProducts、evaluateHomeEquity、planTrust、estimateEstate、solveSpendingAdjustment、validatePlan、generateReport。前置步驟不足、參數錯誤、商品不符資格時，工具回傳 `status: error`，由模型自行修正。
+- **人生情境 A–H**：新增 G 家庭照護人力不足、H 多重風險同時發生（照護費用逐年取較高者、一次性費用相加，避免重複計算）。
+- **驗證（validatePlan）**：達標機率、傳承目標、緊急準備金、KYC 上限、以最吃緊情境驗證、配置已套用、照護信託安排、商品資格、各桶金額上限、商品＋信託不超過金融資產、保險／信託／投資不重複計算、外幣集中度（≤30%）、KYC 不因健康改變。未通過時回傳修正建議，模型重新規劃（每次驗證都留快照，可比較原方案與調整後方案）。
+- **報告數字來源檢查**：`generateReport` 會比對顧問摘要中的每個數字是否來自工具輸出或客戶輸入；第一次有捏造數字會被退回要求修正。
+- **備援**：Bedrock 未上線或呼叫失敗時，自動改用規則式 Orchestrator 跑**同一組工具**，畫面、執行紀錄、報告都標示「規則式備援，非 AI」。輸入頁另有「離線規則式」按鈕。
+- **安全**：AWS 金鑰只放在 Vercel 環境變數；送到 Bedrock 的只有去識別化的示範資料（不含姓名、身分證）；上傳檔案只接受 PDF／TXT／CSV（≤5 MB）與 JSON／XML（≤2 MB）；後端驗證訊息格式、工具白名單、請求大小，並禁止在訊息中覆寫 system。
+
+### 商品資料庫（85 項：基金 53、保險 17、信託 15）
+- 位置：`public/data/hncb-catalog.json`（由 `data/products/WillBridge_HNCB_金融商品資料庫.xlsx` 匯出，資料日期 2026-12-04）。
+- 標準化：`public/catalog.js` 保留原始中文欄位（`raw`），另產生標準欄位：`productId`（基金 `F-代號`、保險 `I-…`、信託 `T-…`）、`riskLevel`（RR 數字）、`currency`、`buckets`（由「Agent用途（設計標籤）」對應 cash/income/growth）、`needs`（保險類型與信託類別對應）、`fees`（小數；>1 視為百分數換算並記錄）、`sourceURL`、`sourceDate`、`missingInformation`。未知值一律為 `null`，不當作 0，也不當作符合。
+- 兩階段媒合：硬性條件（KYC→最高 RR、用途標籤、短期資金不得外幣、保險類型／保障年齡、信託家庭條件）→ Demo 計分（`RULES.scoring`，不是銀行正式適合度制度）。狀態：`eligible_candidate`／`pending_verification`／`ineligible`／`unavailable`。資料庫中沒有任何商品已確認現行銷售，所以全部最多是 `pending_verification`，且都標示需人工確認。資料庫沒有長照保險，搜尋會明說「目前資料庫無符合條件的商品」。
+- 更新：取得新 JSON 後執行 `python scripts/validate_catalog.py --from-json 新檔.json`（驗證通過才覆蓋）；對照規則（KYC→RR、用途標籤、信託需求、計分權重）在 `public/catalog.js` 的 `RULES`。
+
+### 示範健檢 PDF 與測試
+- `public/samples/health_report_{A,B,C}.pdf`：三頁、文字型、虛構資料（`python scripts/make_demo_pdfs.py` 以 Edge 產生），頁面以 pdf.js 實際解析；解析器會還原 PDF 字型常見的康熙部首碼位（例如「⾝⾼」→「身高」）與中文字間空白。
+- 測試（`python -m http.server 8765` 後開）：`/scripts/v3_check.html`（28 項：商品匯入與正規化、硬性條件、工具前置檢查、三組示範、E2E 健康數值改變→下游全部改變、E2E 方案失敗→修正→再驗證、報告數字來源、AI 迴圈協定、無可行方案）。線上 Bedrock 實測紀錄與 AC 驗收狀態見 `docs/V3_DELIVERY.md`與 `/scripts/health_check.html`（V2 24 項）。真正的 Bedrock 執行需在 Vercel 上測試。
+
 ## 設計原則
 
 1. **金額全由程式計算**：Python 引擎（`willbridge/`）與瀏覽器版（`public/engine.js`）邏輯相同，`scripts/parity_check.py` 比對兩邊結果。
@@ -91,12 +148,46 @@ python scripts/build_snapshot.py # 改了引擎或 data/ 之後重產離線資�
 
 ## 接上 Amazon Bedrock
 
+所有 Bedrock 呼叫都走共用模組 `willbridge/bedrock.py`，它負責 **Mock／真實雙模式、限流（預設每秒 1 次）、逾時、重試、臨時憑證過期處理，以及只取純文字（丟掉 `reasoningContent`／`signature`）**。`willbridge/agent.py`（Agent 問答）與 `api/extract.py`（文件／媒體擷取）都透過它呼叫。
+
+### 模式
+- **Mock 模式**：雲端（Vercel）或本機沒有 AWS 憑證時自動啟用，不需要 boto3。`willbridge.bedrock.converse` 回傳模擬輸出；三個 API 在 Mock／離線時回 503（`mode: mock` 或 `offline`），前端改用離線或規則式流程，並標示不是 AI。
+- **真實模式**：本機設好 AWS 憑證且有 `BEDROCK_MODEL_ID` 時啟用，真的呼叫 Bedrock。
+- 可用 `WILLBRIDGE_BEDROCK_MODE=mock|real` 明確指定。
+- 測試可用 `willbridge.agent.run(..., bedrock=FakeBedrock)` 注入假的 client，不經過 `bedrock.py`。
+
+### 本機啟動與測試（真實 Bedrock）
+憑證一律用 Boto3 預設機制提供，**不要寫進程式或推上 GitHub**。先複製 `.env.example` 參考變數名。
+
 ```bash
+# 1) 安裝依賴
 pip install -r requirements.txt
-export AWS_REGION=us-east-1
-export BEDROCK_MODEL_ID=<競賽環境提供、支援工具呼叫的模型 ID>
-python -m willbridge.agent "如果林先生明天中風昏迷，會發生什麼事？"
+
+# 2) 設定區域、模型（本機實測用的設定）
+export AWS_REGION=us-west-2
+export BEDROCK_MODEL_ID=us.anthropic.claude-sonnet-5-5
+
+# 3) 提供 AWS 臨時憑證（IAM）—— PowerShell 用 $env:；bash 用 export
+export AWS_ACCESS_KEY_ID=...
+export AWS_SECRET_ACCESS_KEY=...
+export AWS_SESSION_TOKEN=...
+
+# 4) 直接跑 Agent（會真的呼叫 Bedrock）
+export WILLBRIDGE_BEDROCK_MODE=real
+python -m willbridge.agent --client C-0001 "如果林先生明天中風昏迷，會發生什麼事？"
+python -m willbridge.agent --client zhang_handout_2026 --member mr --scenario sim_mr_dementia_at_70 "照護資金缺口多少？"
 ```
+
+Windows PowerShell 範例：`$env:AWS_REGION="us-west-2"`、`$env:BEDROCK_MODEL_ID="us.anthropic.claude-sonnet-5-5"`，憑證同理用 `$env:` 設定。
+
+### 單元測試（不需要 AWS）
+```bash
+python -m unittest discover -s tests -t . -p "test_[!b]*.py"   # 不需要 pytest（排除 test_bedrock.py）
+python -m pip install pytest                                    # test_bedrock.py 使用 pytest
+python -m pytest tests/ -q                                      # 全部（含 bedrock 模組的 Mock 測試）
+```
+
+> 速率限制：單一行程嚴格 ≤ 1 req/s；同一台機器多行程可設 `BEDROCK_RATE_LOCK=<檔案路徑>` 共用節流。**跨機器**無法僅靠客戶端達成全組限流，實務上請約定同一時間只由一人跑真實呼叫。憑證過期會回傳清楚訊息，重新 `aws sso login` 或更新 `AWS_SESSION_TOKEN` 即可。
 
 ## 結構
 
@@ -111,6 +202,7 @@ python -m willbridge.agent "如果林先生明天中風昏迷，會發生什麼�
 | `willbridge/behavior.py` | 本人基準的異常交易訊號 |
 | `willbridge/execution.py` | 依狀態產出待審核的執行清單 |
 | `willbridge/planning.py` | 照護資金現值、信託現金流蒙地卡羅、稅源規劃、華南產品對應與收益、目標導向規劃 |
+| `willbridge/bedrock.py` | 共用的 Bedrock Converse 呼叫模組：Mock／真實雙模式、限流、逾時、重試、憑證過期處理、純文字擷取 |
 | `willbridge/agent.py` | Bedrock Converse 工具定義與呼叫迴圈（含 `plan_trust`、`search_hua_nan_products`：介紹產品前先查華南現有產品，只能用查到的名稱，優先基金與保險） |
 | `public/engine.js` | 瀏覽器版計算引擎 |
 | `public/agent.js` | 建檔與文件 Agent：應備文件清單、13 種文件解析、逐份與跨文件核對、從文件帶入資訊、缺漏提問、開辦檢核、四份文件草稿 |

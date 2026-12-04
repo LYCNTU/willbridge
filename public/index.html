@@ -32,6 +32,8 @@ h1, h2, h3 { font-family: var(--serif); line-height: 1.25; margin: 0; text-wrap:
 [hidden] { display: none !important; }
 .sr { position: absolute; left: -9999px; }
 
+.hnlink { display:inline-block; background:#d8001a; color:#fff; border-radius:999px; padding:7px 14px; font-size:14px; font-weight:700; text-decoration:none; margin-left:4px; }
+.hnlink:hover { background:#b00016; }
 header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
   padding: 14px max(4vw, 16px); background: var(--paper); border-bottom: 1px solid var(--line); }
 .brand { all: unset; cursor: pointer; font-family: var(--serif); font-weight: 700; font-size: 1.3rem; }
@@ -379,6 +381,7 @@ tr.wb-beyond td { color: var(--brick); }
   <div class="switch" role="group" aria-label="切換版本">
     <button type="button" data-go="elder" aria-pressed="false">長輩與家人版</button>
     <button type="button" data-go="staff" aria-pressed="false">顧問工作台</button>
+    <a href="huanan.html" class="hnlink">🏦 華南銀行版（新）</a>
   </div>
 </header>
 
@@ -402,6 +405,11 @@ tr.wb-beyond td { color: var(--brick); }
       <span>私人銀行與財富管理顧問的工作台：文件逐份核對、方案試算、人生事件壓力測試，媒合華南服務並轉介承接單位。</span>
       <em>打開工作台</em>
     </button>
+    <a class="door v3" href="huanan.html" style="text-decoration:none;color:inherit">
+      <b>AI 健康與財富規劃</b>
+      <span>華南銀行版 V3：健康風險分析、AI 工具串接與商品資料庫媒合，產出完整規劃報告。使用 V3 自己的示範客戶與計算引擎，資料不會自動帶入上面的顧問工作台。</span>
+      <em>開啟華南銀行版（V3）</em>
+    </a>
   </div>
   <p class="note"><button type="button" class="linkish" id="toHospital">醫院衛教合作入口（示範）：病人與家屬在記憶門診掃 QR Code 進來的版本</button></p>
 </main>

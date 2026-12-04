@@ -1,0 +1,819 @@
+{
+ "tools": [
+  {
+   "toolSpec": {
+    "name": "parseHealthPDF",
+    "description": "解析已上傳的健檢報告（PDF 文字層或文字檔），回傳每個數值的值、單位、日期、來源與原文摘錄，以及失敗的文件。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "importHealthBank",
+    "description": "匯入健康存摺 JSON/XML（本專案模擬格式），回傳檢驗、就醫診斷、用藥、ICOPE。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "buildHealthProfile",
+    "description": "合併所有健康來源與手動輸入，建立 HealthProfile（保留歷史、趨勢、待確認事項）。需先解析文件（若有）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "assessHealthRisks",
+    "description": "依 HealthProfile 辨識 8 個健康風險領域的規劃優先度與證據，並回報規劃所需資料是否齊全。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "requestMissingInfo",
+    "description": "向理專提出需要補充或確認的資料。blocking=true 表示缺少必要資料、任務暫停。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "questions": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "blocking": {
+        "type": "boolean"
+       }
+      },
+      "required": [
+       "questions",
+       "blocking"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "generateLifeScenarios",
+    "description": "依健康風險與家庭資料建立人生情境。系統先提出建議組合；可用 include/exclude 調整（每個調整需附理由）。A 一定保留。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "include": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H"
+         ],
+         "description": "情境代碼"
+        }
+       },
+       "exclude": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H"
+         ],
+         "description": "情境代碼"
+        }
+       },
+       "reason": {
+        "type": "string",
+        "description": "調整理由"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "estimateMedicalCosts",
+    "description": "估算各情境的醫療支出（一般醫療、慢性病、重大疾病一次性、復健），今日幣值。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioIds": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H"
+         ],
+         "description": "情境代碼"
+        }
+       },
+       "costLevel": {
+        "type": "string",
+        "enum": [
+         "low",
+         "base",
+         "high"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "estimateCareCosts",
+    "description": "估算各情境的長期照護與家庭照護（看護）支出，以及若長照 2.0 核定可抵扣的條件金額。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioIds": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "A",
+          "B",
+          "C",
+          "D",
+          "E",
+          "F",
+          "G",
+          "H"
+         ],
+         "description": "情境代碼"
+        }
+       },
+       "costLevel": {
+        "type": "string",
+        "enum": [
+         "low",
+         "base",
+         "high"
+        ]
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "calculateCashflow",
+    "description": "以目前（或最佳化後）資產配置計算所有已選情境的逐年現金流、資產耗盡年齡與期末資產，並指出最吃緊的情境。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "allocation": {
+        "type": "string",
+        "enum": [
+         "current",
+         "optimized"
+        ]
+       },
+       "includeHomeEquity": {
+        "type": "boolean",
+        "description": "是否把已評估的安養房貸撥款納入"
+       },
+       "livingFactor": {
+        "type": "number",
+        "description": "生活費調整倍數，僅在客戶同意取捨時使用，預設 1"
+       }
+      }
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "evaluateLiquidity",
+    "description": "檢查指定情境的現金準備是否足以支應前 2 年缺口與緊急金。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "runMonteCarlo",
+    "description": "對指定情境做 1,000 次報酬隨機模擬：資產撐到規劃年限的機率、期末分布。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "optimizeAssetAllocation",
+    "description": "依指定情境的現金流需求與 KYC 上限，分成現金／收益／成長三桶。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "calculateWithdrawalPlan",
+    "description": "依目前配置建立四層資產（緊急／中期／長期／傳承）與提領順序、前 10 年提領率。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "analyzeInsuranceGap",
+    "description": "比對各情境的醫療／照護需求與已確認保單給付，列出保障缺口（未確認保單不計）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "searchFundProducts",
+    "description": "在華南基金資料庫（53 筆）中，依資金用途桶與客戶 KYC 做硬性篩選並排序。回傳 productId、RR、費率、幣別、評估狀態與缺漏資料。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "bucket": {
+        "type": "string",
+        "enum": [
+         "cash",
+         "income",
+         "growth"
+        ]
+       },
+       "maxResults": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "bucket"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "searchInsuranceProducts",
+    "description": "在華南通路保險資料庫（17 筆）中依保障需求查詢；回傳評估狀態、核保提醒與缺漏資料。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "need": {
+        "type": "string",
+        "enum": [
+         "medical",
+         "cancer",
+         "ltc",
+         "legacy",
+         "retirement_income"
+        ]
+       },
+       "maxResults": {
+        "type": "integer"
+       }
+      },
+      "required": [
+       "need"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "searchTrustProducts",
+    "description": "在華南信託資料庫（15 筆）中依需求查詢。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "need": {
+        "type": "string",
+        "enum": [
+         "care_payment",
+         "pre_arrangement",
+         "insurance_proceeds",
+         "legacy",
+         "securities",
+         "dependent_care",
+         "retirement"
+        ]
+       }
+      },
+      "required": [
+       "need"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "getProductDetails",
+    "description": "讀取指定商品的完整資料（含原始欄位與來源）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "productId": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "productId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "compareProducts",
+    "description": "比較 2–5 個商品的關鍵欄位。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "productIds": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "productIds"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "validateProductSuitability",
+    "description": "檢查指定商品對指定用途是否符合已知條件（KYC、幣別、用途、年齡、資料完整度）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "productId": {
+        "type": "string"
+       },
+       "purpose": {
+        "type": "string",
+        "enum": [
+         "cash",
+         "income",
+         "growth",
+         "medical",
+         "cancer",
+         "ltc",
+         "legacy",
+         "retirement_income",
+         "care_payment",
+         "pre_arrangement",
+         "insurance_proceeds",
+         "securities",
+         "dependent_care",
+         "retirement"
+        ]
+       }
+      },
+      "required": [
+       "productId",
+       "purpose"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "calculateProductCosts",
+    "description": "計算商品費用（申購費、管理費、保管費、信託簽約金與管理費）；未知費率回傳 null。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "productId": {
+           "type": "string"
+          },
+          "amount": {
+           "type": "number"
+          }
+         },
+         "required": [
+          "productId"
+         ]
+        }
+       }
+      },
+      "required": [
+       "items"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "selectProducts",
+    "description": "把你決定的商品寫入方案。預設 mode=add：同一 productId＋purpose 會更新金額；mode=replace：先清除本次出現之用途的舊選擇（重新規劃時用）。金額單位：元。基金的 purpose 用 cash/income/growth 對應配置桶。系統會拒絕 ineligible/unavailable 商品；金額是否超過配置桶、是否重複計算由 validatePlan 檢查。amount=0 代表移除。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "items": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "properties": {
+          "productId": {
+           "type": "string"
+          },
+          "purpose": {
+           "type": "string",
+           "enum": [
+            "cash",
+            "income",
+            "growth",
+            "medical",
+            "cancer",
+            "ltc",
+            "legacy",
+            "retirement_income",
+            "care_payment",
+            "pre_arrangement",
+            "insurance_proceeds",
+            "securities",
+            "dependent_care",
+            "retirement"
+           ]
+          },
+          "amount": {
+           "type": "number"
+          },
+          "relatedRiskIds": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "relatedScenarioIds": {
+           "type": "array",
+           "items": {
+            "type": "string",
+            "enum": [
+             "A",
+             "B",
+             "C",
+             "D",
+             "E",
+             "F",
+             "G",
+             "H"
+            ],
+            "description": "情境代碼"
+           }
+          },
+          "planningPurpose": {
+           "type": "string"
+          },
+          "matchReasons": {
+           "type": "array",
+           "items": {
+            "type": "string"
+           }
+          },
+          "heldInTrust": {
+           "type": "string",
+           "description": "若這筆資金放在某個已選信託內（例如安養信託內投資基金），填該信託 productId，避免重複計算"
+          }
+         },
+         "required": [
+          "productId",
+          "purpose",
+          "planningPurpose",
+          "matchReasons"
+         ]
+        }
+       },
+       "mode": {
+        "type": "string",
+        "enum": [
+         "add",
+         "replace"
+        ],
+        "description": "replace：先清除本次出現之用途（purpose）原有的選擇，再寫入（重新規劃時使用）"
+       }
+      },
+      "required": [
+       "items"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "evaluateHomeEquity",
+    "description": "評估以自住房產申辦安養房貸（以房養老）補充現金流的可行性與每月撥款。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {}
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "planTrust",
+    "description": "（重用既有引擎）依指定情境的照護費試算安養信託本金、撐滿機率、失能壓力測試與遺產稅稅源。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "estimateEstate",
+    "description": "（重用既有引擎）估算遺產稅、規劃情境期末淨資產與繳稅流動性。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "solveSpendingAdjustment",
+    "description": "在現有工具都用上仍不達標時，計算需要把每月生活費調整到多少才能達標（交由客戶決定）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "validatePlan",
+    "description": "驗證整體方案：資產撐到規劃年限機率、傳承目標、緊急金、KYC、照護與財產管理安排、商品資格、配置金額、幣別集中、不重複計算。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "enum": [
+         "A",
+         "B",
+         "C",
+         "D",
+         "E",
+         "F",
+         "G",
+         "H"
+        ],
+        "description": "情境代碼"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "generateReport",
+    "description": "產出最終報告。advisorSummary：給理專的 150–300 字摘要；keyActions：3–6 項優先執行事項。只能引用工具回傳過的數字。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "advisorSummary": {
+        "type": "string"
+       },
+       "keyActions": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "required": [
+       "advisorSummary",
+       "keyActions"
+      ]
+     }
+    }
+   }
+  }
+ ]
+}

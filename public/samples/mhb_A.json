@@ -1,0 +1,13 @@
+{
+  "format": "WB-MHB-DEMO-1",
+  "notice": "虛構示範資料。模擬「健康存摺」匯出內容的自訂格式，不是健保署官方格式，也未介接健保署。",
+  "person": { "age": 65, "sex": "M" },
+  "labs": [
+    { "item": "空腹血糖", "value": 90, "unit": "mg/dL", "date": "2025-09-18", "hospital": "示範診所" },
+    { "item": "血壓", "value": "122/76", "unit": "mmHg", "date": "2025-09-18", "hospital": "示範診所" }
+  ],
+  "visits": [ { "date": "2026-02-03", "icd10": "J06.9", "name": "急性上呼吸道感染" } ],
+  "medications": [],
+  "admissions": [],
+  "cancerScreening": [ { "type": "大腸癌篩檢（糞便潛血）", "result": "陰性", "date": "2025-05-01" } ]
+}

@@ -1,4 +1,4 @@
-"""本機預覽：模擬 Vercel，靜態檔來自 public/，/api/tool 與 /api/agent 走 Python 函式。
+"""本機預覽：模擬 Vercel，靜態檔來自 public/，/api/tool、/api/agent、/api/extract、/api/plan 走 Python 函式。
 
 用法：python scripts/dev_server.py  → 打開 http://localhost:8000
 """
@@ -18,7 +18,8 @@ def load_handler(name: str):
     return mod.handler
 
 
-APIS = {"/api/tool": load_handler("tool"), "/api/agent": load_handler("agent"), "/api/extract": load_handler("extract")}
+APIS = {"/api/tool": load_handler("tool"), "/api/agent": load_handler("agent"), "/api/extract": load_handler("extract"),
+        "/api/plan": load_handler("plan")}  # /api/plan：組員 V3（huanan.html）的單步 Bedrock Converse
 
 
 class Dev(SimpleHTTPRequestHandler):
