@@ -440,10 +440,10 @@ svg text{font-family:inherit}
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="care.js"></script>
-<script src="health.js?v=6d"></script>
-<script src="catalog.js?v=6d"></script>
-<script src="runtime.js?v=6d"></script>
-<script src="demo_clients.js?v=6d"></script>
+<script src="health.js?v=6e"></script>
+<script src="catalog.js?v=6e"></script>
+<script src="runtime.js?v=6e"></script>
+<script src="demo_clients.js?v=6e"></script>
 <script>
 "use strict";
 const H = window.WBHealth, D = window.WBDemos;
@@ -542,7 +542,7 @@ $("manualForm").addEventListener("click", (e) => {
 // 把文件解析結果自動填入表單：不覆蓋使用者已確認／修正的值；同欄位取最新檢查日期；同日不同值標示衝突
 function autofill(doc) {
   const parsed = doc.parsed || doc.preview; if (!parsed || parsed.error) return 0;
-  let n = 0;
+  const n = new Set();
   for (const r of parsed.records || []) {
     if (!MANUAL.includes(r.key) || r.value == null || ["unit_unconfirmed", "illegible"].includes(r.status)) continue;
     const cur = STATE.meta[r.key];
@@ -552,12 +552,13 @@ function autofill(doc) {
       note: r.status === "needs_confirm" ? "可能誤取參考值或需人工確認" : r.status === "out_of_range" ? "數值超出合理範圍" : "" };
     if (cur) {
       if (["confirmed", "corrected", "manual"].includes(cur.status) && cur.fromDoc !== doc.name) { if (cur.value !== r.value && (cur.date || "") === (r.date || "")) cur.note = `${doc.name} 顯示 ${r.value}（不同）`; continue; }
+      if (cur.fromDoc === doc.name && (r.date || "") < (cur.date || "")) continue; // 同一份文件的多年度欄位：只填最新一次
       if (cur.fromDoc && cur.fromDoc !== doc.name) {
         if ((r.date || "") < (cur.date || "")) continue; // 較舊的檢查不覆蓋較新的
         if ((r.date || "") === (cur.date || "") && cur.value !== r.value) { cur.status = "conflicting"; cur.note = `${cur.source} ${cur.value} vs ${doc.name} ${r.value}`; continue; }
       }
     }
-    STATE.meta[r.key] = meta; document.querySelector(`[data-m="${r.key}"]`).value = r.value; n++;
+    STATE.meta[r.key] = meta; document.querySelector(`[data-m="${r.key}"]`).value = r.value; n.add(r.key);
   }
   // ICOPE／生活習慣：表單仍是「未評估／未填」才填入
   for (const [k, v] of Object.entries(parsed.icope || {})) { const el = document.querySelector(`[data-i="${k}"]`); if (el && el.value === "unknown" && (v === "normal" || v === "concern")) el.value = v; }
@@ -569,7 +570,7 @@ function autofill(doc) {
   if (ps.age && +$("i_age").value !== ps.age) doc.personNote.push(`文件年齡 ${ps.age} 歲，與表單 ${$("i_age").value} 歲不同，請確認`);
   if (ps.sex && $("i_sex").value !== ps.sex) doc.personNote.push(`文件性別「${ps.sex === "M" ? "男" : "女"}」與表單不同，請確認`);
   renderFieldBadges();
-  return n;
+  return n.size;
 }
 function renderDocs() {
   $("docList").innerHTML = STATE.docs.length ? STATE.docs.map((d, i) => {
@@ -738,7 +739,7 @@ async function visionExtract(pages, name, method, onProgress) {
   const parts = new Array(pages.length); let done = 0; const usage = { inputTokens: 0, outputTokens: 0 }; let model = null;
   const work = pages.map((p, i) => async () => {
     try {
-      const j = await postAssist({ task: "health_extract", docName: name, images: [{ mime: "image/jpeg", b64: await b64(p.blob), page: p.page }] });
+      const j = await postAssist({ task: "health_extract", docName: name, images: [{ mime: "image/jpeg", b64: await b64(p.blob), page: p.page }], totalPages: pages.length });
       parts[i] = H.fromExtraction(j.result, { name, page: p.page, method }); model = j.model;
       usage.inputTokens += (j.usage || {}).inputTokens || 0; usage.outputTokens += (j.usage || {}).outputTokens || 0;
     } catch (e) { parts[i] = { error: e.message, records: [], diagnoses: [] }; }

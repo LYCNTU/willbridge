@@ -133,7 +133,12 @@ class handler(BaseHTTPRequestHandler):
                         return self._send(400, {"error": f"第 {i + 1} 張圖片為空或超過 1.5 MB"})
                     blocks.append({"text": f"第 {im.get('page') or i + 1} 頁："})
                     blocks.append({"image": {"format": fmt, "source": {"bytes": raw}}})
-                blocks.append({"text": "請辨識以上健康檢查文件並呼叫 recordHealthDocument。page 請填上面標示的頁碼。"})
+                try:
+                    total = max(1, min(50, int(req.get("totalPages") or len(imgs))))
+                except (TypeError, ValueError):
+                    total = len(imgs)
+                ctx = f"這份文件共 {total} 頁，本次只送其中 {len(imgs)} 頁；其他頁由系統分開辨識後合併，請不要把未附上的頁回報為缺頁。" if total > len(imgs) else ""
+                blocks.append({"text": f"{ctx}請辨識以上健康檢查文件並呼叫 recordHealthDocument。page 請填上面標示的頁碼。"})
                 tool = {"name": "recordHealthDocument", "description": "記錄健檢文件的結構化內容", "inputSchema": {"json": HEALTH_SCHEMA}}
             else:
                 text = str(req.get("text", "")).strip()[:1500]
