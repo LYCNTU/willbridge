@@ -440,10 +440,10 @@ svg text{font-family:inherit}
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="care.js"></script>
-<script src="health.js?v=6e"></script>
-<script src="catalog.js?v=6e"></script>
-<script src="runtime.js?v=6e"></script>
-<script src="demo_clients.js?v=6e"></script>
+<script src="health.js?v=6f"></script>
+<script src="catalog.js?v=6f"></script>
+<script src="runtime.js?v=6f"></script>
+<script src="demo_clients.js?v=6f"></script>
 <script>
 "use strict";
 const H = window.WBHealth, D = window.WBDemos;
@@ -1185,7 +1185,7 @@ function legacyChart(S, f) {
 }
 function versionsTable(S) {
   const V = S.versions || []; if (!V.length) return "<p>尚無版本紀錄。</p>";
-  const R = [["版本", (v) => `v${v.v} ${escH(v.label)}`], ["經濟假設", (v) => escH(v.econName)], ["規劃終點", (v) => v.horizonAge + " 歲"], ["傳承目標", (v) => wan(v.legacyTarget)], ["每月生活費", (v) => wan1(v.monthlyLiving)],
+  const R = [["版本", (v) => `v${v.v} ${escH(v.label)}`], ["經濟假設", (v) => escH(v.econName)], ["規劃終點", (v) => v.horizonAge + " 歲"], ["傳承目標", (v) => wan(v.legacyTarget)], ["每月生活費", (v) => wan1(v.monthlyLiving) + (v.livingFactor != null && v.livingFactor !== 1 ? `（試算 ×${v.livingFactor}）` : "")], ["安養房貸", (v) => (v.homeEquity ? "納入" : "未納入")],
     ["達標機率", (v) => pct(v.successProb)], ["傳承達成率", (v) => pct(v.legacyProb)], ["期末中位數", (v) => wan(v.p50End)], ["期末實質中位數", (v) => v.p50EndReal == null ? "—" : wan(v.p50EndReal)],
     ["配置 現金/收益/成長", (v) => v.weights ? `${v.weights.cash}/${v.weights.income}/${v.weights.growth}%` : "—"], ["商品", (v) => escH(v.selections.map((s) => s.productId).join("、") || "—")], ["驗證", (v) => v.passed ? '<span class="ok">通過</span>' : `<span class="bad">未通過：${escH(v.failedLabels.join("；"))}</span>`]];
   return `<div style="overflow-x:auto"><table class="tbl"><tbody>${R.map(([n, fn]) => `<tr><th>${n}</th>${V.map((v) => `<td>${fn(v)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>

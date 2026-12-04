@@ -414,7 +414,7 @@
       const prev = st.versions[st.versions.length - 1], cur = snapshot(st, "目前");
       const d = (k, f) => ({ item: k, before: f(prev), after: f(cur) });
       const rows = [
-        d("規劃情境", (v) => v.planningScenario), d("規劃終點", (v) => v.horizonAge), d("經濟假設", (v) => v.econName), d("傳承目標（萬）", (v) => wan(v.legacyTarget)), d("每月生活費（萬）", (v) => wan1(v.monthlyLiving)),
+        d("規劃情境", (v) => v.planningScenario), d("規劃終點", (v) => v.horizonAge), d("經濟假設", (v) => v.econName), d("傳承目標（萬）", (v) => wan(v.legacyTarget)), d("每月生活費（萬）", (v) => wan1(v.monthlyLiving)), d("試算用生活費係數（solveSpendingAdjustment）", (v) => v.livingFactor), d("安養房貸", (v) => (v.homeEquity ? "納入" : "未納入")),
         d("總支出現值（萬）", (v) => wan(v.totalNeedPV)), d("達標機率", (v) => v.successProb), d("傳承達成率", (v) => v.legacyProb), d("期末資產中位數（萬）", (v) => wan(v.p50End)), d("期末實質中位數（萬）", (v) => wan(v.p50EndReal)),
         d("現金準備（萬）", (v) => wan(v.cashReserve)), d("照護準備（信託本金，萬）", (v) => wan(v.careReserve)), d("配置 現金/收益/成長 %", (v) => v.weights ? `${v.weights.cash}/${v.weights.income}/${v.weights.growth}` : null),
         d("商品", (v) => v.selections.map((s) => s.productId).join("、")), d("驗證", (v) => v.passed ? "通過" : `未通過 ${v.failed.join("、")}`),
@@ -492,6 +492,7 @@
     const c = st.ctx, cl = client(st), v = c.validations[c.validations.length - 1] || null, sid = v ? v.scenarioId : c.planning;
     const cf = sid && c.cashflows[sid], mc = sid && c.mc[sid], liq = sid && c.liquidity[sid], al = c.activeAlloc, e = econ(st);
     return { v: st.versions.length + 1, label, at: new Date().toISOString(), logIndex: st.log.length, planningScenario: sid || null, horizonAge: cf ? cf.horizonAge : null, econName: e.name, econ: econModel(e),
+      livingFactor: v && v.snapshot && v.snapshot.livingFactor != null ? v.snapshot.livingFactor : 1, homeEquity: !!(v && v.snapshot && v.snapshot.homeEquity),
       legacyTarget: (cl.goals || {}).legacyTarget || 0, successTarget: (cl.goals || {}).successTarget || 0.85, monthlyLiving: cl.finance.monthlyLiving, carePreference: (cl.family || {}).carePreference, plan: clone(st.input.plan || {}),
       totalNeedPV: cf ? cf.totalNeedPV : null, endLiquid: cf ? cf.endLiquid : null, successProb: mc ? mc.successProb : null, legacyProb: mc ? mc.legacyProb : null, p50End: mc ? mc.p50End : null, p50EndReal: mc ? mc.p50EndReal : null,
       cashReserve: liq ? liq.cashReserve : null, careReserve: (c.selections.filter((s) => s.category === "trust" && s.purpose === "care_payment")[0] || {}).amount || 0,

@@ -92,6 +92,14 @@ WillBridge 是給華南財富管理與信託顧問的 AI 傳承工作台，服�
 - `public/samples/health_report_{A,B,C}.pdf`：三頁、文字型、虛構資料（`python scripts/make_demo_pdfs.py` 以 Edge 產生），頁面以 pdf.js 實際解析；解析器會還原 PDF 字型常見的康熙部首碼位（例如「⾝⾼」→「身高」）與中文字間空白。
 - 測試（`python -m http.server 8765` 後開）：`/scripts/v3_check.html`（28 項：商品匯入與正規化、硬性條件、工具前置檢查、三組示範、E2E 健康數值改變→下游全部改變、E2E 方案失敗→修正→再驗證、報告數字來源、AI 迴圈協定、無可行方案）。線上 Bedrock 實測紀錄與 AC 驗收狀態見 `docs/V3_DELIVERY.md`與 `/scripts/health_check.html`（V2 24 項）。真正的 Bedrock 執行需在 Vercel 上測試。
 
+## V6：多模態智慧建檔、臺灣總經與「與 AI 討論並調整方案」
+
+- **健康資料**：拍照（手機相機）、相簿／電腦多張、PDF、健康存摺。照片與掃描型 PDF 由 `api/assist.py`（Bedrock 視覺辨識）讀取，文字型 PDF 與健康存摺由程式解析。數值自動填入表單並標示來源頁碼，客戶需逐項確認。單位不明、看不清楚的數值不填入、不進入分析。
+- **缺漏與補充**：Missing Information Engine 列出必要與非必要缺漏；可用一句話補充資料（`task: intake`）。
+- **臺灣總經與通膨**：`public/data/macro/` 的指標標示已核對／未驗證／待匯入。生活、醫療、長照分開通膨；蒙地卡羅含隨機通膨、商品年費與匯率；AI 自選壓力測試；報告區分名目與實質。
+- **調整方案**：報告頁輸入需求 → `updateCustomerGoals` → 只重跑受影響工具 → `compareFinancialPlans`，保留每個版本。
+- **測試**：`/scripts/v6_check.html`（35 項）、`tests/test_assist.py`；測試文件 `public/samples/v6/`（`python scripts/make_v6_samples.py` 產生）。線上實測與限制見 `docs/V6_DELIVERY.md`。
+
 ## 設計原則
 
 1. **金額全由程式計算**：Python 引擎（`willbridge/`）與瀏覽器版（`public/engine.js`）邏輯相同，`scripts/parity_check.py` 比對兩邊結果。
