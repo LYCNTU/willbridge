@@ -7,7 +7,7 @@
 <script src="../public/engine.js"></script>
 <script src="../public/products.js"></script>
 <script src="../public/care.js"></script>
-<script src="../public/health.js"></script>
+<script src="../public/health.js?v=6d"></script>
 <script src="../public/demo_clients.js"></script>
 <script>
 const H = WBHealth, out = document.getElementById("out"), results = [];
@@ -61,7 +61,8 @@ const summ = (S) => ({ status: S.status, scenarios: S.scenarioSet && S.scenarioS
     check("AC08", A.alloc.amounts.cash !== C.alloc.amounts.cash || A.alloc.amounts.income !== C.alloc.amounts.income, `配置依現金流不同：A 現金 ${Math.round(A.alloc.amounts.cash / 1e4)} 萬 / C ${Math.round(C.alloc.amounts.cash / 1e4)} 萬`);
     check("AC09", A.completeness.requests.length >= 0 && (await run("A", (i) => { i.docs = []; i.icope = {}; })).completeness.requests.some((r) => /沒有任何健康數據/.test(r)), "沒有健康資料時 Agent 提出補充需求");
     const toolsA = new Set(A.log.filter((l) => l.tool).map((l) => l.tool)), toolsC = new Set(C.log.filter((l) => l.tool).map((l) => l.tool));
-    check("AC10", !toolsA.has("planTrust") && toolsC.has("planTrust") && !toolsA.has("evaluateHomeEquity") && toolsC.has("evaluateHomeEquity") && A.insurance.candidates.some((c) => c.eligible && c.product.simulated) && !C.insurance.candidates.some((c) => c.eligible && c.product.simulated), `依中間結果選不同工具：A 不需信託／房產，C 需要；A 可投保長照險、C 不建議（A ${toolsA.size} 種、C ${toolsC.size} 種工具）`);
+    // V6：長照成本改以 4%／年成長（生活 2%、醫療 3% 分開）後，A 的長壽情境也需要安養房貸補足；只比較信託與保險的工具差異
+    check("AC10", !toolsA.has("planTrust") && toolsC.has("planTrust") && toolsC.has("evaluateHomeEquity") && A.insurance.candidates.some((c) => c.eligible && c.product.simulated) && !C.insurance.candidates.some((c) => c.eligible && c.product.simulated), `依中間結果選不同工具：A 不需信託、C 需要（A 安養房貸：${toolsA.has("evaluateHomeEquity") ? "有評估" : "未評估"}）；A 可投保長照險、C 不建議（A ${toolsA.size} 種、C ${toolsC.size} 種工具）`);
     const anyReplan = [A, B, C].some((S) => S.iterations.length > 1);
     check("AC11", anyReplan, `重新規劃：A ${A.iterations.length} 輪、B ${B.iterations.length} 輪、C ${C.iterations.length} 輪；動作 C=${C.actions}`);
     check("AC12", new Set([A, B, C].map((S) => Math.round(S.final.cashflow.totalNeedPV))).size === 3 && !!C.trust && !A.trust, "三組相同財務、不同健康 → 需求、配置、信託都不同");

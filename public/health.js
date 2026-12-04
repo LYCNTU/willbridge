@@ -39,7 +39,7 @@
     urineProtein: { label: "尿蛋白", unit: "級", aliases: ["尿蛋白", "Urine Protein"], range: [0, 4], qualitative: true },
     ast: { label: "AST（GOT）", unit: "U/L", implicit: true, aliases: ["天門冬胺酸轉胺酶", "SGOT", "GOT", "AST"], range: [3, 3000] },
     alt: { label: "ALT（GPT）", unit: "U/L", implicit: true, aliases: ["丙胺酸轉胺酶", "SGPT", "GPT", "ALT"], range: [3, 3000] },
-    uricAcid: { label: "尿酸", unit: MG, aliases: ["尿酸", "Uric Acid", "UA"], range: [1, 20] },
+    uricAcid: { label: "尿酸", unit: MG, aliases: ["尿酸", "Uric Acid", "UA"], range: [1, 20], conv: { "µmol/L": 1 / 59.48, "umol/L": 1 / 59.48 } },
   };
   const ICOPE = { cognition: "認知", mobility: "行動", nutrition: "營養", vision: "視力", hearing: "聽力", mood: "情緒" };
   // ICD-10 → 規劃用病史分類
@@ -73,10 +73,12 @@
   // 單位換算：回傳 {value, unit, status}
   function normalize(key, value, unit) {
     const f = FIELDS[key]; if (!f) return { value, unit, status: "unknown_field" };
-    let v = +value, u = (unit || "").trim(), status = "parsed";
-    if (u && f.conv) { const hit = Object.keys(f.conv).find((x) => x.toLowerCase() === u.toLowerCase()); if (hit) { v = +(v * f.conv[hit]).toFixed(key === "creatinine" ? 2 : 0); u = f.unit; status = "converted"; } }
-    if (!u) { u = f.unit; status = f.implicit ? "parsed" : "unit_assumed"; }
-    if (v < f.range[0] || v > f.range[1]) status = "out_of_range";
+    let v = +value, u = (unit || "").trim().replace(/\u03bc/g, "\u00b5"), status = "parsed"; // PDF 常用希臘字母 μ，換算表用微符號 µ
+    if (key === "hba1c" && /^mmol\/mol$/i.test(u)) { v = +(0.0915 * v + 2.15).toFixed(1); u = "%"; status = "converted"; } // IFCC → NGSP
+    if (u && f.conv && status !== "converted") { const hit = Object.keys(f.conv).find((x) => x.toLowerCase() === u.toLowerCase()); if (hit) { v = +(v * f.conv[hit]).toFixed(key === "creatinine" ? 2 : key === "uricAcid" ? 1 : 0); u = f.unit; status = "converted"; } }
+    if (u && status !== "converted" && u.toLowerCase() !== f.unit.toLowerCase() && !/^(kg\/m|ml\/min)/i.test(u)) status = "unit_unconfirmed"; // 不認得的單位：保留原值、不換算
+    if (!u) { u = f.unit; status = f.implicit ? "parsed" : "unit_unconfirmed"; }
+    if (status !== "unit_unconfirmed" && (v < f.range[0] || v > f.range[1])) status = "out_of_range";
     return { value: v, unit: u, status };
   }
   const PROTEIN = [[/^(-|－|陰性|negative|neg)/i, 0], [/^(±|trace|微量)/i, 0.5], [/^\+{4}|^4\+/, 4], [/^\+{3}|^3\+/, 3], [/^\+{2}|^2\+/, 2], [/^\+|^1\+|^陽性|^positive/i, 1]];
@@ -92,6 +94,26 @@
       .replace(new RegExp(`([${CJK}])[ \t]+(?=[${CJK}])`, "g"), "$1")
       .replace(/^[ \t]+|[ \t]+$/gm, "");
   }
+  // 參考範圍不是檢驗結果：先移除「參考值 70-99」「(70–99)」「<200」等，再找結果數值；範圍另存 referenceRange
+  function stripRanges(line) {
+    const ranges = [];
+    let t = line.replace(/(參考值|參考範圍|參考區間|正常值|正常範圍|Ref(?:erence)?(?:\s*Range)?)\s*[:：]?\s*([<>≦≧≤≥]?\s*\d+(?:\.\d+)?(?:\s*[-~–～]\s*\d+(?:\.\d+)?)?)/gi, (m, a, r) => { ranges.push(r.replace(/\s+/g, "")); return " "; });
+    t = t.replace(/[（(\[]\s*([<>≦≧≤≥]?\s*\d+(?:\.\d+)?\s*(?:[-~–～]\s*\d+(?:\.\d+)?)?)\s*[)）\]]/g, (m, r) => { ranges.push(r.replace(/\s+/g, "")); return " "; });
+    t = t.replace(/(?<![\d\/\-.])(\d+(?:\.\d+)?)\s*[~–～]\s*(\d+(?:\.\d+)?)(?![\d\/\-.])/g, (m) => { ranges.push(m.replace(/\s+/g, "")); return " "; });
+    t = t.replace(/(?<![\d\/\-.])(\d+(?:\.\d+)?)\s*-\s*(\d+(?:\.\d+)?)(?![\d\/\-.])(?=\s|$|[^\d])/g, (m, a, b) => { if (+a < +b) { ranges.push(m.replace(/\s+/g, "")); return " "; } return m; });
+    t = t.replace(/(?:^|\s)[<>≦≧≤≥]\s*\d+(?:\.\d+)?/g, (m) => { ranges.push(m.trim()); return " "; });
+    return { text: t, ranges };
+  }
+  const STATUS_V6 = { parsed: "unconfirmed", converted: "unconfirmed", manual: "confirmed", derived: "derived", out_of_range: "unconfirmed", unit_unconfirmed: "unconfirmed", needs_confirm: "unconfirmed", conflict: "conflicting", illegible: "missing" };
+  // V6 HealthProfile 欄位（保留 V3 欄位 key/value/unit/raw/date/source/excerpt/status 相容）
+  function v6rec(r, x = {}) {
+    const f = FIELDS[r.key] || {};
+    return { ...r, fieldId: r.key, displayName: f.label || r.key, originalValue: x.originalValue != null ? x.originalValue : String(r.raw || r.value),
+      originalUnit: x.originalUnit !== undefined ? x.originalUnit : r.unit, referenceRange: x.referenceRange || null, examinationDate: r.date || null,
+      sourceDocument: x.sourceDocument || r.source, sourcePage: x.sourcePage || null, originalText: x.originalText || r.excerpt || "", abnormalFlag: x.abnormalFlag || null,
+      extractionMethod: x.extractionMethod || null, confirmationStatus: x.confirmationStatus || STATUS_V6[r.status] || "unconfirmed",
+      requiresReview: x.requiresReview != null ? x.requiresReview : !["manual", "derived"].includes(r.status) };
+  }
   function parseHealthText(text, source = "上傳文件") {
     const out = { source, records: [], diagnoses: [], icope: {}, person: {}, lifestyle: {}, warnings: [] };
     if (!text || !text.trim()) { out.error = "文件沒有可讀取的文字（若是掃描檔，需 OCR 或具視覺能力的模型，目前雲端未啟用）"; return out; }
@@ -99,12 +121,13 @@
     const date = normDate((t.match(/(檢查日期|檢驗日期|報告日期|採檢日期|Date)[^\d\n]{0,8}([\d\/\-.年月]{6,12})/) || [])[2]);
     const lines = t.split("\n");
     const seen = new Set();
-    const push = (key, raw, unit, excerpt) => {
+    const push = (key, raw, unit, excerpt, refRange) => {
       if (seen.has(key)) return; seen.add(key);
       const n = normalize(key, raw, unit);
-      out.records.push({ key, value: n.value, unit: n.unit, raw: `${raw}${unit ? " " + unit : ""}`, date, source, excerpt: excerpt.trim().slice(0, 80), status: n.status });
+      out.records.push(v6rec({ key, value: n.value, unit: n.unit, raw: `${raw}${unit ? " " + unit : ""}`, date, source, excerpt: excerpt.trim().slice(0, 80), status: n.status },
+        { originalValue: String(raw), originalUnit: unit || null, referenceRange: refRange || null, sourceDocument: source, extractionMethod: "pdf_text" }));
       if (n.status === "out_of_range") out.warnings.push(`${FIELDS[key].label} ${raw} 超出合理範圍，請確認`);
-      if (n.status === "unit_assumed") out.warnings.push(`${FIELDS[key].label} 未標單位，暫以 ${FIELDS[key].unit} 解讀，請確認`);
+      if (n.status === "unit_unconfirmed") out.warnings.push(`${FIELDS[key].label} 單位不明或無法辨識（${raw}${unit ? " " + unit : ""}），保留原值、未納入分析，請確認`);
     };
     for (const line of lines) {
       const bp = line.match(/(血壓|Blood Pressure|\bBP\b)[^\d\n]{0,15}(\d{2,3})\s*\/\s*(\d{2,3})/i);
@@ -112,13 +135,14 @@
       const up = line.match(/(尿蛋白|Urine Protein)[^\S\n]*[:：]?[^\S\n]*([^\s(（]+)/i);
       if (up) { const hit = PROTEIN.find(([re]) => re.test(up[2])); if (hit) { push("urineProtein", hit[1], "級", line); continue; } }
       // 一行可能有多個項目，逐一欄位找
+      const { text: clean, ranges } = stripRanges(line);
       for (const [k, f] of Object.entries(FIELDS)) {
         if (seen.has(k) || f.qualitative) continue;
         for (const a of f.aliases) {
-          const m = line.match(new RegExp(`${aliasRe(a)}[^\\d\\n]{0,20}?(?<![A-Za-z])(\\d+(?:\\.\\d+)?)\\s*(mg\\/dL|mmol\\/L|µmol\\/L|umol\\/L|U\\/L|%|mmHg|mL\\/min[^\\s]*|cm|kg\\/m²|kg\\/m2|kg)?`, "i"));
+          const m = clean.match(new RegExp(`${aliasRe(a)}[^\\d\\n]{0,20}?(?<![A-Za-z])(\\d+(?:\\.\\d+)?)\\s*(mg\\/dL|mmol\\/mol|mmol\\/L|[µμu]mol\\/L|U\\/L|%|mmHg|mL\\/min[^\\s]*|cm|kg\\/m²|kg\\/m2|kg)?`, "i"));
           if (m) {
             // 避免把 HbA1c 的 "1" 或日期當數值：數值前一段不能緊接英數字
-            push(k, m[1], m[2] && !/^(kg\/m|mL\/min)/i.test(m[2]) ? m[2] : (m[2] ? f.unit : ""), line);
+            push(k, m[1], m[2] && !/^(kg\/m|mL\/min)/i.test(m[2]) ? m[2] : (m[2] ? f.unit : ""), line, ranges[0] || null);
             break;
           }
         }
@@ -155,7 +179,7 @@
       if (!key) { out.warnings.push(`未對應的檢驗項目：${name}`); continue; }
       if (key === "urineProtein") { const hit = PROTEIN.find(([re]) => re.test(String(raw))); out.records.push({ key, value: hit ? hit[1] : null, unit: "級", raw: String(raw), date, source, excerpt: `${name} ${raw}`, status: hit ? "parsed" : "needs_confirm" }); continue; }
       const n = normalize(key, raw, x.unit || x.單位);
-      out.records.push({ key, value: n.value, unit: n.unit, raw: `${raw} ${x.unit || ""}`.trim(), date, source: x.hospital ? `${source}・${x.hospital}` : source, excerpt: `${name} ${raw} ${x.unit || ""}`, status: n.status });
+      out.records.push(v6rec({ key, value: n.value, unit: n.unit, raw: `${raw} ${x.unit || ""}`.trim(), date, source: x.hospital ? `${source}・${x.hospital}` : source, excerpt: `${name} ${raw} ${x.unit || ""}`, status: n.status }, { originalValue: String(raw), originalUnit: x.unit || x.單位 || null, extractionMethod: "health_bank" }));
     }
     for (const v of obj.visits || []) {
       const hit = ICD.find(([re]) => re.test(v.icd10 || ""));
@@ -203,8 +227,19 @@
     // input: {person:{age,sex}, parsed:[parseHealthDocuments().documents], manual:[{key,value,unit,date}], icope:{}, diagnoses:[code], lifestyle:{}, familyHistory:[]}
     const docs = input.parsed || [];
     const records = [];
-    for (const d of docs) for (const r of d.records || []) records.push(r);
-    for (const m of input.manual || []) if (m.value !== "" && m.value != null && !isNaN(+m.value)) records.push({ key: m.key, value: +m.value, unit: FIELDS[m.key] ? FIELDS[m.key].unit : "", raw: String(m.value), date: m.date || null, source: "手動輸入", excerpt: "理專／客戶手動輸入", status: "manual" });
+    // 自動填表：表單欄位若來自某份文件（fromDoc），以表單上的值（可能已被使用者修正／確認）取代該文件的同一欄位，避免重複
+    const owned = new Set((input.manual || []).filter((m) => m.fromDoc).map((m) => m.fromDoc + "|" + m.key));
+    const pending = [];
+    for (const d of docs) for (const r of d.records || []) {
+      if (owned.has(d.name + "|" + r.key)) continue;
+      if (r.status === "unit_unconfirmed" || r.status === "illegible" || r.value == null) { pending.push(r); continue; } // 單位不明／看不清楚：不進入分析
+      records.push(r);
+    }
+    for (const m of input.manual || []) if (m.value !== "" && m.value != null && !isNaN(+m.value)) {
+      const st = m.status || "confirmed", src = m.source || "手動輸入";
+      records.push(v6rec({ key: m.key, value: +m.value, unit: FIELDS[m.key] ? FIELDS[m.key].unit : "", raw: String(m.originalValue != null ? m.originalValue : m.value), date: m.date || null, source: src, excerpt: m.originalText || (m.fromDoc ? "自動填入表單" : "理專／客戶手動輸入"), status: "manual" },
+        { confirmationStatus: st, requiresReview: !["confirmed", "corrected"].includes(st), sourcePage: m.page || null, referenceRange: m.referenceRange || null, originalText: m.originalText || "", extractionMethod: m.method || (m.fromDoc ? "autofill" : "manual") }));
+    }
     const person = { age: input.person && input.person.age, sex: input.person && input.person.sex };
     for (const d of docs) { if (!person.age && d.person && d.person.age) person.age = d.person.age; if (!person.sex && d.person && d.person.sex) person.sex = d.person.sex; }
     const fields = {}, confirmations = [];
@@ -213,13 +248,15 @@
       if (!rs.length) { fields[key] = null; continue; }
       // 手動輸入優先（代表已確認）；其餘依日期取最新
       const sorted = [...rs].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
-      const manual = rs.filter((r) => r.source === "手動輸入").pop();
+      const manual = rs.filter((r) => r.status === "manual").pop();
       const cur = manual || sorted[sorted.length - 1];
       const sameDate = rs.filter((r) => r !== cur && r.date && r.date === cur.date && Math.abs(r.value - cur.value) / Math.max(1, cur.value) > 0.05);
-      const f = { ...cur, label: FIELDS[key].label, history: sorted.map((r) => ({ value: r.value, date: r.date, source: r.source })) };
+      const hist = []; for (const r of sorted) if (!hist.some((h) => h.value === r.value && h.date === r.date)) hist.push({ value: r.value, date: r.date, source: r.source });
+      const f = { ...cur, label: FIELDS[key].label, history: hist };
       if (sameDate.length) { f.status = "conflict"; confirmations.push(`${FIELDS[key].label}：同日 (${cur.date}) 有不同數值 ${[cur.value, ...sameDate.map((x) => x.value)].join(" / ")}，請確認`); }
-      if (["out_of_range", "unit_assumed", "needs_confirm"].includes(cur.status)) confirmations.push(`${FIELDS[key].label}：${cur.status === "out_of_range" ? "數值超出合理範圍" : cur.status === "unit_assumed" ? "單位不明" : "需人工確認"}（${cur.raw}）`);
-      const byDate = new Map(); for (const r of sorted.filter((x) => x.date)) byDate.set(r.date, r);
+      if (["out_of_range", "needs_confirm"].includes(cur.status)) confirmations.push(`${FIELDS[key].label}：${cur.status === "out_of_range" ? "數值超出合理範圍" : "需人工確認"}（${cur.raw}）`);
+      if (cur.status === "manual" && cur.requiresReview) confirmations.push(`${FIELDS[key].label}：由文件自動擷取（${cur.source}），尚未經使用者確認`);
+      const byDate = new Map(); for (const r of sorted.filter((x) => x.date)) if (!byDate.has(r.date) || r.status === "manual") byDate.set(r.date, r);
       const dated = [...byDate.values()];
       if (dated.length >= 2) { const a = dated[dated.length - 2], b = dated[dated.length - 1]; f.trend = { from: a.value, to: b.value, fromDate: a.date, toDate: b.date, delta: +(b.value - a.value).toFixed(2) }; }
       fields[key] = f;
@@ -249,7 +286,8 @@
     if (!person.sex) confirmations.push("缺少性別：HDL、腰圍門檻與 eGFR 推算需要");
     return { person, fields, medicalHistory: [...dx.values()], icope, lifestyle, familyHistory, medications: meds, hospitalizationHistory: admissions, cancerScreening: screenings,
       sources: docs.map((d) => ({ name: d.name, source: d.source, records: (d.records || []).length, diagnoses: (d.diagnoses || []).length, warnings: d.warnings || [], error: d.error || null })),
-      confirmations, knownFieldCount: known, warnings: docs.flatMap((d) => d.warnings || []) };
+      confirmations: [...confirmations, ...pending.map((r) => `${(FIELDS[r.key] || {}).label || r.key}：${r.status === "unit_unconfirmed" ? "單位不明" : "無法辨識"}（${r.raw || "—"}，${r.source}），未納入分析`)],
+      pendingRecords: pending, knownFieldCount: known, warnings: docs.flatMap((d) => d.warnings || []) };
   }
 
   /* =====================================================================
@@ -364,8 +402,9 @@
     { costId: "assistive", name: "輔具及居家無障礙改善", unit: "元/次", lowEstimate: 80000, baseEstimate: 200000, highEstimate: 400000, sourceType: "示範假設", sourceURL: "", effectiveDate: "2026-12-01", isAssumption: true },
     { costId: "ltc_benefit_cms5", name: "長照 2.0 照顧及專業服務額度（CMS 5，一般戶自付 16%）", unit: "元/月（可抵扣）", lowEstimate: 0, baseEstimate: CA ? CA.benefit(5, 3).offset : 20244, highEstimate: CA ? CA.benefit(5, 3).offset : 20244, sourceType: "官方給付標準（需經照管專員評估核定）", sourceURL: LTC_URL, effectiveDate: "2026-01-01", isAssumption: false },
     { costId: "ltc_benefit_cms8", name: "長照 2.0 照顧及專業服務額度（CMS 8，一般戶自付 16%）", unit: "元/月（可抵扣）", lowEstimate: 0, baseEstimate: CA ? CA.benefit(8, 3).offset : 30391, highEstimate: CA ? CA.benefit(8, 3).offset : 30391, sourceType: "官方給付標準（需經照管專員評估核定）", sourceURL: LTC_URL, effectiveDate: "2026-01-01", isAssumption: false },
-    { costId: "medical_inflation", name: "醫療與照護費用年增率", unit: "%/年", lowEstimate: 2, baseEstimate: 3, highEstimate: 4.5, sourceType: "示範假設", sourceURL: "", effectiveDate: "2026-12-01", isAssumption: true },
-    { costId: "living_inflation", name: "一般生活費年增率", unit: "%/年", lowEstimate: 1.5, baseEstimate: 2, highEstimate: 3, sourceType: "示範假設", sourceURL: "", effectiveDate: "2026-12-01", isAssumption: true },
+    { costId: "medical_inflation", name: "醫療費用年增率", unit: "%/年", lowEstimate: 1.5, baseEstimate: 3, highEstimate: 5, sourceType: "示範假設", sourceURL: "", effectiveDate: "2026-12-01", isAssumption: true },
+    { costId: "living_inflation", name: "一般生活費年增率", unit: "%/年", lowEstimate: 1, baseEstimate: 2, highEstimate: 4, sourceType: "示範假設", sourceURL: "", effectiveDate: "2026-12-01", isAssumption: true },
+    { costId: "ltc_inflation", name: "長期照護費用年增率（含照護人力成本）", unit: "%/年", lowEstimate: 2, baseEstimate: 4, highEstimate: 6, sourceType: "示範假設（V6：與醫療分開計算）", sourceURL: "", effectiveDate: "2026-12-04", isAssumption: true },
   ];
   function costTable(overrides = {}, level = "baseEstimate") {
     const t = {};
@@ -465,13 +504,14 @@
    * ===================================================================== */
   function estimateHealthcareCosts(sc, client, opts = {}) {
     const C = costTable(opts.costOverrides, opts.level);
-    const H = sc.horizonAge - client.age;
+    if (opts.horizonAge) sc = { ...sc, horizonAge: opts.horizonAge };
+    const H = Math.max(1, sc.horizonAge - client.age);
     const years = [];
     for (let t = 0; t < H; t++) years.push({ t, age: client.age + t, medical: 0, chronic: 0, rehab: 0, ltc: 0, familyCare: 0, oneTime: 0, ltcBenefitIfApproved: 0, labels: [] });
     for (const y of years) { y.medical = C.baseline_medical * 12; y.chronic = C.chronic_condition * 12 * (sc.chronicLoad || 0); }
     if (sc.components) {
       // 多重風險：逐年合併（照護取較高者、一次性與復健相加），避免同一照顧需求重複計算
-      const parts = sc.components.map((c) => estimateHealthcareCosts({ ...c, horizonAge: sc.horizonAge }, client, opts));
+      const parts = sc.components.map((c) => estimateHealthcareCosts({ ...c, horizonAge: sc.horizonAge }, client, { ...opts, horizonAge: sc.horizonAge }));
       for (const y of years) {
         const ys = parts.map((p) => p.years[y.t]).filter(Boolean);
         y.rehab = Math.max(0, ...ys.map((x) => x.rehab)); y.oneTime = ys.reduce((a, x) => a + x.oneTime, 0);
@@ -500,7 +540,7 @@
       totalHealthCostToday: sum("medical") + sum("chronic") + sum("rehab") + sum("ltc") + sum("familyCare") + sum("oneTime"),
       ltcBenefitIfApprovedTotal: sum("ltcBenefitIfApproved"),
       incomeReduction: 0,
-      notes: ["金額為今日幣值，現金流試算時再套醫療通膨", "長照 2.0 給付需經照管專員評估核定，主試算不扣除，另列「若核定」條件情境", "健保已給付部分不計入，僅估個人自付"],
+      notes: ["金額為今日幣值，現金流試算時再分別套用醫療／長照成本成長率", "長照 2.0 給付需經照管專員評估核定，主試算不扣除，另列「若核定」條件情境", "健保已給付部分不計入，僅估個人自付"],
     };
   }
 
@@ -525,9 +565,23 @@
   /* =====================================================================
    * 9. calculateLifetimeCashflow — 逐年淨現金流與資產
    * ===================================================================== */
+  // 經濟假設：成本表（%）為預設，opts.econ（小數）覆寫；生活費／醫療／長照分開計算
+  function econOf(C, e) {
+    e = e || {};
+    const pick = (k, ck, d) => (e[k] != null ? +e[k] : C && C[ck] != null ? C[ck] / 100 : d);
+    return { livingInflation: pick("livingInflation", "living_inflation", 0.02), medicalInflation: pick("medicalInflation", "medical_inflation", 0.03),
+      ltcInflation: pick("ltcInflation", "ltc_inflation", 0.04), pensionAdjustment: e.pensionAdjustment != null ? +e.pensionAdjustment : 0,
+      returnShift: +e.returnShift || 0, crash: e.crash || null, fxDrift: +e.fxDrift || 0, id: e.id || "base", name: e.name || "基準情境" };
+  }
+  // 市場下跌情境：前幾年各資金桶報酬改用指定值（依配置權重加權）
+  function crashReturn(crash, alloc, t) {
+    if (!crash || !alloc || !alloc.weights) return null;
+    const ks = ["cash", "income", "growth"]; if (!ks.some((k) => crash[k] && crash[k][t] != null)) return null;
+    return ks.reduce((s, k) => s + (alloc.weights[k] || 0) * (crash[k] && crash[k][t] != null ? crash[k][t] : BUCKET[k].mu), 0);
+  }
   function calculateLifetimeCashflow(client, cost, alloc, extras = {}, opts = {}) {
-    const f = client.finance, C = cost.costTable;
-    const gMed = C.medical_inflation / 100, gLive = C.living_inflation / 100, mu = alloc.mu;
+    const f = client.finance, C = cost.costTable, E = econOf(C, opts.econ);
+    const gMed = E.medicalInflation, gLive = E.livingInflation, gLtc = E.ltcInflation, gPen = E.pensionAdjustment, mu = alloc.mu;
     let assets = liquidOf(client), depletedAge = null, minAssets = assets, debt = 0;
     const he = extras.homeEquity, rent = extras.rentTrust;
     const confirmedLtc = (f.policies || []).filter((p) => p.type === "ltc" && p.confirmed).reduce((s, p) => s + (p.monthly_benefit || 0), 0);
@@ -536,31 +590,38 @@
     let medPaid = false;
     for (const y of cost.years) {
       const t = y.t;
-      const living = (f.monthlyLiving || 0) * 12 * Math.pow(1 + gLive, t) * (extras.livingFactor || 1);
-      const health = (y.medical + y.chronic + y.rehab) * Math.pow(1 + gMed, t);
-      const care = (y.ltc + y.familyCare) * Math.pow(1 + gMed, t);
+      const livingToday = (f.monthlyLiving || 0) * 12 * (extras.livingFactor || 1), healthToday = y.medical + y.chronic + y.rehab, careToday = y.ltc + y.familyCare;
+      const living = livingToday * Math.pow(1 + gLive, t);
+      const health = healthToday * Math.pow(1 + gMed, t);
+      const care = careToday * Math.pow(1 + gLtc, t);
       const oneTime = y.oneTime * Math.pow(1 + gMed, t);
       let insurance = 0;
       if (y.ltc > 0 && confirmedLtc) insurance += confirmedLtc * 12;
       if (y.oneTime > 0 && confirmedMed && !medPaid) { insurance += confirmedMed; medPaid = true; }
       const ltcCond = opts.includeLtcBenefit ? y.ltcBenefitIfApproved * Math.pow(1 + gMed, t) : 0;
-      let income = (f.monthlyIncome || 0) * 12;
+      const pension = (f.monthlyIncome || 0) * 12 * Math.pow(1 + gPen, t);
+      let income = pension;
       if (he && t < he.years) { income += he.monthly * 12; debt = (debt + he.monthly * 12) * (1 + he.rate); }
       else if (he && debt) debt *= 1 + he.rate;
       if (rent) income += rent.annual;
       const expense = living + health + care + oneTime;
       const net = income + insurance + ltcCond - expense;
       const start = assets;
-      assets = assets * (1 + mu) + net;
+      const rt = crashReturn(E.crash, alloc, t);
+      assets = assets * (1 + (rt != null ? rt : mu + E.returnShift)) + net;
       if (assets < 0 && depletedAge == null) depletedAge = y.age;
       minAssets = Math.min(minAssets, assets);
+      const priceIndex = Math.pow(1 + gLive, t + 1);
       rows.push({ t, age: y.age, income: Math.round(income), insurance: Math.round(insurance + ltcCond), living: Math.round(living), health: Math.round(health), care: Math.round(care), oneTime: Math.round(oneTime),
-        expense: Math.round(expense), net: Math.round(net), start: Math.round(start), end: Math.round(assets), labels: y.labels });
+        expense: Math.round(expense), net: Math.round(net), start: Math.round(start), end: Math.round(assets), endReal: Math.round(assets / priceIndex), priceIndex: +priceIndex.toFixed(4), labels: y.labels,
+        today: { living: livingToday, health: healthToday, care: careToday, oneTime: y.oneTime, pension: (f.monthlyIncome || 0) * 12, fixedIncome: income - pension + insurance + ltcCond } });
     }
     const pv = rows.reduce((s, r) => s + r.expense / Math.pow(1 + mu, r.t), 0);
     const pvIncome = rows.reduce((s, r) => s + (r.income + r.insurance) / Math.pow(1 + mu, r.t), 0);
     const homeEnd = (f.realEstateHome || 0) * Math.pow(1.01, rows.length);
-    return { scenarioId: cost.scenarioId, rows, mu, horizonAge: cost.years.length ? cost.years[cost.years.length - 1].age + 1 : client.age,
+    const last = rows[rows.length - 1] || { priceIndex: 1 };
+    return { scenarioId: cost.scenarioId, rows, mu, econ: E, endLiquidReal: Math.round(assets / last.priceIndex), endEstateReal: Math.round((assets + homeEnd - debt) / last.priceIndex),
+      totalNeedToday: Math.round(rows.reduce((s, r) => s + r.today.living + r.today.health + r.today.care + r.today.oneTime, 0)), horizonAge: cost.years.length ? cost.years[cost.years.length - 1].age + 1 : client.age,
       totalNeed: rows.reduce((s, r) => s + r.expense, 0), totalNeedPV: Math.round(pv), fundingGapPV: Math.max(0, Math.round(pv - pvIncome - liquidOf(client))),
       depletedAge, minAssets: Math.round(minAssets), endLiquid: Math.round(assets), homeDebt: Math.round(debt), endEstate: Math.round(assets + homeEnd - debt),
       liquidityRequirement: Math.round(rows.slice(0, 2).reduce((s, r) => s + Math.max(0, -r.net), 0) + (f.monthlyLiving || 0) * 12 + Math.max(0, ...rows.slice(0, 3).map((r) => r.oneTime))),
@@ -571,29 +632,54 @@
    * 10. runMonteCarloSimulation — 年度報酬隨機，支出沿用現金流
    * ===================================================================== */
   function runMonteCarloSimulation(client, cashflow, alloc, opts = {}) {
-    const sims = opts.sims || 1000, rng = WB.Mulberry32(opts.seed || 20261204);
-    const lm = Math.log(1 + alloc.mu) - alloc.sd * alloc.sd / 2;
+    // V6：每條路徑同時模擬「資產報酬」與「生活費／醫療／長照通膨」；支出以今日幣值 × 路徑物價指數重算。
+    // macro 未提供時通膨波動為 0（與 V3 相同：只模擬報酬）。退休初期下跌（crash）、匯率（外幣比重）與商品費用也在這裡納入。
+    const sims = opts.sims || 1000, seed = opts.seed || 20261204, rng = WB.Mulberry32(seed);
+    const M = opts.macro || {}, E = cashflow.econ || econOf(null, {});
+    const iv = M.inflationVolatility || { living: 0, medical: 0, ltc: 0, commonFactorShare: 0 };
+    const rho = iv.commonFactorShare || 0, fee = +opts.feeDrag || 0, fxShare = +opts.fxShare || 0, fxSd = (M.fx && M.fx.annualVolatility) || 0;
+    const mu = alloc.mu + E.returnShift - fee, lm = Math.log(1 + mu) - alloc.sd * alloc.sd / 2;
     const H = cashflow.rows.length, legacy = (client.goals && client.goals.legacyTarget) || 0;
-    const paths = [], ends = [];
+    const paths = [], ends = [], endsReal = [], unfunded = [];
     let ok = 0, okLegacy = 0;
     const depl = [];
+    const sh = (sd, zc, zi) => sd * (Math.sqrt(rho) * zc + Math.sqrt(1 - rho) * zi);
     for (let s = 0; s < sims; s++) {
-      let a = liquidOf(client), dead = null; const p = [a];
+      let a = liquidOf(client), dead = null, Il = 1, Im = 1, Ic = 1, Ip = 1, gap = 0; const p = [a];
       for (let t = 0; t < H; t++) {
-        const r = Math.exp(lm + alloc.sd * rng.normal()) - 1;
-        a = a * (1 + r) + cashflow.rows[t].net;
-        if (a < 0 && dead == null) dead = cashflow.rows[t].age;
+        const row = cashflow.rows[t], td = row.today;
+        const z = rng.normal();
+        let r = Math.exp(lm + alloc.sd * z) - 1;
+        const cr = crashReturn(E.crash, alloc, t); if (cr != null) r = cr - fee;
+        if (fxShare) r += fxShare * (E.fxDrift + fxSd * rng.normal());
+        let net;
+        if (td && (iv.living || iv.medical || iv.ltc)) {
+          const zc = rng.normal();
+          const expense = td.living * Il + td.health * Im + td.care * Ic + td.oneTime * Im;
+          net = td.pension * Ip + td.fixedIncome - expense;
+          Il *= 1 + E.livingInflation + sh(iv.living, zc, rng.normal());
+          Im *= 1 + E.medicalInflation + sh(iv.medical, zc, rng.normal());
+          Ic *= 1 + E.ltcInflation + sh(iv.ltc, zc, rng.normal());
+          Ip *= 1 + E.pensionAdjustment;
+        } else { net = row.net; Il *= 1 + E.livingInflation; }
+        a = a * (1 + r) + net;
+        if (a < 0 && dead == null) dead = row.age;
+        if (dead != null) gap += Math.max(0, -net) / Il; // 資產耗盡後無資金支應的支出（今日幣值）
         p.push(a);
       }
       if (dead == null) ok++; else depl.push(dead);
       if (a >= legacy && dead == null) okLegacy++;
-      paths.push(p); ends.push(a);
+      paths.push(p); ends.push(a); endsReal.push(a / Il); unfunded.push(gap);
     }
     const pct = (arr, q) => { const v = [...arr].sort((x, y) => x - y), k = (v.length - 1) * q, lo = Math.floor(k), hi = Math.ceil(k); return v[lo] + (v[hi] - v[lo]) * (k - lo); };
     const bands = [];
     for (let t = 0; t <= H; t++) { const col = paths.map((p) => p[t]); bands.push({ age: client.age + t, p10: Math.round(pct(col, 0.1)), p50: Math.round(pct(col, 0.5)), p90: Math.round(pct(col, 0.9)) }); }
-    return { sims, successProb: +(ok / sims).toFixed(3), legacyProb: +(okLegacy / sims).toFixed(3), p50End: Math.round(pct(ends, 0.5)), p10End: Math.round(pct(ends, 0.1)),
-      medianDepletionAge: depl.length ? Math.round(pct(depl, 0.5)) : null, bands, assumptions: { mu: alloc.mu, sd: alloc.sd, seed: opts.seed || 20261204 } };
+    const at = (age) => { const b = bands.find((x) => x.age === age); return b ? b.p50 : null; };
+    return { sims, successProb: +(ok / sims).toFixed(3), legacyProb: +(okLegacy / sims).toFixed(3), p50End: Math.round(pct(ends, 0.5)), p10End: Math.round(pct(ends, 0.1)), p90End: Math.round(pct(ends, 0.9)),
+      p50EndReal: Math.round(pct(endsReal, 0.5)), depletionProb: +(1 - ok / sims).toFixed(3), unfundedCareGapP50Today: Math.round(pct(unfunded, 0.5)), unfundedCareGapP90Today: Math.round(pct(unfunded, 0.9)),
+      medianDepletionAge: depl.length ? Math.round(pct(depl, 0.5)) : null, bands, p50ByAge: { 75: at(75), 85: at(85), 95: at(95) },
+      assumptions: { mu: alloc.mu, sd: alloc.sd, seed, returnShift: E.returnShift, feeDrag: fee, fxShare, fxVolatility: fxShare ? fxSd : 0, fxDrift: E.fxDrift, crash: !!E.crash,
+        inflation: { living: E.livingInflation, medical: E.medicalInflation, ltc: E.ltcInflation, volatility: { living: iv.living, medical: iv.medical, ltc: iv.ltc } }, economicScenario: E.id } };
   }
 
   /* =====================================================================
@@ -758,9 +844,9 @@
     if (!client.family || !client.family.careCapacity) requests.push("家庭照顧人力（影響照護方式與費用）");
     return { blocking, requests: [...new Set(requests)], canProceed: !blocking.length };
   }
-  function solveSpendingAdjustment(client, cost, alloc, extras) {
+  function solveSpendingAdjustment(client, cost, alloc, extras, opts = {}) {
     const target = (client.goals && client.goals.successTarget) || 0.85, legacy = (client.goals && client.goals.legacyTarget) || 0;
-    const ok = (k) => { const cf = calculateLifetimeCashflow(client, cost, alloc, { ...extras, livingFactor: k }); const mc = runMonteCarloSimulation(client, cf, alloc, { sims: 300 }); return mc.successProb >= target && mc.p50End >= legacy; };
+    const ok = (k) => { const cf = calculateLifetimeCashflow(client, cost, alloc, { ...extras, livingFactor: k }, { econ: opts.econ }); const mc = runMonteCarloSimulation(client, cf, alloc, { ...(opts.mc || {}), sims: 300 }); return mc.successProb >= target && mc.p50End >= legacy; };
     if (ok(1)) return { factor: 1, monthlyLiving: client.finance.monthlyLiving };
     let lo = 0.5, hi = 1; if (!ok(lo)) return { factor: null, note: "生活費降到一半仍無法達標，需要調整保留財富目標" };
     for (let i = 0; i < 12; i++) { const m = (lo + hi) / 2; if (ok(m)) lo = m; else hi = m; }
@@ -876,10 +962,197 @@
     return out;
   }
 
+  /* =====================================================================
+   * V6-1. 多模態文件辨識結果（Bedrock Vision）→ 驗證與標準化
+   *   模型只負責「讀」；數值換算、單位、範圍、參考值檢查都在這裡由程式做。
+   * ===================================================================== */
+  const NUM = (x) => { if (x == null || x === "") return null; const m = String(x).replace(/,/g, "").match(/-?\d+(?:\.\d+)?/); return m ? +m[0] : null; };
+  function parseRange(r) {
+    if (!r) return null; const t = String(r).replace(/\s+/g, "");
+    let m = t.match(/(\d+(?:\.\d+)?)[-~–～](\d+(?:\.\d+)?)/); if (m) return { lo: +m[1], hi: +m[2] };
+    m = t.match(/^[<≦≤](\d+(?:\.\d+)?)/); if (m) return { lo: null, hi: +m[1] };
+    m = t.match(/^[>≧≥](\d+(?:\.\d+)?)/); if (m) return { lo: +m[1], hi: null };
+    return null;
+  }
+  // ext: recordHealthDocument 工具輸出；meta: {name, page, method}
+  function fromExtraction(ext, meta = {}) {
+    const name = meta.name || "文件", source = `${meta.method === "scan" ? "掃描 PDF" : "照片"}：${name}`;
+    const out = { name, source, records: [], diagnoses: [], icope: {}, person: {}, lifestyle: {}, warnings: [], familyHistory: [], meds: [], doctorAdvice: [], pages: [], quality: [], extractionMethod: "bedrock_vision" };
+    if (!ext || typeof ext !== "object") { out.error = "辨識結果格式錯誤"; return out; }
+    if (ext.documentType === "unreadable") { out.error = "影像無法辨識（模糊、反光或不是健檢文件），請重新拍攝或手動輸入"; out.quality = ext.qualityIssues || []; return out; }
+    const docDate = normDate(ext.examinationDate);
+    const seen = new Map();
+    for (const m of ext.measurements || []) {
+      let key = FIELDS[m.fieldId] ? m.fieldId : fieldForName(m.fieldName || m.fieldId);
+      const text = String(m.resultText != null ? m.resultText : m.value != null ? m.value : "");
+      const page = m.page || meta.page || null, date = normDate(m.examinationDate) || docDate;
+      if (key === "bp" || (/血壓/.test(m.fieldName || "") && /\d+\s*\/\s*\d+/.test(text))) {
+        const bp = text.match(/(\d{2,3})\s*\/\s*(\d{2,3})/);
+        if (bp) for (const [k, v] of [["systolicBP", bp[1]], ["diastolicBP", bp[2]]]) out.records.push(v6rec({ key: k, value: +v, unit: "mmHg", raw: text, date, source, excerpt: m.originalText || text, status: "parsed" }, { sourcePage: page, originalText: m.originalText || "", extractionMethod: "bedrock_vision" }));
+        continue;
+      }
+      if (!key) { if (m.fieldName) out.warnings.push(`未對應的項目：${m.fieldName} ${text}`); continue; }
+      if (key === "urineProtein") {
+        const hit = PROTEIN.find(([re]) => re.test(text.trim()));
+        out.records.push(v6rec({ key, value: hit ? hit[1] : null, unit: "級", raw: text, date, source, excerpt: m.originalText || text, status: hit ? "parsed" : "needs_confirm" }, { sourcePage: page, originalText: m.originalText || "", referenceRange: m.referenceRange || null, extractionMethod: "bedrock_vision" }));
+        continue;
+      }
+      const legible = m.legible !== false;
+      const raw = m.value != null ? +m.value : NUM(text);
+      if (!legible || raw == null || !isFinite(raw)) {
+        out.records.push(v6rec({ key, value: null, unit: m.unit || FIELDS[key].unit, raw: text || "（看不清楚）", date, source, excerpt: m.originalText || "", status: "illegible" }, { sourcePage: page, originalText: m.originalText || "", extractionMethod: "bedrock_vision", confirmationStatus: "missing" }));
+        out.warnings.push(`${FIELDS[key].label}：看不清楚，未填入（請重新拍攝或手動輸入）`); continue;
+      }
+      const n = normalize(key, raw, m.unit || "");
+      const rr = parseRange(m.referenceRange), flags = [];
+      // 參考範圍防呆：數值剛好等於參考上下限、且結果欄文字沒有這個數字 → 可能抓到參考值
+      if (rr && (raw === rr.lo || raw === rr.hi) && !String(text).includes(String(raw))) flags.push("數值等於參考範圍邊界，可能誤取參考值");
+      if (m.referenceRange && String(m.referenceRange).replace(/\s/g, "") === String(text).replace(/\s/g, "")) flags.push("結果與參考範圍相同");
+      const status = flags.length ? "needs_confirm" : n.status;
+      const rec = v6rec({ key, value: n.value, unit: n.unit, raw: `${text}${m.unit ? " " + m.unit : ""}`, date, source, excerpt: (m.originalText || text).slice(0, 80), status },
+        { originalValue: text, originalUnit: m.unit || null, referenceRange: m.referenceRange || null, sourcePage: page, originalText: m.originalText || "", abnormalFlag: m.abnormalFlag || null, extractionMethod: "bedrock_vision" });
+      if (flags.length) out.warnings.push(`${FIELDS[key].label}：${flags.join("、")}`);
+      if (n.status === "unit_unconfirmed") out.warnings.push(`${FIELDS[key].label}：單位「${m.unit || "未標示"}」無法確認，保留原值 ${text}，未納入分析`);
+      if (n.status === "out_of_range") out.warnings.push(`${FIELDS[key].label} ${text} 超出合理範圍，請確認`);
+      const k2 = key + "|" + (date || "");
+      if (seen.has(k2)) { const prev = seen.get(k2); if (prev.value !== rec.value) { rec.status = "conflict"; rec.confirmationStatus = "conflicting"; out.warnings.push(`${FIELDS[key].label}：同一日期出現不同數值 ${prev.value} / ${rec.value}`); } else continue; }
+      seen.set(k2, rec); out.records.push(rec);
+    }
+    const p = ext.person || {};
+    if (p.age != null && NUM(p.age)) out.person.age = NUM(p.age);
+    if (p.sex) out.person.sex = /男|M/i.test(p.sex) ? "M" : /女|F/i.test(p.sex) ? "F" : undefined;
+    if (p.birthDate) out.person.birthDate = normDate(p.birthDate);
+    for (const d of ext.diagnoses || []) { const w = DX_WORDS.find(([x]) => String(d.text || d).includes(x)); if (w) out.diagnoses.push({ code: w[1], label: DX_LABEL[w[1]], source, date: normDate(d.date) || docDate, excerpt: String(d.text || d).slice(0, 60) }); }
+    for (const fh of ext.familyHistory || []) { const w = DX_WORDS.find(([x]) => String(fh).includes(x)); if (w && !out.familyHistory.includes(w[1])) out.familyHistory.push(w[1]); }
+    const ls = ext.lifestyle || {};
+    if (ls.smoking) out.lifestyle.smokingStatus = /已戒|former/i.test(ls.smoking) ? "former" : /無|否|never|不/i.test(ls.smoking) ? "never" : /有|是|current/i.test(ls.smoking) ? "current" : undefined;
+    if (ls.exercise) out.lifestyle.exerciseStatus = /規律|regular/i.test(ls.exercise) ? "regular" : /偶爾|occasional/i.test(ls.exercise) ? "occasional" : /很少|無|rare/i.test(ls.exercise) ? "rare" : undefined;
+    for (const k of Object.keys(ICOPE)) { const v = (ext.functional || {})[k]; if (v === "normal" || v === "concern") out.icope[k] = v; }
+    out.meds = (ext.medications || []).map((m) => ({ name: String(m) }));
+    out.doctorAdvice = (ext.doctorAdvice || []).map(String).slice(0, 10);
+    out.quality = (ext.qualityIssues || []).map(String);
+    out.warnings.push(...(ext.warnings || []).map(String).slice(0, 8));
+    out.missingImportant = (ext.missingImportant || []).map(String);
+    out.date = docDate;
+    if (!docDate) out.warnings.push("找不到檢查日期，請補上（趨勢判讀需要日期）");
+    if (!out.records.length && !out.diagnoses.length) out.error = "沒有辨識到任何健檢項目，請確認照片是否為健檢報告，或改用手動輸入";
+    return out;
+  }
+  // 多頁（多張照片、掃描 PDF 每頁）合併成同一份文件；同欄位同日期取第一個可讀值，不同值標示衝突
+  function mergeHealthDocuments(parts, name) {
+    const ok = parts.filter((p) => p && !p.error);
+    const out = { name, source: (ok[0] || parts[0] || {}).source || name, records: [], diagnoses: [], icope: {}, person: {}, lifestyle: {}, warnings: [], familyHistory: [], meds: [], doctorAdvice: [], quality: [], pages: parts.length, extractionMethod: "bedrock_vision" };
+    const byKey = new Map();
+    for (const p of ok) {
+      for (const r of p.records) {
+        const k = r.key + "|" + (r.date || "");
+        const prev = byKey.get(k);
+        if (!prev || (prev.value == null && r.value != null)) { byKey.set(k, r); continue; }
+        if (r.value != null && prev.value !== r.value) { prev.status = "conflict"; prev.confirmationStatus = "conflicting"; out.warnings.push(`${(FIELDS[r.key] || {}).label}：第 ${prev.sourcePage || "?"} 頁 ${prev.value} 與第 ${r.sourcePage || "?"} 頁 ${r.value} 不同`); }
+      }
+      for (const d of p.diagnoses) if (!out.diagnoses.some((x) => x.code === d.code)) out.diagnoses.push(d);
+      Object.assign(out.icope, p.icope); Object.assign(out.person, Object.fromEntries(Object.entries(p.person).filter(([, v]) => v != null)));
+      Object.assign(out.lifestyle, Object.fromEntries(Object.entries(p.lifestyle).filter(([, v]) => v)));
+      out.familyHistory.push(...p.familyHistory.filter((x) => !out.familyHistory.includes(x)));
+      out.meds.push(...p.meds); out.doctorAdvice.push(...p.doctorAdvice); out.quality.push(...p.quality); out.warnings.push(...p.warnings);
+    }
+    out.records = [...byKey.values()];
+    out.warnings = [...new Set(out.warnings)].filter((w) => !(ok.some((p) => p.date) && /找不到檢查日期/.test(w)));
+    const failed = parts.filter((p) => p && p.error);
+    if (failed.length) out.warnings.push(`${failed.length} 頁無法辨識：${failed.map((f) => f.error).join("；").slice(0, 160)}`);
+    if (!out.records.length && !out.diagnoses.length) out.error = failed.length ? failed[0].error : "沒有辨識到任何健檢項目";
+    return out;
+  }
+
+  /* =====================================================================
+   * V6-2. 健康歷史趨勢（只描述變化，不推論疾病進展）
+   * ===================================================================== */
+  const THRESH = { systolicBP: [130, 140], diastolicBP: [85, 90], fastingGlucose: [100, 126], hba1c: [5.7, 6.5], ldl: [130, 160], triglycerides: [150, 200], bmi: [24, 27], waistCircumference: [90, 102], uricAcid: [7, 9], alt: [40, 80] };
+  function analyzeHealthTrends(hp) {
+    const items = [];
+    for (const [k, f] of Object.entries(hp.fields || {})) {
+      if (!f || !f.history) continue;
+      const pts = f.history.filter((h) => h.date && h.value != null);
+      const byDate = new Map(); for (const h of pts) byDate.set(h.date, h);
+      const ser = [...byDate.values()].sort((a, b) => a.date.localeCompare(b.date));
+      if (ser.length < 2) continue;
+      const a = ser[0], b = ser[ser.length - 1], change = +(b.value - a.value).toFixed(2), pctChg = a.value ? +((b.value - a.value) / a.value * 100).toFixed(1) : null;
+      const th = THRESH[k], crossed = [];
+      if (th) for (const x of th) { if (a.value < x && b.value >= x) crossed.push(`由 ${x} 以下升到 ${x} 以上`); if (a.value >= x && b.value < x) crossed.push(`由 ${x} 以上降到 ${x} 以下`); }
+      if (k === "egfr" && a.value >= 60 && b.value < 60) crossed.push("由 60 以上降到 60 以下");
+      const worse = k === "egfr" || k === "hdl" ? change < 0 : change > 0;
+      const material = Math.abs(pctChg || 0) >= 5 || crossed.length;
+      items.push({ fieldId: k, label: FIELDS[k] ? FIELDS[k].label : k, unit: FIELDS[k] ? FIELDS[k].unit : "", points: ser, from: a.value, to: b.value, fromDate: a.date, toDate: b.date, change, changePct: pctChg,
+        direction: change === 0 ? "持平" : change > 0 ? "上升" : "下降", crossedThresholds: crossed, needsFollowUp: !!(material && worse), dataPoints: ser.length,
+        note: ser.length < 3 ? "只有兩個時間點，只能描述變化，不足以判斷疾病進展" : "多個時間點，仍需醫師判讀" });
+    }
+    const follow = items.filter((x) => x.needsFollowUp);
+    return { items, followUp: follow.map((x) => `${x.label} ${x.from}→${x.to}${x.crossedThresholds.length ? "（" + x.crossedThresholds.join("、") + "）" : ""}`),
+      fieldsWithHistory: items.length, limitation: "趨勢只描述檢驗數值變化，不構成醫療診斷；兩次檢查不足以推論疾病進展" };
+  }
+
+  /* =====================================================================
+   * V6-3. Missing Information Engine：已知／缺少／矛盾／影響範圍
+   *   不詢問文件中已存在的資訊；非必要缺漏不阻擋分析。
+   * ===================================================================== */
+  function detectMissingInformation(input, hp) {
+    const c = input.client || {}, f = c.finance || {}, fam = c.family || {}, g = c.goals || {}, prov = input.provided || {};
+    const items = [], have = [];
+    const add = (id, category, question, impact, status = "missing") => items.push({ id, category, question, impact, status });
+    const fields = (hp && hp.fields) || {};
+    const fin = (f.deposits || 0) + (f.funds || 0) + (f.bonds || 0);
+    if (!c.age) add("age", "基本", "請提供年齡（或出生日期）", "blocking"); else have.push("年齡");
+    if (!c.sex) add("sex", "基本", "請提供性別（eGFR、HDL 與腰圍判讀需要）", "health");
+    if (!fin) add("financialAssets", "財務", "請提供金融資產（存款、基金、債券約多少）", "blocking"); else have.push("金融資產");
+    if (!f.monthlyLiving) add("monthlyLiving", "財務", "每月基本生活費大約多少？", "blocking"); else have.push("每月生活費");
+    if (prov.monthlyIncome === false) add("monthlyIncome", "財務", "每月退休金或其他固定收入是多少（沒有請填 0）？", "financial");
+    if (prov.liabilities === false) add("liabilities", "財務", "是否有房貸或其他負債？", "financial");
+    if (prov.policies === false) add("policies", "保險", "現有保單有哪些？（醫療險、長照險、壽險的保額與給付條件）", "suitability");
+    const pol = f.policies || [];
+    for (const p of pol) if (p.type === "ltc" && !p.confirmed) add("ltcPolicyConfirm", "保險", `長照險每月給付 ${Math.round((p.monthly_benefit || 0) / 1e4)} 萬是否已確認給付條件？未確認前不計入`, "financial", "unconfirmed");
+    if (prov.kyc === false) add("kyc", "適合度", "請確認正式 KYC 風險等級（目前為預設值，商品適合度僅能列待確認）", "suitability", "unconfirmed");
+    if (prov.careCapacity === false) add("careCapacity", "家庭", "家中是否有人能協助照護（足夠／有限／沒有）？", "financial");
+    if (prov.carePreference === false) add("carePreference", "家庭", "未來若需照護，偏好居家還是機構？", "financial");
+    if (prov.legacyTarget === false) add("legacyTarget", "傳承", "希望保留多少資產給家人（傳承目標）？", "later");
+    // 健康
+    const hk = (k) => fields[k] && fields[k].value != null;
+    if (!hk("systolicBP")) add("bp", "健康", "最近一次血壓量測值？", "health"); else have.push("血壓");
+    if (!hk("fastingGlucose") && !hk("hba1c")) add("glucose", "健康", "空腹血糖或糖化血色素（HbA1c）？", "health"); else have.push("血糖");
+    if (!hk("ldl") && !hk("totalCholesterol")) add("lipid", "健康", "血脂（LDL 或總膽固醇）？", "health"); else have.push("血脂");
+    if (!hk("egfr") && !hk("creatinine")) add("kidney", "健康", "腎功能（肌酸酐或 eGFR）？", "health"); else have.push("腎功能");
+    const age = c.age || (hp && hp.person && hp.person.age) || 0;
+    const ic = (hp && hp.icope) || input.icope || {};
+    if (age >= 65) for (const k of ["cognition", "mobility"]) if (!ic[k] || ic[k] === "unknown") add("icope_" + k, "功能評估", `65 歲以上：請補 ICOPE「${ICOPE[k]}」評估（一般血液健檢無法判斷${ICOPE[k]}功能）`, "health");
+    for (const [k, v] of Object.entries(fields)) if (v && v.status === "conflict") add("conflict_" + k, "健康", `${v.label} 有不同來源數值，請確認哪一個正確`, "health", "conflicting");
+    for (const r of (hp && hp.pendingRecords) || []) add("pending_" + r.key, "健康", `${(FIELDS[r.key] || {}).label || r.key}「${r.raw}」單位不明或看不清楚，請確認`, "health", "unconfirmed");
+    const unconf = Object.values(fields).filter((v) => v && v.requiresReview && v.status === "manual");
+    if (unconf.length) add("confirmAutofill", "健康", `有 ${unconf.length} 項由文件自動擷取的數值尚未確認（${unconf.slice(0, 4).map((v) => v.label).join("、")}${unconf.length > 4 ? "…" : ""}）`, "health", "unconfirmed");
+    const blocking = items.filter((x) => x.impact === "blocking");
+    return { have, items, blocking: blocking.map((x) => x.question), canProceed: !blocking.length,
+      canContinue: blocking.length ? "缺少必要資料：暫停規劃" : items.length ? "可以繼續；其他缺漏以明確標示的假設處理並列入待確認" : "資料完整",
+      byImpact: { blocking: blocking.length, financial: items.filter((x) => x.impact === "financial").length, suitability: items.filter((x) => x.impact === "suitability").length, health: items.filter((x) => x.impact === "health").length, later: items.filter((x) => x.impact === "later").length } };
+  }
+
+  /* =====================================================================
+   * V6-4. 分類通膨下的未來成本（生活費、醫療、長照分開成長）
+   * ===================================================================== */
+  function projectCostGrowth(client, econ, opts = {}) {
+    const E = econOf(null, econ), age0 = client.age || 65;
+    const living0 = opts.monthlyLiving != null ? opts.monthlyLiving : (client.finance || {}).monthlyLiving || 0;
+    const care0 = opts.careMonthly || 0, med0 = opts.medicalMonthly || 0;
+    const ages = opts.ages || [age0, age0 + 10, age0 + 20, age0 + 30];
+    const rows = ages.map((a) => { const t = a - age0; const living = living0 * Math.pow(1 + E.livingInflation, t), care = care0 * Math.pow(1 + E.ltcInflation, t), med = med0 * Math.pow(1 + E.medicalInflation, t);
+      return { age: a, years: t, livingMonthly: Math.round(living), medicalMonthly: Math.round(med), careMonthlyIfNeeded: Math.round(care), totalIfCare: Math.round(living + med + care), livingReal: Math.round(living0) }; });
+    return { economicScenario: E.id, rates: { living: E.livingInflation, medical: E.medicalInflation, ltc: E.ltcInflation }, base: { livingMonthly: living0, medicalMonthly: med0, careMonthly: care0 }, rows,
+      formula: "未來每月金額 = 今日金額 × (1 + 該類成本年增率)^經過年數；長照費只在照護情境發生的年度才計入現金流",
+      note: "示範情境，不是官方預測；長照費代表「若該年齡發生相同照護需求」時的成本" };
+  }
+
   const api = { FIELDS, ICOPE, ICD, DX_LABEL, COSTS, SC_NAME, BUCKET, GROWTH_CAP, RISK_LABEL, PRI, PRI_LABEL, SIM_PRODUCTS, TOOLS,
     parseHealthText, normalizeExtractedText, parseNhiJson, parseNhiXml, parseHealthDocuments, buildHealthProfile, assessHealthRisks, generateLifeScenarios, estimateHealthcareCosts,
     currentAllocation, calculateLifetimeCashflow, runMonteCarloSimulation, optimizeAssetAllocation, evaluateLiquidity, analyzeInsuranceGap, searchInsuranceProducts,
-    searchFundProducts, planTrust, estimateEstate, evaluateHomeEquity, validateFinancialPlan, checkDataCompleteness, solveSpendingAdjustment, runAgent, liquidOf, costTable, toLegacyClient, makeScenario, portfolioStats };
+    searchFundProducts, planTrust, estimateEstate, evaluateHomeEquity, validateFinancialPlan, checkDataCompleteness, solveSpendingAdjustment, runAgent, liquidOf, costTable, toLegacyClient, makeScenario, portfolioStats,
+    stripRanges, v6rec, fromExtraction, mergeHealthDocuments, analyzeHealthTrends, detectMissingInformation, projectCostGrowth, econOf, crashReturn, normalize, THRESH };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBHealth = api;
 })(typeof window !== "undefined" ? window : globalThis);
