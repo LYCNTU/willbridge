@@ -1257,7 +1257,7 @@
     }
     // ICOPE、ADL／IADL、跌倒
     for (const f of ext.functional || []) {
-      if (!f.domain || f.result === "unknown" || !ok(f.originalText, "功能評估")) continue;
+      if (!f.domain || f.result === "unknown" || /(未明確|未判定|無法判斷|未註明)/.test(String(f.detail || "")) || !ok(f.originalText, "功能評估")) continue;
       if (ICOPE[f.domain]) {
         if (out.icope[f.domain]) { if (out.icope[f.domain] !== f.result) { out.warnings.push(`ICOPE ${ICOPE[f.domain]}：規則判讀「${out.icope[f.domain] === "concern" ? "有疑慮" : "正常"}」與 AI 判讀不同，請確認（第 ${f.page || "?"} 頁）`); stat.conflicts++; } else stat.confirmedRule++; continue; }
         out.icope[f.domain] = f.result; out.icopeDetail[f.domain] = { result: f.result, resultText: f.detail || "", originalText: String(f.originalText).slice(0, 80), sourcePage: f.page || null, ...AI }; stat.added++;
