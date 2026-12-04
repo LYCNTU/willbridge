@@ -324,7 +324,7 @@ svg text{font-family:inherit}
             <div class="doclist" id="docList"></div>
             <div id="extractSummary"></div>
             <details style="margin-top:8px" open>
-              <summary style="cursor:pointer;font-size:14px;font-weight:700">健檢數值（AI 自動填入；點標籤可看來源、頁碼並確認）</summary>
+              <summary style="cursor:pointer;font-size:14px;font-weight:700">健檢數值（自動填入：規則式解析＋AI；點標籤可看來源、頁碼、擷取方式並確認）</summary>
               <div class="noprint" id="fieldActions" style="margin:8px 0 0"></div>
               <div class="form mform" id="manualForm" style="margin-top:8px"></div>
             </details>
@@ -441,10 +441,10 @@ svg text{font-family:inherit}
 <script src="engine.js"></script>
 <script src="products.js"></script>
 <script src="care.js"></script>
-<script src="health.js?v=6g"></script>
-<script src="catalog.js?v=6g"></script>
-<script src="runtime.js?v=6g"></script>
-<script src="demo_clients.js?v=6g"></script>
+<script src="health.js?v=6h"></script>
+<script src="catalog.js?v=6h"></script>
+<script src="runtime.js?v=6h"></script>
+<script src="demo_clients.js?v=6h"></script>
 <script>
 "use strict";
 const H = window.WBHealth, D = window.WBDemos;
@@ -848,7 +848,10 @@ async function semanticExtract(doc) {
 // 檔案類型與大小檢查（文字型／掃描型 PDF、TXT、CSV；健康存摺 JSON／XML）
 const rejectFile = (f, why) => { STATE.docs.push({ name: f.name, kind: "text", content: "", preview: { records: [], diagnoses: [], warnings: [], error: why } }); renderDocs(); };
 $("f_rep").addEventListener("change", async (e) => {
-  for (const f of e.target.files) {
+  for (const f0 of e.target.files) {
+    let nm = f0.name; try { nm = decodeURIComponent(f0.name); } catch (er) { /* 保留原檔名 */ }
+    const f = { name: nm, size: f0.size, text: () => f0.text(), arrayBuffer: () => f0.arrayBuffer() };
+    if (STATE.docs.some((d) => d.name === nm || d.name.startsWith(nm + "（掃描頁"))) { $("runMsg").textContent = `「${nm}」已經上傳過，未重複加入`; continue; }
     if (!/\.(pdf|txt|csv)$/i.test(f.name)) { rejectFile(f, "不支援的檔案類型（只接受 PDF、TXT、CSV）"); continue; }
     if (f.size > 10 * 1024 * 1024) { rejectFile(f, "檔案超過 10 MB"); continue; }
     if (!/\.pdf$/i.test(f.name)) { const doc = { name: f.name, kind: "text", content: await f.text() }; addDoc(doc); semanticExtract(doc); continue; }

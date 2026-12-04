@@ -125,7 +125,9 @@
   // 病史／家族史：否定、懷疑、家人用語不能當成本人的確定病史
   const DX_NEG = /(無|否認|未曾|未有|沒有|尚未|排除|疑似|不排除|待確認|待排除|r\/o|rule\s*out|\?)/i;
   const KIN = /(母親|父親|母|父|兄|姊|姐|弟|妹|祖|外公|外婆|爺爺|奶奶|子女|兒子|女兒|家人|家族|配偶|太太|先生|丈夫|妻)/;
-  function dxFromText(seg) { return DX_WORDS.filter(([w]) => seg.includes(w)).map(([, c]) => c); }
+  const DX_EN = [[/\b(HTN|hypertension)\b/i, "hypertension"], [/\b(T2DM|T1DM|DM|diabetes(?: mellitus)?)\b/i, "diabetes"], [/\b(dyslipid(?:a)?emia|hyperlipid(?:a)?emia|hypercholesterol(?:a)?emia)\b/i, "hyperlipidemia"],
+    [/\bCKD\b/i, "ckd"], [/\b(CAD|coronary artery disease)\b/i, "chd"], [/\b(stroke|CVA)\b/i, "stroke"], [/\b(dementia|alzheimer)/i, "dementia"], [/\bMCI\b/, "mci"], [/\bparkinson/i, "parkinson"]];
+  function dxFromText(seg) { const c = DX_WORDS.filter(([w]) => seg.includes(w)).map(([, x]) => x); for (const [re, x] of DX_EN) if (re.test(seg) && !c.includes(x)) c.push(x); return c; }
   const ICOPE_LAB = { cognition: "認知", mobility: "行動", nutrition: "營養", vision: "視力", hearing: "聽力", mood: "(?:憂鬱|情緒)" };
   const ICOPE_TERM = /(無明顯警訊|未見異常|無異常|正常|通過|需複評|需追蹤|需評估|需轉介|有疑慮|異常|下降|疑似|未通過|警訊)/g;
   const IMAGING = /^(靜態心電圖|心電圖|ECG|EKG|胸部\s*X\s*光|X\s*光|CXR|腹部超音波|超音波|甲狀腺超音波|頸動脈超音波|眼底檢查|眼底|Fundus|電腦斷層|低劑量電腦斷層|LDCT|CT|MRI|核磁共振|骨密度|DXA|乳房攝影|大腸鏡|胃鏡)/i;
@@ -135,7 +137,7 @@
     const out = { source, records: [], diagnoses: [], icope: {}, icopeDetail: {}, person: {}, lifestyle: {}, warnings: [], familyHistory: [], familyHistoryDetail: [], meds: [], findings: [], functionalNotes: [], doctorAdvice: [], falls: null };
     if (!text || !text.trim()) { out.error = "文件沒有可讀取的文字（若是掃描檔，需 OCR 或具視覺能力的模型，目前雲端未啟用）"; return out; }
     const t = normalizeExtractedText(text.replace(/\r/g, ""));
-    const date = normDate((t.match(/(檢查日期|檢驗日期|報告日期|採檢日期|Date)[^\d\n]{0,8}([\d\/\-.年月]{6,12})/) || [])[2]);
+    const date = normDate((t.match(/(檢查日期|檢驗日期|報告日期|採檢日期|受檢日期|健檢日期|體檢日期|檢查日|Exam(?:ination)?\s*Date|Date\s*of\s*(?:Exam(?:ination)?|Service|Visit)|Report\s*Date|Date)[^\d\n]{0,15}([\d\/\-.年月]{6,12})/i) || [])[2]);
     out.date = date;
     const lines = t.split("\n");
     const seen = new Set();
@@ -149,9 +151,9 @@
       if (n.status === "unit_unconfirmed") out.warnings.push(`${FIELDS[key].label} 單位不明或無法辨識（${raw}${unit ? " " + unit : ""}），保留原值、未納入分析，請確認`);
     };
     // 歷年比較表的較舊年度：另存為歷史紀錄（不當成本次結果、不占用本次欄位）
-    const pushHist = (key, raw, unit, d, excerpt) => {
-      if (d === date) {
-        if (!seen.has(key)) return push(key, raw, unit, excerpt, null, d, "pdf_text_table");
+    const pushHist = (key, raw, unit, d, excerpt, isCur) => {
+      if (isCur || d === date) {
+        if (!seen.has(key)) return push(key, raw, unit, excerpt, null, date || d, "pdf_text_table");
         const cur = out.records.find((r) => r.key === key && r.date === d), n = normalize(key, raw, unit);
         if (cur && cur.value != null && n.value !== cur.value) out.warnings.push(`${FIELDS[key].label}：歷年比較表的本次數值 ${raw} 與檢驗表 ${cur.originalValue} 不同，請確認`);
         return;
@@ -172,7 +174,12 @@
       if (!line.trim()) continue;
       // 1) 歷年比較表：同一列出現 ≥2 個完整日期 → 表頭
       const ds = [...line.matchAll(/(\d{2,4})\s*[\/\-.年]\s*(\d{1,2})\s*[\/\-.月]\s*(\d{1,2})日?/g)].map((m) => normDate(m[0]));
-      if (ds.length >= 2) { table = { dates: ds }; continue; }
+      if (ds.length >= 2) { const ci = ds.indexOf(date); table = { dates: ds, cur: ci >= 0 ? ci : ds.length - 1 }; continue; }
+      const ys = ds.length ? [] : [...line.matchAll(/(?<![\d\/.\-])((?:19|20)\d{2})(?:\s*年)?(?![\d\/.\-])/g)].map((m) => m[1]);
+      if (ys.length >= 2 && !/[:：]/.test(line) && line.replace(/(?:19|20)\d{2}/g, "").replace(/[^\d]/g, "").length === 0) {
+        const dy = date ? date.slice(0, 4) : null, ci = dy ? ys.indexOf(dy) : ys.length - 1;
+        table = { dates: ys.map((y, i) => (i === ci && date ? date : `${y}-01-01`)), cur: ci >= 0 ? ci : ys.length - 1, yearOnly: true }; continue;
+      }
       if (table) {
         const label = line.replace(/[（(][^)）]*[)）]/g, " ");
         const unitM = line.match(/[（(]\s*([^)）]+?)\s*[)）]/);
@@ -181,14 +188,15 @@
         else for (const [k, f] of Object.entries(FIELDS)) { if (f.qualitative) continue; if (f.aliases.some((a) => new RegExp(`^\\s*${aliasRe(a)}`, "i").test(label))) { rowKey = k; break; } }
         if (rowKey === "bp") {
           const pairs = [...label.matchAll(/(\d{2,3})\s*\/\s*(\d{2,3})/g)];
-          if (pairs.length >= 2) { pairs.slice(0, table.dates.length).forEach((p, i) => { pushHist("systolicBP", p[1], "mmHg", table.dates[i], line); pushHist("diastolicBP", p[2], "mmHg", table.dates[i], line); }); continue; }
+          if (pairs.length >= 2) { pairs.slice(0, table.dates.length).forEach((p, i) => { pushHist("systolicBP", p[1], "mmHg", table.dates[i], line, i === table.cur); pushHist("diastolicBP", p[2], "mmHg", table.dates[i], line, i === table.cur); }); continue; }
         } else if (rowKey) {
           const rest = label.replace(new RegExp(`^\\s*(${FIELDS[rowKey].aliases.map(aliasRe).join("|")})`, "i"), " ");
           const nums = [...rest.matchAll(/(?<![\d.\/])(\d+(?:\.\d+)?)(?![\d.\/])/g)].map((m) => m[1]);
           if (nums.length >= 2) {
-            const unit = unitM && /^(mg\/dL|mg\/g|mg\/mmol|mmol\/mol|mmol\/L|[µμu]mol\/L|U\/L|%|mmHg|cm|kg|kg\/m²|kg\/m2|mL\/min.*)$/i.test(unitM[1].trim()) ? unitM[1].trim() : "";
+            const uTxt = unitM ? unitM[1].trim() : ((rest.match(/(mg\/dL|mg\/g|mg\/mmol|mmol\/mol|mmol\/L|[µμu]mol\/L|U\/L|mmHg|%|mL\/min\S*|kg\/m²|cm|kg)/i) || [])[1] || "");
+            const unit = uTxt && /^(mg\/dL|mg\/g|mg\/mmol|mmol\/mol|mmol\/L|[µμu]mol\/L|U\/L|%|mmHg|cm|kg|kg\/m²|kg\/m2|mL\/min.*)$/i.test(uTxt) ? uTxt : "";
             const u2 = unit && !/^(kg\/m|mL\/min)/i.test(unit) ? unit : (unit ? FIELDS[rowKey].unit : "");
-            nums.slice(0, table.dates.length).forEach((v, i) => pushHist(rowKey, v, u2, table.dates[i], line));
+            nums.slice(-table.dates.length).forEach((v, i) => pushHist(rowKey, v, u2, table.dates[i], line, i === table.cur));
             continue;
           }
         }
@@ -202,7 +210,7 @@
       const bp = line.match(/(血壓|Blood Pressure|\bBP\b)[^\d\n]{0,15}(\d{2,3})\s*\/\s*(\d{2,3})/i);
       if (bp) { push("systolicBP", bp[2], "mmHg", line); push("diastolicBP", bp[3], "mmHg", line); continue; }
       // 4) 病史（不需冒號；排除家族、否定、懷疑）
-      const dxm = line.match(/^\s*(?:[-•・*]\s*)?(既往病史|過去病史|個人病史|慢性病史|慢性疾病|病史|臨床診斷|診斷|Past\s*(?:medical\s*)?history|Diagnosis)\s*[:：]?\s*(.+)$/i);
+      const dxm = line.match(/^\s*(?:[-•・*]\s*)?(既往病史|過去病史|個人病史|慢性病史|慢性疾病|慢性病|既有疾病|疾病史|病史|臨床診斷|診斷|Past\s*(?:medical\s*)?history|Medical\s*history|PMH|Chronic\s*(?:conditions?|diseases?)|Diagnos[ie]s)\s*[:：]?\s*(.+)$/i);
       if (dxm && !/家族/.test(line.slice(0, dxm.index + dxm[1].length))) {
         let body = dxm[2]; if (li + 1 < lines.length && /[、，,；;]$/.test(body.trim())) body += lines[li + 1];
         for (const seg of body.split(/[、，,；;]|(?:及|和|與|合併)/)) {
@@ -274,7 +282,7 @@
         if (seen.has(k) || f.qualitative) continue;
         if (uacrLine && k !== "uacr") continue; // 「尿白蛋白/肌酸酐比」不是肌酸酐
         for (const a of f.aliases) {
-          const m = clean.match(new RegExp(`${aliasRe(a)}[^\\d\\n]{0,20}?(?<![A-Za-z])(\\d+(?:\\.\\d+)?)\\s*(mg\\/dL|mg\\/g(?![A-Za-z])|mg\\/mmol|mmol\\/mol|mmol\\/L|[µμu]mol\\/L|U\\/L|%|mmHg|mL\\/min[^\\s]*|cm|kg\\/m²|kg\\/m2|kg)?`, "i"));
+          const m = clean.match(new RegExp(`${aliasRe(a)}[^\\d\\n]{0,20}?(?<![A-Za-z\\/])(\\d+(?:\\.\\d+)?)(?![\\d.]*\\s*m[²2])\\s*(mg\\/dL|mg\\/g(?![A-Za-z])|mg\\/mmol|mmol\\/mol|mmol\\/L|[µμu]mol\\/L|U\\/L|%|mmHg|mL\\/min[^\\s]*|cm|kg\\/m²|kg\\/m2|kg)?`, "i"));
           if (m) {
             // 避免把 HbA1c 的 "1" 或日期當數值：數值前一段不能緊接英數字
             push(k, m[1], m[2] && !/^(kg\/m|mL\/min)/i.test(m[2]) ? m[2] : (m[2] ? f.unit : ""), line, ranges[0] || null);
@@ -1293,7 +1301,11 @@
         if (prev && prev.value != null && Math.abs(prev.value - n.value) < 1e-6) { stat.confirmedRule++; continue; } // 與規則式（已在原文）一致
         const token = k === "urineProtein" ? (text.match(/trace|微量|陰性|negative|±|[1-4]\s*\+|\+{1,4}|陽性|positive/i) || [text])[0] : String(raw);
         if (!GNORM(m.originalText).includes(GNORM(token))) { stat.rejected.push(`數值「${FIELDS[k].label} ${raw}」原文片段沒有這個值`); continue; }
-        if (prev) { if (prev.value != null && Math.abs(prev.value - n.value) > 1e-6 && n.status !== "unit_unconfirmed") { out.warnings.push(`${FIELDS[k].label}（${d}）：文件解析 ${prev.originalValue} 與 AI 讀取 ${raw} 不同，請確認`); stat.conflicts++; } else stat.confirmedRule++; continue; }
+        if (prev && ["unit_unconfirmed", "out_of_range", "needs_confirm"].includes(prev.status) && ["parsed", "converted"].includes(n.status)) {
+          out.records.splice(out.records.indexOf(prev), 1);
+          out.warnings.push(`${FIELDS[k].label}：文件解析讀到「${prev.originalValue}」有疑義，改用 AI 依原文讀取的 ${raw}，請確認`);
+          out.warnings = out.warnings.filter((w) => !(w.startsWith(FIELDS[k].label) && /單位不明|超出合理範圍/.test(w)));
+        } else if (prev) { if (prev.value != null && Math.abs(prev.value - n.value) > 1e-6 && n.status !== "unit_unconfirmed") { out.warnings.push(`${FIELDS[k].label}（${d}）：文件解析 ${prev.originalValue} 與 AI 讀取 ${raw} 不同，請確認`); stat.conflicts++; } else stat.confirmedRule++; continue; }
         out.records.push(v6rec({ key: k, value: n.value, unit: n.unit, raw: `${text}${unit && k !== "urineProtein" ? " " + unit : ""}`, date: d, source: src, excerpt: String(m.originalText).slice(0, 80), status: n.status },
           { originalValue: text, originalUnit: unit || null, sourceDocument: src, sourcePage: m.page || null, originalText: String(m.originalText).slice(0, 80), ...AI }));
         out.records[out.records.length - 1].historical = d !== date;
