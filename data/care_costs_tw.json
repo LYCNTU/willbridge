@@ -1,0 +1,508 @@
+{
+  "version": "2026-12-01",
+  "currency": "TWD",
+  "scope": "臺灣公開價格參考，非全國平均、非個別報價、非疾病分期對應；未確認補助不得扣除。",
+  "sources": {
+    "home": {
+      "title": "國軍桃園總醫院長照服務收費表",
+      "url": "https://www.aftygh.gov.tw/template/scripts/views.php?_atnonce=d542692a8f&action=download_pdf&file=42573&post=42572",
+      "note": "公開文件文字可讀；截圖驗證未成功，另有高雄榮總資料交叉參考"
+    },
+    "home_cross": {
+      "title": "高雄榮總居家服務使用及收費標準",
+      "url": "https://wwwfs.vghks.gov.tw/Download.ashx?n=5bGF5a625pyN5YuZ5L2%2F55So5Y%2BK5pS26LK75qiZ5rqWLnBkZg%3D%3D&u=LzAwMS9WZ2hrc1VwbG9hZEZpbGVzLzI3Ny9ja2ZpbGUvYjFjNTg1NmEtZjJlNy00OTc3LTk0NjEtNWNhNGZhNjI4ZGZlLnBkZg%3D%3D"
+    },
+    "day": {
+      "title": "伊甸頤福社區式長照機構收費標準",
+      "url": "https://www.eden.org.tw/downloads/file_detail/20260420140816_1810.pdf",
+      "note": "2025-12-01備查；第1頁"
+    },
+    "facility": {
+      "title": "臺北市立聯合醫院入住預約收費",
+      "url": "https://websrv01.tpech.gov.tw/LongTermCare/Home/Index",
+      "note": "網頁未標收費生效日；2026-12-01查閱"
+    },
+    "wage": {
+      "title": "勞動部114年移工管理及運用調查",
+      "url": "https://www.mol.gov.tw/1607/1632/1633/87456/post",
+      "note": "2025年6月薪資調查，合計約24000元，分項經四捨五入"
+    },
+    "fee": {
+      "title": "勞動部就業安定費收費標準",
+      "url": "https://fw.wda.gov.tw/wda-employer/home/extra-come-to-tw/index/subCategory/2c95efb39839190201983a74112f053f?locale=zh",
+      "note": "2026-08-10更新"
+    },
+    "ltc": {
+      "title": "衛福部1966申請長照服務",
+      "url": "https://1966.gov.tw/ltc/cp-6533-70777-207.html"
+    },
+    "subsidy": {
+      "title": "衛福部住宿式服務使用者補助方案",
+      "url": "https://1966.gov.tw/LTC/cp-6457-69925-207.html",
+      "note": "2026-11-02更新"
+    }
+  },
+  "items": [
+    {
+      "id": "BA01",
+      "label": "基本身體清潔",
+      "amount_twd": 260,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA02",
+      "label": "基本日常照顧",
+      "amount_twd": 195,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA04",
+      "label": "協助進食或灌食餵食",
+      "amount_twd": 130,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA05",
+      "label": "餐食照顧",
+      "amount_twd": 310,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA07",
+      "label": "協助沐浴及洗頭",
+      "amount_twd": 325,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA11",
+      "label": "肢體關節活動",
+      "amount_twd": 195,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA13",
+      "label": "陪同外出",
+      "amount_twd": 195,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA14",
+      "label": "陪同就醫",
+      "amount_twd": 685,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA15",
+      "label": "家務協助",
+      "amount_twd": 195,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA16",
+      "label": "代購代領代送",
+      "amount_twd": 130,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA17e",
+      "label": "依指示置入藥盒",
+      "amount_twd": 50,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA18",
+      "label": "安全看視",
+      "amount_twd": 200,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA20",
+      "label": "陪伴服務",
+      "amount_twd": 175,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BA24",
+      "label": "協助排泄",
+      "amount_twd": 220,
+      "unit": "service_unit",
+      "kind": "public_tariff",
+      "source_id": "home"
+    },
+    {
+      "id": "BB01",
+      "label": "全日日照",
+      "amount_twd": 675,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 2
+    },
+    {
+      "id": "BB02",
+      "label": "半日日照",
+      "amount_twd": 340,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 2
+    },
+    {
+      "id": "BB03",
+      "label": "全日日照",
+      "amount_twd": 840,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 3
+    },
+    {
+      "id": "BB04",
+      "label": "半日日照",
+      "amount_twd": 420,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 3
+    },
+    {
+      "id": "BB05",
+      "label": "全日日照",
+      "amount_twd": 920,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 4
+    },
+    {
+      "id": "BB06",
+      "label": "半日日照",
+      "amount_twd": 460,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 4
+    },
+    {
+      "id": "BB07",
+      "label": "全日日照",
+      "amount_twd": 1045,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 5
+    },
+    {
+      "id": "BB08",
+      "label": "半日日照",
+      "amount_twd": 525,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 5
+    },
+    {
+      "id": "BB09",
+      "label": "全日日照",
+      "amount_twd": 1130,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 6
+    },
+    {
+      "id": "BB10",
+      "label": "半日日照",
+      "amount_twd": 565,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 6
+    },
+    {
+      "id": "BB11",
+      "label": "全日日照",
+      "amount_twd": 1210,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 7
+    },
+    {
+      "id": "BB12",
+      "label": "半日日照",
+      "amount_twd": 605,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 7
+    },
+    {
+      "id": "BB13",
+      "label": "全日日照",
+      "amount_twd": 1285,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 8
+    },
+    {
+      "id": "BB14",
+      "label": "半日日照",
+      "amount_twd": 645,
+      "unit": "day",
+      "kind": "public_tariff",
+      "source_id": "day",
+      "cms": 8
+    },
+    {
+      "id": "day_private_full",
+      "label": "尚未取得CMS等級的自費全日日照",
+      "amount_twd": 1130,
+      "unit": "day",
+      "kind": "provider_price",
+      "source_id": "day",
+      "region": "臺北市"
+    },
+    {
+      "id": "day_private_half",
+      "label": "尚未取得CMS等級的自費半日日照",
+      "amount_twd": 565,
+      "unit": "day",
+      "kind": "provider_price",
+      "source_id": "day",
+      "region": "臺北市"
+    },
+    {
+      "id": "nursing_shared",
+      "label": "護理之家四至六人房",
+      "amount_twd": 39000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "nursing_double",
+      "label": "護理之家雙人房",
+      "amount_twd": 43000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "nursing_triple",
+      "label": "護理之家三人房",
+      "amount_twd": 41000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "nursing_single",
+      "label": "護理之家單人房",
+      "amount_twd": 59000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "residential_triple",
+      "label": "住宿長照三人房",
+      "amount_twd": 45000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "residential_double",
+      "label": "住宿長照雙人房",
+      "amount_twd": 49000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "residential_single",
+      "label": "住宿長照單人房",
+      "amount_twd": 60000,
+      "unit": "month",
+      "kind": "provider_price",
+      "source_id": "facility",
+      "region": "臺北市",
+      "includes": [
+        "床位",
+        "膳食",
+        "照顧"
+      ],
+      "excludes": [
+        "個人用品",
+        "特殊護理",
+        "門診復健",
+        "保證金"
+      ]
+    },
+    {
+      "id": "facility_deposit",
+      "label": "一般入住保證金",
+      "amount_twd": 50000,
+      "unit": "one_off",
+      "kind": "refundable_deposit",
+      "source_id": "facility"
+    },
+    {
+      "id": "facility_deposit_xingyan",
+      "label": "興岩入住保證金",
+      "amount_twd": 60000,
+      "unit": "one_off",
+      "kind": "refundable_deposit",
+      "source_id": "facility"
+    },
+    {
+      "id": "tube_feeding_extra",
+      "label": "管灌飲食差額",
+      "amount_twd": 60,
+      "unit": "day",
+      "kind": "provider_price",
+      "source_id": "facility"
+    },
+    {
+      "id": "migrant_wage_total",
+      "label": "外籍家庭看護工薪資含加班平均（2025）",
+      "amount_twd": 24000,
+      "unit": "month",
+      "kind": "survey_mean",
+      "source_id": "wage",
+      "excludes": [
+        "就業安定費",
+        "保險",
+        "膳宿",
+        "替代照護"
+      ]
+    },
+    {
+      "id": "migrant_employment_fee",
+      "label": "一般家庭看護工就業安定費",
+      "amount_twd": 2000,
+      "unit": "month",
+      "kind": "statutory_fee",
+      "source_id": "fee"
+    }
+  ],
+  "benefit_reference": {
+    "source_id": "ltc",
+    "monthly_care_professional_gross_caps": {
+      "2": 10020,
+      "3": 15460,
+      "4": 18580,
+      "5": 24100,
+      "6": 28070,
+      "7": 32090,
+      "8": 36180
+    },
+    "note": "給付額度不是現金；實際減免由核定服務、身分及部分負擔決定。",
+    "residential_2026": {
+      "source_id": "subsidy",
+      "max_monthly": 15000,
+      "max_annual": 180000,
+      "note": "符合資格才可領取，按月認列、分期撥付，不可當作即時收入。"
+    }
+  }
+}

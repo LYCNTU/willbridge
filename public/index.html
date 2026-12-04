@@ -337,6 +337,40 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 @media print { header.top, .s-tabs, #sForm, footer, .no-print { display: none !important; } .desk { grid-template-columns: 1fr; } }
+
+/* 第三批：共用客戶列、家戶詳細規劃、AI 回答標示（沿用原有色彩） */
+.wb-bar { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin-bottom: 14px; }
+.wb-bar .f { min-width: 200px; }
+.wb-mode { font-size: .78rem; border-radius: 999px; padding: 2px 10px; background: var(--jade-soft); align-self: center; }
+.wb-line { flex-basis: 100%; font-size: .82rem; color: var(--ink-2); }
+.wb-note { border-radius: 8px; padding: 8px 12px; margin-top: 10px; font-size: .86rem; background: var(--bg); }
+.wb-note ul { margin: 4px 0 0; padding-left: 1.2em; }
+.wb-pending { background: var(--ochre-soft); } .wb-review { background: var(--jade-soft); } .wb-limit { background: var(--brick-soft); }
+.wb-error { background: var(--brick-soft); border-radius: 8px; padding: 10px 12px; font-size: .9rem; margin-top: 10px; }
+.wb-status { font-size: .88rem; padding: 6px 10px; border-left: 3px solid var(--ochre); background: #fff; margin: 6px 0; }
+.wb-block h4 { margin: 16px 0 6px; font-size: 1rem; }
+.wb-scroll { overflow: auto; max-height: 420px; }
+.db td.n { text-align: right; white-space: nowrap; }
+.wb-set { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; margin-top: 12px; background: #fff; }
+.wb-set.no { border-color: var(--brick); }
+.wb-set h4 { margin: 0 0 6px; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.wb-rev { margin-top: 10px; }
+.wb-tag { display: inline-block; font-size: .76rem; border-radius: 6px; padding: 2px 8px; background: #fff; margin-bottom: 6px; }
+.wb-tag.ok { background: var(--jade-soft); } .wb-tag.bad { background: var(--brick-soft); color: var(--brick); font-weight: 700; }
+.wb-ans { white-space: pre-wrap; } .wb-ans.unverified { border-left: 3px solid var(--brick); padding-left: 8px; color: var(--ink-2); }
+.wb-sub { display: block; font-size: .72rem; color: var(--ink-2); }
+.wb-busy { opacity: .55; }
+tr.wb-beyond td { color: var(--brick); }
+.wb-details summary { cursor: pointer; margin-top: 10px; font-size: .9rem; }
+.msg.ai.html { white-space: normal; max-width: 100%; }
+/* 第四批：七步驟流程導覽 */
+.wb-flow { display: flex; flex-wrap: wrap; gap: 6px; margin: -4px 0 14px; }
+.wb-flow button { border: 1px solid var(--line); background: var(--paper); border-radius: 999px; padding: 4px 12px; font-size: .84rem; color: var(--ink-2); }
+.wb-flow button b { color: var(--jade-d); margin-right: 4px; }
+.wb-flow button:hover { border-color: var(--jade); color: var(--ink); }
+.wb-flash { outline: 3px solid var(--jade); outline-offset: 2px; transition: outline-color .6s; }
+.arch2 { list-style: none; padding: 0; margin: 6px 0 0; display: grid; gap: 6px; font-size: .88rem; }
+.arch2 li { border-left: 3px solid var(--jade); padding-left: 10px; }
 </style>
 </head>
 <body>
@@ -400,10 +434,20 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 
 <!-- ================= 行員版 ================= -->
 <section id="staff" hidden>
+  <div class="card wb-bar" id="wbBar" aria-label="目前客戶">
+    <div class="f"><label for="wbClient">目前客戶（AI 助理與後端計算都以此為準）</label><select id="wbClient"><option value="">載入中…</option></select></div>
+    <div class="f" id="wbMemberF" hidden><label for="wbMember">家戶成員</label><select id="wbMember"></select></div>
+    <div class="f" id="wbScenarioF" hidden><label for="wbScenario">照護情境（模擬假設）</label><select id="wbScenario"></select></div>
+    <span class="wb-mode" id="wbMode"></span>
+    <div class="wb-line" id="wbStatus" role="status"></div>
+    <div class="wb-line" id="wbPending"></div>
+  </div>
+  <nav class="wb-flow no-print" id="wbFlow" aria-label="規劃流程"></nav>
   <div class="s-tabs" role="tablist" aria-label="工作台功能">
     <button type="button" role="tab" aria-selected="true" data-tab="tAgent">Agent 建檔與文件</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tPlan">方案設計</button>
-    <button type="button" role="tab" aria-selected="false" data-tab="tMatch">需求媒合與轉介</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="tHouse">家戶詳細規劃</button>
+    <button type="button" role="tab" aria-selected="false" data-tab="tMatch">需求分析與金融配置</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tFlow">失能啟動流程</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tROI">導入效益</button>
     <button type="button" role="tab" aria-selected="false" data-tab="tAI">AI 助理</button>
@@ -459,6 +503,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
   </div>
 
   <div id="tPlan" role="tabpanel" hidden>
+    <div class="wb-note wb-pending" data-quick-note hidden>目前選取的是家戶詳細模式客戶。「方案設計」是快速模式，下方仍是先前載入的快速模式資料，與目前客戶無關；詳細規劃請到「家戶詳細規劃」。</div>
     <div class="desk">
       <form id="sForm" novalidate>
         <div class="card">
@@ -511,6 +556,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
             <h3>Agent 試算紀錄<small>每一步都是呼叫計算工具的結果</small></h3>
             <ol class="trace" id="sTrace"></ol>
           </div>
+          <div class="card" id="sHealthCard"></div>
           <div class="card">
             <p class="verdict" id="sVerdict"></p>
             <div class="kpis num" id="sKpis"></div>
@@ -530,7 +576,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
               <div id="sStress"></div>
               <div class="legend"><span style="--c:var(--jade)">依約運作</span><span style="--c:var(--jade-soft)">可維持</span><span style="--c:var(--ochre)">凍結成長</span><span style="--c:var(--brick)">需監護人或法院</span></div>
             </div>
-            <div class="card">
+            <div class="card" id="sTaxCard">
               <h3>遺產稅與稅源<small>依 2026 年稅率</small></h3>
               <dl class="kv num" id="sTax"></dl>
               <div id="sLint"></div>
@@ -547,22 +593,38 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
   </div>
 
   <div id="tMatch" role="tabpanel" hidden>
+    <div class="wb-note wb-pending" data-quick-note hidden>目前選取的是家戶詳細模式客戶。「需求分析與金融配置」使用快速模式試算，與目前客戶無關；詳細模式的商品組合請到「家戶詳細規劃」。</div>
     <div class="card mhead" id="mHead"></div>
     <div class="mgrid">
       <div>
-        <div class="card"><h3>人生事件壓力測試<small>沿用方案設計的試算，數字會跟著客戶資料變</small></h3><div id="mEvents"></div></div>
-        <div class="card"><h3>基金與保險配置<small>這位客戶的錢，具體要放進華南哪些基金與保險</small></h3><div id="mFund"></div></div>
+        <div class="card" id="mFundCard"><h3>信託、基金與保險配置<small>這位客戶的錢，具體要放進華南哪些信託、基金與保險（示範試算）</small></h3><div id="mFund"></div></div>
+        <div class="card" id="mEventsCard"><h3>人生事件壓力測試<small>沿用方案設計的試算，數字會跟著客戶資料變</small></h3><div id="mEvents"></div></div>
         <div class="card"><h3>需求、華南服務與承接單位<small>勾選要轉介的項目</small></h3><div id="mNeeds"></div></div>
       </div>
       <div>
-        <div class="card mcontrib"><h3>這位客戶對華南的貢獻<small id="mContribN"></small></h3><div id="mContrib"></div></div>
-        <div class="card mtodo"><h3>轉介待辦<small id="mTodoN"></small></h3><div id="mTodo"></div>
+        <div class="card mcontrib" id="mContribCard"><h3>這位客戶對華南的貢獻<small id="mContribN"></small></h3><div id="mContrib"></div></div>
+        <div class="card" id="mNextCard"><h3>下一步行動建議<small>依上方試算結果整理，需顧問確認</small></h3><div id="mNext"></div></div>
+        <div class="card mtodo" id="mTodoCard"><h3>轉介待辦<small id="mTodoN"></small></h3><div id="mTodo"></div>
           <label class="mconsent"><input type="checkbox" id="mOk"> 已向客戶說明並取得同意，將必要資料提供給承接單位</label>
           <button type="button" class="btn dark" id="mSend" disabled>建立轉介（示範，不會送出）</button>
           <p class="hint" id="mMsg" role="status"></p></div>
         <details class="card"><summary><b>華南服務資料庫</b>　<small style="color:var(--ink-2)" id="mDbN"></small></summary><div id="mDb"></div></details>
       </div>
     </div>
+    <div class="card" id="mSrcCard" style="margin-top:14px"><h3>金融商品與客戶分級資料來源<small>數字為示範，費率與產品條件待華南確認</small></h3><div id="mSrc"></div></div>
+  </div>
+
+  <div id="tHouse" role="tabpanel" hidden>
+    <div class="card" id="hIntro"></div>
+    <div class="card" id="hCareCard"><h3>照護資金需求<small>由 care_pipeline 計算；前端只顯示，不重算</small></h3>
+      <div class="btnrow"><button type="button" class="btn dark" id="hCare">計算照護資金（2% 基準＋3% 壓力測試）</button></div>
+      <div id="hCareOut" aria-live="polite"></div></div>
+    <div class="card" id="hPsCard"><h3>金融商品組合與信託規劃<small>由 product_sets_plan 計算，使用同一份照護資金結果</small></h3>
+      <div class="grid2"><div class="f"><label for="hPsMode">計算範圍</label><select id="hPsMode">
+        <option value="full">正式模式：比較 A–E 五個方向</option>
+        <option value="demo">快速展示：只比較 A、C 兩個方向（模擬次數與所有假設不變）</option></select></div></div>
+      <div class="btnrow" style="margin-top:8px"><button type="button" class="btn dark" id="hPs">比較金融商品組合</button><button type="button" class="btn" id="hIssues">檢查資料缺漏</button></div>
+      <div id="hPsOut" aria-live="polite"></div></div>
   </div>
 
   <div id="tROI" role="tabpanel" hidden>
@@ -609,6 +671,14 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
       <div class="chips" id="chips"></div>
       <form class="ask" id="ask"><label for="q" class="sr">提問</label><input id="q" placeholder="例如：如果每月改成 15 萬，要放多少？" autocomplete="off"><button class="btn dark" type="submit">送出</button></form>
     </div>
+    <div class="card"><h3>AI 架構<small>依實際實作；Bedrock 連線狀態以上方顯示為準</small></h3>
+      <ol class="arch2">
+        <li><b>Amazon Bedrock Converse</b>：模型負責理解問題、選擇工具與解釋結果；未驗證連線前不會顯示為已連線。</li>
+        <li><b>共同工具調度</b>：客戶、成員與情境由顧問選取並由後端驗證；工具白名單，模型不能指定其他客戶或提供計算資料。</li>
+        <li><b>後端計算引擎</b>：照護資金（care_pipeline）、金融商品組合（product_sets）、信託與稅源（planning）；金額全部由這些工具計算。</li>
+        <li><b>金額來源核對</b>：回答中的每個金額都要引用工具結果 [R#]，核對不一致的回答標示為「未驗證」。</li>
+        <li><b>顧問人工審核</b>：所有結果與建議都需顧問審核；系統不執行任何金融交易。</li>
+      </ol></div>
   </div>
 </section>
 
@@ -619,6 +689,7 @@ footer { font-size: .8rem; color: var(--ink-2); text-align: center; padding: 24p
 <script src="agent.js"></script>
 <script src="check.js"></script>
 <script src="products.js"></script>
+<script src="workbench.js"></script>
 <script>
 {
 const WB = window.WB, S = window.WB_SNAPSHOT;
@@ -631,6 +702,8 @@ const big = (x) => Math.abs(x) >= 1e8 ? `${(x / 1e8).toFixed(2).replace(/\.?0+$/
 const pc = (x) => `${Math.round(x * 100)}%`;
 const AS_OF = "2026-12-01";
 const KIND = { deposit: "存款", fund: "基金", foreign_bond: "債券", real_estate: "不動產", private_equity: "股權" };
+// 第三批：共用客戶狀態與 API（workbench.js）。切換客戶時 epoch 加一，舊請求的結果一律丟棄
+const WBK = window.WBWorkbench, store = WBK.createStore(), api = WBK.createApi({ store });
 
 /* ---------- 版本切換 ---------- */
 function go(view) {
@@ -738,7 +811,7 @@ function renderElder() {
       <div class="nav"><button class="back" type="button" id="eBack">重新填寫</button><button class="go" type="button" id="eNext">請顧問幫我看</button></div>
       <p class="e-help" style="margin-top:16px">按「請顧問幫我看」，顧問會在同一台平板上看到您的資料，和您當面確認。</p>`;
     $("eBack").onclick = () => { Object.keys(E).forEach((k) => (E[k] = null)); eIdx = 0; renderElder(); };
-    $("eNext").onclick = () => { $("sPreset").value = "elder"; loadPreset("elder"); go("staff"); selectTab("tPlan"); runPlan(); };
+    $("eNext").onclick = () => { $("sPreset").value = "elder"; loadPreset("elder"); syncStoreFromPreset(); go("staff"); selectTab("tPlan"); runPlan(); };
   }
   const h = $("eHead"); if (h) h.focus({ preventScroll: true });
 }
@@ -882,22 +955,48 @@ function renderMatch() {
   if (key !== M.key) { M.key = key; M.sent = false; M.picked = new Set(m.needs.filter((n) => n.priority === "高").map((n) => n.key)); }
   const high = m.needs.filter((n) => n.priority === "高").length;
   const tierTxt = m.profile.tier === "private_bank" ? `可投資資產淨值＋保險 ${big(m.profile.pb_assets)}（達 1 億），屬私人銀行客戶，由私人銀行顧問主責` : m.profile.tier === "wealth" ? `往來投資資產 ${big(m.profile.invest)}（達 3,000 萬），屬財富管理高資產客戶，由分行財富管理與信託部承接` : `往來投資資產 ${big(m.profile.invest)}（未達 3,000 萬），一般財管客戶`;
-  $("mHead").innerHTML = `<div><h2>${esc($("srcNote").textContent)}</h2><p>${tierTxt}</p></div>
+  $("mHead").innerHTML = `<div><h2>${esc($("srcNote").textContent)}</h2><p>${tierTxt}</p>
+    <p class="cap">分級定義：往來投資資產 ≥ 3,000 萬為財富管理高資產客戶；可投資資產淨值＋保險商品價值 ≥ 1 億為私人銀行客戶（來源：台灣金融研訓院 2026《高資產客戶財富管理》p.5）。本頁以存款、基金、債券合計作為往來投資資產，保險以保額計，均為示範口徑，待確認。</p></div>
     <div class="kpis num">${[["總資產", big(m.profile.total)], ["可動用的存款、基金、債券", `${big(m.profile.liquid)}（${pc(m.profile.liquid_share)}）`], ["未上市股權", m.profile.equity ? big(m.profile.equity) : "無"], ["待處理需求", `${m.needs.length} 項，高 ${high}`]].map(([k, v]) => `<div><span>${k}</span><b>${v}</b></div>`).join("")}</div>`;
   $("mEvents").innerHTML = `<table class="ev"><thead><tr><th>情境</th><th>沒有規劃</th><th>照建議規劃後</th><th>風險</th></tr></thead><tbody>${ev.map((e) => `<tr><td><b>${esc(e.title)}</b><small>${esc(e.q)}</small></td><td>${esc(e.before)}</td><td>${esc(e.after)}</td><td><span class="pri ${e.risk}">${e.risk}</span></td></tr>`).join("")}</tbody></table>`;
-  // 基金與保險配置
-  const fp = MP.fundInsurancePlan(client, r, health);
-  $("mFund").innerHTML = `<div class="fplan"><div class="fseg"><h4>基金 ${wan(fp.fund)}</h4>
-    <p class="hint">既有基金轉入信託繼續投資 ${wan(fp.fromExisting)}；由存款新申購 <b>${wan(fp.newSub)}</b></p>
-    <table class="db"><tbody>${fp.funds.map((b) => `<tr><td>${esc(b.bucket)}</td><td style="text-align:right"><b>${wan(b.amount)}</b></td><td>${esc(b.product ? b.product.name : "—")}</td></tr>`).join("")}</tbody></table></div>
-    <div class="fseg"><h4>保險</h4>${fp.ins.length ? `<table class="db"><tbody>${fp.ins.map((i) => `<tr><td>${esc(i.action)}${i.alt ? `<br><small>（或 ${esc(i.alt.name)}）</small>` : ""}</td><td style="text-align:right">${i.amount ? wan(i.amount) : "—"}</td><td>${esc(i.product ? i.product.name : "")}</td></tr>`).join("")}</tbody></table>` : "<p class=hint>—</p>"}
-    ${fp.noNew ? `<p class="warn">${esc(fp.noNew)}</p>` : ""}</div></div>`;
+  // 信託、基金與保險配置（第四批：具體示意標的；新申購與既有轉入分開；每年預留資金不是保費）
+  const fp = MP.fundInsurancePlan(client, r, health), sp = MP.subscriptionPlan(fp), hs = WBK.healthStageView(health);
+  const cc = MP.clientContribution(client, r, health, { trust_fee_rate: r.assumptions.trust_fee_rate, fund_fee_rate: r.assumptions.fund_fee_rate });
+  const trustRow = cc.rows.find((x) => x.product === "安養信託管理費");
+  const life = fp.ins.find((i) => i.premium);
+  const resv = life ? WBK.reserveText(life.premium, MP.ROI_DEFAULTS.life_years) : null;
+  const trustHtml = `<div class="fseg"><h4>信託</h4><table class="db"><tbody>
+    <tr><td>安養信託本金（管理基礎，不是營收）</td><td class="n"><b>${wan(r.trust_total)}</b></td></tr>
+    <tr><td>信託管理費（費率 ${(r.assumptions.trust_fee_rate * 100).toFixed(2)}%／年，沿用方案設計表單）</td><td class="n">${trustRow ? WBK.twd(trustRow.fee) : "—"}／年</td></tr></tbody></table>
+    <p class="hint">信託管理費為示範估算，實際依華南契約。華南特定金錢信託共通性費用中，餘額證明、印鑑變更／掛失、對帳單補發、調閱影印目前暫不收費（來源見本頁下方）。信託管理費同時是客戶成本與銀行收益，同一筆金額不重複計算。</p></div>`;
+  const fundHtml = `<div class="fseg"><h4>基金 ${wan(fp.fund)}</h4><table class="db"><tbody>
+    <tr><td>既有基金直接轉入信託（不申購，無申購手續費）</td><td class="n">${wan(fp.fromExisting)}</td></tr>
+    <tr><td>由存款新申購</td><td class="n"><b>${wan(fp.newSub)}</b></td></tr></tbody></table>
+    ${!hs.allows_new_in_plan ? `<p class="warn">${esc(hs.rows[4][1])}</p>`
+      : sp.newSub > 0 ? `${WBK.fundPicksHtml(sp, MP.FX)}<p class="hint">新申購申購手續費合計（示意，客戶負擔）：${WBK.twd(sp.subFee)}</p>` : `<p class="hint">沒有新申購金額。</p>`}</div>`;
+  const insHtml = `<div class="fseg"><h4>保險</h4>${fp.ins.length ? `<table class="db"><tbody>${fp.ins.map((i) => `<tr><td>${esc(i.action.replace(/（顧問通路，\d+ 年繳）/, "（年期與保費依核保及報價）"))}${i.product ? `<br><small>${esc(i.product.name)}</small>` : ""}${i.alt ? `<br><small>（或 ${esc(i.alt.name)}）</small>` : ""}</td><td class="n">${i.amount ? (i.kind === "保額" ? `稅源缺口 ${wan(i.amount)}` : wan(i.amount)) : "—"}</td></tr>`).join("")}</tbody></table>` : "<p class=hint>—</p>"}
+    ${resv ? `<div class="wb-note wb-pending"><b>${esc(resv.title)}：約 ${wan(resv.amount)}／年</b><ul>${resv.notes.map((x) => `<li>${esc(x)}</li>`).join("")}</ul></div>` : ""}
+    ${fp.noNew ? `<p class="warn">${esc(fp.noNew)}（系統規劃限制，不代表法律上禁止投保）</p>` : ""}</div>`;
+  $("mFund").innerHTML = `<div class="fplan">${trustHtml}${fundHtml}${insHtml}</div>`;
+  // 下一步行動建議：只整理上方結果，不產生新數字
+  const highs = m.needs.filter((n) => n.priority === "高").slice(0, 3);
+  $("mNext").innerHTML = `<ul class="plain">${[
+    ...(hs.allows_new_in_plan && sp.newSub > 0 ? [`完成 KYC 與適合度評估後，討論由存款新申購 ${wan(sp.newSub)} 的基金配置（目前為示意標的）`] : []),
+    ...(resv ? [`稅源缺口：請保險公司核保與報價（試算每年預留約 ${wan(resv.amount)}，不是保費）`] : []),
+    ...(!hs.allows_new_in_plan ? ["把既有資金與保單接進信託，確認接班與授權；新申購與新投保不在本規劃內（系統規劃限制，需人工審核）"] : []),
+    ...highs.map((n) => `${n.action}（主責：${n.unit}）`),
+    "以上建議需顧問確認並取得客戶同意後才執行",
+  ].map((x) => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  // 集中的金融商品與分級資料來源
+  const SRC_KEYS = ["fund_nav", "fund_channel", "trust_fee", "ins_online", "kgi", "twlife", "hnfire", "hn_balanced", "hn_009808", "hn_nasdaq", "wm", "wm_strategy"];
+  $("mSrc").innerHTML = `<ul class="plain" style="font-size:.84rem">${SRC_KEYS.filter((k) => MP.SRC[k]).map((k) => `<li>${MP.SRC[k].u ? `<a href="${MP.SRC[k].u}" target="_blank" rel="noopener">${esc(MP.SRC[k].t)}</a>` : esc(MP.SRC[k].t)}</li>`).join("")}
+    <li>客戶分級：台灣金融研訓院 2026《高資產客戶財富管理》p.5</li>
+    <li>基金參考淨值資料日 ${esc(MP.FUND_NAV_AS_OF)}；匯率 ${Object.entries(MP.FX).filter(([k]) => k !== "TWD").map(([k, v]) => `${k}／TWD ${v}`).join("、")}（${esc(MP.FX_AS_OF)}，示範）</li></ul>`;
   // 這位客戶對華南的貢獻
-  const cc = MP.clientContribution(client, r, health);
   $("mContribN").textContent = `首年約 ${wan(cc.new_first)}，其中基金＋保險 ${wan(cc.fund_insurance)}`;
   $("mContrib").innerHTML = `<div class="kpis num"><div><span>首年新增收益</span><b>${wan(cc.new_first)}</b></div><div><span>其中基金＋保險</span><b>${wan(cc.fund_insurance)}</b></div><div><span>每年可續收</span><b>${wan(cc.new_recurring)}</b></div><div><span>既有資產保全（每年）</span><b>${wan(cc.kept)}</b></div></div>
-    <table class="db"><thead><tr><th>項目</th><th>基準</th><th style="text-align:right">估算收益</th><th>類別</th></tr></thead><tbody>${cc.rows.filter((x) => x.fee > 0).map((x) => `<tr><td>${esc(x.product)}</td><td>${x.unit === "張" ? x.base + " 張" : wan(x.base)}</td><td style="text-align:right"><b>${x.fee >= 1e4 ? wan(x.fee) : x.fee.toLocaleString() + " 元"}</b></td><td><small>${esc(x.kind)}</small></td></tr>`).join("")}</tbody></table>
-    <p class="hint">費率為示範假設（管理費 0.3%、基金通路費 0.5%、申購費 1%、壽險首年佣金 5%），實際依華南公告與個案。</p>`;
+    <table class="db"><thead><tr><th>項目</th><th>基準</th><th style="text-align:right">估算收益</th><th>類別</th></tr></thead><tbody>${cc.rows.filter((x) => x.fee > 0).map((x) => `<tr><td>${esc(x.product)}${/壽險/.test(x.product) ? "<br><small>以每年預留資金假設為保費試算，未經核保與報價，僅示範</small>" : ""}</td><td>${x.unit === "張" ? x.base + " 張" : wan(x.base)}</td><td style="text-align:right"><b>${x.fee >= 1e4 ? wan(x.fee) : x.fee.toLocaleString() + " 元"}</b></td><td><small>${esc(x.kind)}</small></td></tr>`).join("")}</tbody></table>
+    <p class="hint">示範估算：管理費與基金通路費沿用方案設計的假設值（預設 0.3%、0.5%），申購費 1%、壽險首年佣金 5% 為商業假設，實際依華南公告與個案。既有資產保全只列示，不計入首年新增收益。</p>`;
   $("mNeeds").innerHTML = m.needs.map((n) => `<div class="need-row"><input type="checkbox" data-k="${n.key}" aria-label="轉介：${esc(n.need)}" ${M.picked.has(n.key) ? "checked" : ""}>
     <div><h4><span class="pri ${n.priority}">${n.priority}</span>${esc(n.need)}</h4><div class="evd">依據：${esc(n.evidence)}</div>
     <div class="prods">${n.products.map((p) => `<span class="prod">${esc(p.name)}<br><small>${esc(p.unit)}</small></span>`).join("")}</div>
@@ -989,7 +1088,7 @@ function fillForm(c, goals, health, note) {
   $("aCash").value = f(a.cash_return); $("aTrust").value = f(a.trust_fee_rate); $("aFund").value = f(a.fund_fee_rate);
   checkAssets(); $("sRes").hidden = true; $("sEmpty").hidden = false; lastPlan = null; fanData = null;
 }
-$("sPreset").addEventListener("change", (e) => { $("sErr").textContent = ""; loadPreset(e.target.value); });
+$("sPreset").addEventListener("change", (e) => { $("sErr").textContent = ""; loadPreset(e.target.value); syncStoreFromPreset(); });
 $("sAdd").addEventListener("click", () => { $("sAssets").insertAdjacentHTML("beforeend", assetRow({ name: "新資產", kind: "deposit", market_value: 0, taxable_value: 0 })); checkAssets(); });
 $("sAssets").addEventListener("click", (e) => { if (e.target.closest(".x button")) { e.target.closest("tr").remove(); checkAssets(); } });
 $("sAssets").addEventListener("input", (e) => {
@@ -1038,6 +1137,7 @@ function runPlan() {
   const r = WB.plan(client, goals, assumptions, health, AS_OF, true);
   lastPlan = { r, client, goals };
   $("sEmpty").hidden = true; $("sRes").hidden = false;
+  $("sHealthCard").innerHTML = WBK.healthStageHtml(health);
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   $("sTrace").innerHTML = "";
   r.trace.forEach((t, i) => setTimeout(() => {
@@ -1069,11 +1169,16 @@ function runPlan() {
     ["稅源缺口", t.gap ? wan(t.gap) : "無"]].map(([k, v]) => `<dt>${k}</dt><dd>${v}</dd>`).join("");
   $("sLint").innerHTML = `<p class="cap" style="margin:8px 0">${esc(t.how)}</p>` + t.lint.map((l) => `<div class="risk">${esc(l.policy)}：風險 <b class="${l.risk}">${l.risk}</b>${l.flags.length ? `<br><small>${esc(l.flags.join("、"))}</small>` : ""}</div>`).join("")
     + t.gifts.map((x) => `<div class="risk">${esc(x.gift)}<br><small>${esc(x.warning)}</small></div>`).join("");
+  // 收益口徑（第三批）：銀行新增收益與既有資產留存分開；留存不計入新增。費率沿用左側表單假設值
   const v = r.revenue;
-  $("sRev").innerHTML = [["新增信託資產", wan(v.trust_aum)], ["其中基金（不用贖回，留在華南）", wan(v.fund_aum_in_trust)],
-    [`信託管理費（${(v.assumptions.trust_fee_rate * 100).toFixed(2)}%／年）`, `${wan(v.trust_fee)}／年`],
-    [`基金收益（${(v.assumptions.fund_fee_rate * 100).toFixed(2)}%／年）`, `${wan(v.fund_fee)}／年`], ["合計", `<b>${wan(v.total_annual)}／年</b>`]]
-    .map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join("");
+  const cc = MP.clientContribution(client, r, health, { trust_fee_rate: v.assumptions.trust_fee_rate, fund_fee_rate: v.assumptions.fund_fee_rate });
+  const feeTxt = (x) => (x >= 1e4 ? wan(x) : `${x.toLocaleString()} 元`);
+  $("sRev").innerHTML = [["新增信託資產（管理基礎，不是營收）", wan(v.trust_aum)],
+    ...cc.rows.filter((x) => x.kind.startsWith("新增") && x.fee > 0).map((x) => [`${esc(x.product)}（${esc(x.kind)}）${/壽險/.test(x.product) ? "<br><small>以每年預留資金假設為保費試算，未經核保與報價</small>" : ""}`, feeTxt(x.fee)]),
+    ["銀行新增收益：首年合計", `<b>${wan(cc.new_first)}</b>`], ["其中每年可續收", `${wan(cc.new_recurring)}／年`],
+    ...cc.rows.filter((x) => x.kind.startsWith("保全")).map((x) => [`${esc(x.product)}（既有資產留存，不計入新增）`, `${feeTxt(x.fee)}／年`])]
+    .map(([k, x]) => `<dt>${k}</dt><dd>${x}</dd>`).join("")
+    + `<dt>口徑</dt><dd><small>示範估算，費率為商業假設；同一筆基金只計一次（留存或新申購擇一）</small></dd>`;
 }
 function drawFan(bands, target) {
   const fig = $("sFig"), svg = fig.querySelector("svg"), W = fig.clientWidth, H = fig.clientHeight;
@@ -1125,38 +1230,69 @@ $("try").addEventListener("click", (e) => {
 });
 
 /* ================= 行員版：AI 助理 ================= */
-let AGENT = false;
+// AGENT：已設定 Bedrock（不代表已驗證連線）。顯示文字以 WBK.bedrockStatusText 為準
+let AGENT = false, bedrockStatus = null, lastAgent = null;
 function say(who, text, tools) {
   const el = document.createElement("div"); el.className = `msg ${who}`;
   el.innerHTML = esc(text) + (tools && tools.length ? `<div class="tools">呼叫工具：${tools.map(esc).join("、")}</div>` : "");
   $("log").appendChild(el); $("log").scrollTop = $("log").scrollHeight; return el;
 }
+function sayHtml(html) {
+  const el = document.createElement("div"); el.className = "msg ai html"; el.innerHTML = html;
+  $("log").appendChild(el); $("log").scrollTop = $("log").scrollHeight; return el;
+}
+function showBedrock() { $("aiMode").textContent = bedrockStatus === null ? "檢查 Bedrock 狀態中…" : WBK.bedrockStatusText(bedrockStatus, lastAgent).text; }
 const need = () => { if (!lastPlan) runPlan(); return lastPlan; };
 const QA = [
   { q: "這個方案的金額是怎麼算出來的？", a: () => need().r.trace.map((t, i) => `${i + 1}. ${t.msg}`).join("\n"), tools: () => [...new Set(need().r.trace.map((t) => t.tool))] },
   { q: "稅源夠不夠？要不要加保險？", a: () => { const t = need().r.tax; return `遺產稅估算 ${wan(t.estate_tax)}，保守情境 ${wan(t.estate_tax_conservative)}；低風險保單可領 ${wan(t.safe_insurance_cash)}，缺口 ${t.gap ? wan(t.gap) : "0"}。\n${t.how}\n\n稅務結論需會計師確認。`; }, tools: () => ["tax_source_plan", "tax_risk_lint"] },
   { q: "客戶失能後，哪些事還能做？", a: () => ["gift", "new_fund_purchase", "buy_insurance", "sell_real_estate"].map((k) => { const x = WB.checkAction(k, true, false); return `${{ gift: "贈與節稅", new_fund_purchase: "申購基金", buy_insurance: "新投保", sell_real_estate: "賣自住房屋" }[k]}：${x.allowed ? "可以" : "不行"}，${x.reason}`; }).join("\n") + "\n信託內基金：可以，依信託契約由受託人運用。", tools: () => ["check_action"] },
 ];
-$("chips").innerHTML = QA.map((x, i) => `<button type="button" data-i="${i}">${esc(x.q)}</button>`).join("");
-$("chips").addEventListener("click", (e) => {
-  const b = e.target.closest("button"); if (!b) return; const x = QA[+b.dataset.i]; say("me", x.q);
+// 範例問題：快速模式由瀏覽器計算引擎回答（標示來源）；詳細模式改為直接顯示後端結構化結果
+const QA_HOUSE = [{ q: "照護資金缺口是多少？（後端計算結果）" }];
+function renderChips() {
+  const c = store.current;
+  $("chips").innerHTML = c && c.mode === "detailed" ? QA_HOUSE.map((x, i) => `<button type="button" data-h="${i}">${esc(x.q)}</button>`).join("")
+    : QA.map((x, i) => `<button type="button" data-i="${i}">${esc(x.q)}</button>`).join("");
+}
+function greetAI(c) {
+  $("log").innerHTML = ""; lastAgent = null; showBedrock(); renderChips();
+  if (!c) return;
+  if (c.mode === "local") say("ai", `目前是「${c.label}」，資料只在這台瀏覽器中，尚未登記為後端客戶；AI 自由提問不可用。可以點下面的問題，答案由瀏覽器計算引擎產生。`);
+  else if (c.mode === "detailed") say("ai", `目前客戶：${c.label}（家戶詳細模式）。AI 回答的金額都必須引用後端計算結果；點下面的按鈕可直接看後端算出的照護資金。`);
+  else say("ai", `目前客戶：${c.label}（快速模式）。點下面的問題（由計算引擎回答），或輸入問題交給 AI（需 Bedrock）。`);
+}
+$("chips").addEventListener("click", async (e) => {
+  const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.h !== undefined) {
+    const c = store.current, ep = store.epoch; if (!c || c.mode !== "detailed") return;
+    say("me", QA_HOUSE[+b.dataset.h].q); b.disabled = true;
+    const res = await WBK.guard(store, ep, api.tool(c, "care_funding_pipeline", {}, { detail: "full" }));
+    b.disabled = false; if (res.stale) return;
+    sayHtml(`<div class="wb-tag">後端計算結果（非 AI 生成）</div>${WBK.careFundingHtml(res)}`); return;
+  }
+  const x = QA[+b.dataset.i]; say("me", x.q);
   if (!need()) { say("ai", "方案設計的資料還有錯誤，請先回「方案設計」修正。"); return; }
-  say("ai", x.a(), x.tools());
+  say("ai", `（瀏覽器計算引擎，快速模式：${$("srcNote").textContent}）\n` + x.a(), x.tools());
 });
 $("ask").addEventListener("submit", async (e) => {
-  e.preventDefault(); const q = $("q").value.trim(); if (!q) return; $("q").value = ""; say("me", q);
-  if (!AGENT) { say("ai", "AI 自由提問需要連上 Amazon Bedrock，目前未開通。可以先點上面的問題，答案由計算引擎產生。"); return; }
-  const p = say("ai", "Agent 正在呼叫工具試算…");
-  try {
-    const r = await (await fetch("/api/agent", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ message: q }) })).json();
-    p.remove(); if (r.error) throw new Error(r.error); say("ai", r.answer, (r.trace || []).map((t) => t.tool));
-  } catch (err) { p.remove(); say("ai", `AI 暫時無法回應（${err.message}）。可以先點上面的問題。`); }
+  e.preventDefault(); const q = $("q").value.trim(); if (!q) return;
+  const c = store.current;
+  if (!c || c.mode === "local") { say("me", q); $("q").value = ""; say("ai", "這份資料只在瀏覽器中，尚未登記為後端客戶，無法交給 AI。請在上方「目前客戶」選擇已登記的客戶。"); return; }
+  const btn = $("ask").querySelector("button"); if (btn.disabled) return;
+  $("q").value = ""; say("me", q); btn.disabled = true;
+  const ep = store.epoch, p = say("ai", "Agent 正在呼叫後端工具試算…");
+  const res = await WBK.guard(store, ep, api.agent(c, q, { timeoutMs: 180000 }));
+  btn.disabled = false; p.remove();
+  if (res.stale) return;  // 已切換客戶：舊客戶的回答不顯示
+  if (res.ok) lastAgent = res;
+  sayHtml(WBK.agentReplyHtml(WBK.agentReplyView(res))); showBedrock();
 });
-(async () => {
-  try { const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500); AGENT = (await (await fetch("/api/agent", { signal: ctl.signal })).json()).online === true; } catch (e) { AGENT = false; }
-  $("aiMode").textContent = AGENT ? "已連上 Amazon Bedrock" : "Bedrock 未開通，使用計算引擎回答";
-})();
-say("ai", "我是 WillBridge 助理。點下面的問題，或先在「方案設計」跑一次規劃。");
+async function refreshBedrock() {
+  bedrockStatus = await api.agentStatus();
+  AGENT = !!(bedrockStatus.ok && bedrockStatus.body.configured);
+  showBedrock();
+}
 
 
 /* ================= 行員版：Agent 建檔與文件 ================= */
@@ -1382,6 +1518,9 @@ function renderQ(qs) {
     else if (q.type === "gift") field = `<div class="qrow"><input id="q_gift_amount" type="number" min="0" step="10" placeholder="金額（萬）" aria-label="贈與金額（萬）" value="${esc(v("gift_amount"))}"><input id="q_gift_date" type="date" aria-label="贈與日期" value="${esc(v("gift_date"))}"><input id="q_gift_to" placeholder="受贈人" aria-label="受贈人" value="${esc(v("gift_to"))}"></div>`;
     else if (q.type === "health") field = `<select id="q_health"><option value="unknown" ${v("health") === "unknown" ? "selected" : ""}>尚未確認</option><option value="early_cognitive" ${v("health") === "early_cognitive" ? "selected" : ""}>已確診認知退化初期</option><option value="healthy" ${v("health") === "healthy" ? "selected" : ""}>健康</option></select>
       <label style="display:flex;gap:8px;align-items:center;font-size:.85rem;margin-top:6px"><input type="checkbox" id="q_consent" ${v("consent") ? "checked" : ""}> 客戶已同意提供健康狀態</label>`;
+    else if (q.type === "policy_flag") field = q.ftype === "bool"
+      ? `<select id="q_${q.key}" data-pf="${q.key}"><option value="" ${v(q.key) === "" ? "selected" : ""}>未知（未確認，不納入試算）</option><option value="1" ${v(q.key) === true || v(q.key) === "1" ? "selected" : ""}>是</option><option value="0" ${v(q.key) === false || v(q.key) === "0" ? "selected" : ""}>否</option></select>`
+      : `<input id="q_${q.key}" data-pf="${q.key}" placeholder="未知（未確認，不納入試算）" value="${esc(v(q.key))}">`;
     else field = `<input id="q_${q.key}" value="${esc(v(q.key))}">`;
     return `<div class="f${q.src ? " pre" : ""}"><label for="q_${q.type === "gift" ? "gift_amount" : q.key}">${esc(q.label)}${q.src ? `<span class="from">已從${esc(q.src)}帶入</span>` : ""}</label>${field}<div class="why">${q.hint ? `${esc(q.hint)}。` : ""}為什麼要問：${esc(q.why)}</div></div>`;
   }).join("");
@@ -1390,10 +1529,13 @@ function readQ() {
   const val = (id) => ($(id) ? $(id).value.trim() : "");
   const n = (id, dflt) => { const x = val(id); return x === "" ? dflt : Number(x); };
   const yn = val("q_spouse");
-  return { re_market: n("q_re_market", null), equity: n("q_equity", 0), debt: n("q_debt", 0), spouse: yn === "" ? null : yn === "1",
+  const out = { re_market: n("q_re_market", null), equity: n("q_equity", 0), debt: n("q_debt", 0), spouse: yn === "" ? null : yn === "1",
     children: n("q_children", null), gift_amount: n("q_gift_amount", 0), gift_date: val("q_gift_date"), gift_to: val("q_gift_to"),
     health: val("q_health") || "unknown", consent: $("q_consent") ? $("q_consent").checked : false,
     guardian: val("q_guardian"), supervisor: val("q_supervisor"), contacts: val("q_contacts") };
+  // 保單未知欄位：空白＝仍未確認（該保單不進入正式試算）
+  document.querySelectorAll("#agQForm [data-pf]").forEach((el) => { out[el.dataset.pf] = el.value.trim(); });
+  return out;
 }
 function ask() {
   const qs = AG.questions(ag.profile, ag.pre);
@@ -1427,6 +1569,12 @@ async function finish() {
   const stageTxt = ag.health === "healthy" ? "第一階段（健康時）：主場景，可做基金與保險的完整配置" : ag.health === "early_cognitive" ? "第二／三階段（健康變化或已失能）：不新投保，以既有資產保全為主" : "階段尚未確認：先完成健康與資產核對";
   s0.subs.push({ t: stageTxt, ok: ag.health === "healthy", w: ag.health === "early_cognitive" });
   s0.state = "done"; drawSteps();
+  if ((ag.client.pending_policies || []).length) {
+    const sp = addStep(`${ag.client.pending_policies.length} 張保單有未確認欄位，未納入正式試算`, "pending_policy_confirmation");
+    ag.client.pending_policies.forEach((p) => sp.subs.push({ t: `${p.name}：${p.unknown_fields.map((f) => (AG.POLICY_FIELDS[f] || { label: f }).label).join("、")}（未知）`, w: true }));
+    sp.subs.push({ t: "按「修改回答並重算」補上確認結果後，這些保單才會納入稅源與資金試算" });
+    sp.state = "wait"; drawSteps();
+  }
   await sleep(300);
   const s4 = addStep("試算信託方案，未達標就加碼重算", "plan_trust");
   const r = WB.plan(ag.client, ag.goals, {}, ag.health, AS_OF, true);
@@ -1441,15 +1589,18 @@ async function finish() {
   const sM = addStep("辨識需求、媒合華南服務與承接單位", "match_products");
   ag.match = MP.match(ag.client, r, ag.health, ag.docs);
   ag.match.needs.forEach((n) => sM.subs.push({ t: `[${n.priority}] ${n.need} → ${n.products.map((p) => p.name).join("、")}（主責：${n.unit}）`, w: n.priority === "高" }));
-  sM.subs.push({ t: `共 ${ag.match.needs.length} 項需求，涉及 ${ag.match.units.length} 個承接單位；到「需求媒合與轉介」頁勾選並建立轉介`, ok: true });
+  sM.subs.push({ t: `共 ${ag.match.needs.length} 項需求，涉及 ${ag.match.units.length} 個承接單位；到「需求分析與金融配置」頁勾選並建立轉介`, ok: true });
   sM.state = "done"; drawSteps();
   await sleep(350);
   // 基金與保險配置（華南產品）
   const sF = addStep("配置華南基金與保險", "allocate_fund_insurance");
   const fp = MP.fundInsurancePlan(ag.client, r, ag.health);
-  fp.funds.forEach((b) => b.amount > 0 && sF.subs.push({ t: `${b.bucket}：${wan(b.amount)} → ${b.product ? b.product.name : ""}` }));
-  if (fp.newSub > 0) sF.subs.push({ t: `其中由存款新申購基金 ${wan(fp.newSub)}`, ok: true });
-  fp.ins.forEach((i) => sF.subs.push({ t: `${i.action}${i.product ? "：" + i.product.name : ""}`, w: i.kind === "保額" }));
+  const spF = MP.subscriptionPlan(fp), hsF = WBK.healthStageView(ag.health);
+  if (fp.fromExisting > 0) sF.subs.push({ t: `既有基金 ${wan(fp.fromExisting)} 直接轉入信託（不申購）` });
+  if (hsF.allows_new_in_plan) spF.buckets.forEach((b) => b.amount > 0 && sF.subs.push({ t: `新申購・${b.bucket}：${wan(b.amount)} → ${b.picks.map((p) => `${p.name}（${p.code}）`).join("、") || "無示意標的"}（示意標的，未做 KYC 與適合度評估）`, ok: true }));
+  else if (fp.newSub > 0) sF.subs.push({ t: "新申購不在本規劃內（系統風險控管規則，不代表法律上禁止；需人工審核）", w: true });
+  fp.ins.forEach((i) => sF.subs.push({ t: `${i.action.replace(/（顧問通路，\d+ 年繳）/, "（年期與保費依核保及報價）")}${i.product ? "：" + i.product.name : ""}`, w: i.kind === "保額" }));
+  if (fp.lifePremium) { const rv = WBK.reserveText(fp.lifePremium, MP.ROI_DEFAULTS.life_years); sF.subs.push({ t: `${rv.title}：約 ${wan(rv.amount)}／年；${rv.notes.join("")}`, w: true }); }
   if (fp.noNew) sF.subs.push({ t: fp.noNew, w: true });
   sF.state = "done"; drawSteps();
   await sleep(350);
@@ -1476,7 +1627,7 @@ async function finish() {
   ag.approvalStep = addStep("等待顧問逐份核准", "await_approval"); ag.approvalStep.state = "wait"; drawSteps(); stat("等待核准", "wait");
   ag.approved = new Set(); ag.cur = 0;
   renderSummary(); renderDocs(); $("agSum").hidden = false; $("agDocsOut").hidden = false;
-  $("sPreset").value = "agent"; fillForm(JSON.parse(JSON.stringify(ag.client)), ag.goals, ag.health, "來自 Agent 建檔（請核對）"); runPlan();
+  $("sPreset").value = "agent"; fillForm(JSON.parse(JSON.stringify(ag.client)), ag.goals, ag.health, "來自 Agent 建檔（請核對）"); syncStoreFromPreset(); runPlan();
   ag.running = false; updateStart();
 }
 function renderSummary() {
@@ -1520,9 +1671,142 @@ $("agSubmit").addEventListener("click", () => {
   $("agDone").innerHTML = `<div class="notice">示範環境：正式上線時，這一步會在信託部建立開辦案件，並附上四份已核准的文件。這裡沒有送出任何資料。</div>`;
 });
 
+/* ================= 第三批：共用客戶列與家戶詳細規劃 ================= */
+const LOCAL_KINDS = { elder: "長輩版填寫的資料", agent: "Agent 建檔的資料", blank: "空白客戶" };
+const PRESET_OF = { "C-0001": "lin", "C-0002": "chen" };
+let backendClients = [];
+const barValueOfPreset = (p) => (p === "lin" ? "C-0001" : p === "chen" ? "C-0002" : `local:${p}`);
+function findClient(id) { return backendClients.find((c) => c.client_id === id); }
+function fillScenarios(c, memberId) {
+  const sc = (c.scenarios || []).filter((s) => s.member === memberId);
+  $("wbScenario").innerHTML = sc.map((s) => `<option value="${esc(s.id)}">${esc(s.label)}</option>`).join("");
+  return sc;
+}
+function selectBar(value) {
+  $("wbClient").value = value;
+  if (value.startsWith("local:")) { const k = value.slice(6); $("wbMemberF").hidden = $("wbScenarioF").hidden = true; store.select({ mode: "local", local_kind: k, label: LOCAL_KINDS[k] }); return; }
+  const c = findClient(value) || { client_id: value, mode: "quick", label: value };
+  if (c.mode !== "detailed") { $("wbMemberF").hidden = $("wbScenarioF").hidden = true; store.select({ client_id: c.client_id, mode: "quick", label: c.label }); return; }
+  const members = (c.members || []).map((m) => ({ ...m, n: (c.scenarios || []).filter((s) => s.member === m.id).length }));
+  $("wbMember").innerHTML = members.map((m) => `<option value="${esc(m.id)}" ${m.n ? "" : "disabled"}>${esc(m.label)}${m.n ? "" : "（沒有照護情境資料）"}</option>`).join("");
+  const m = members.find((x) => x.n);
+  $("wbMemberF").hidden = $("wbScenarioF").hidden = false;
+  if (!m) { $("wbStatus").textContent = "此家戶沒有任何成員的照護情境資料，無法進行詳細規劃。"; return; }
+  $("wbMember").value = m.id;
+  const sc = fillScenarios(c, m.id);
+  store.select({ client_id: c.client_id, mode: "detailed", member_id: m.id, scenario_id: sc[0].id, label: c.label });
+}
+function syncStoreFromPreset() { selectBar(barValueOfPreset($("sPreset").value)); }
+$("wbClient").addEventListener("change", (e) => { selectBar(e.target.value); if (store.current && store.current.mode === "detailed") selectTab("tHouse"); });
+$("wbMember").addEventListener("change", (e) => {
+  const c = findClient($("wbClient").value); if (!c) return;
+  const sc = fillScenarios(c, e.target.value); if (!sc.length) return;
+  store.select({ client_id: c.client_id, mode: "detailed", member_id: e.target.value, scenario_id: sc[0].id, label: c.label });
+});
+$("wbScenario").addEventListener("change", (e) => {
+  const c = findClient($("wbClient").value); if (!c) return;
+  store.select({ client_id: c.client_id, mode: "detailed", member_id: $("wbMember").value, scenario_id: e.target.value, label: c.label });
+});
+async function loadPending(c, ep) {
+  $("wbPending").innerHTML = "讀取客戶資料與待確認事項…";
+  const res = await WBK.guard(store, ep, api.tool(c, "get_client_profile"));
+  if (res.stale) return;
+  if (!res.ok) { $("wbPending").innerHTML = WBK.errorHtml(res); return; }
+  const d = res.body.data, disc = d.known_discrepancies;
+  const items = [...(res.body.pending_confirmation || [])];
+  let html = WBK.pendingHtml(items);
+  if (disc && disc.items && disc.items.length) html += `<details class="wb-details"><summary>${esc(d.label)} 的 ${disc.items.length} 項資料差異（${esc(disc.primary_source)} 與 ${esc(disc.compared_with)}，待組員確認）</summary><table class="db"><thead><tr><th>欄位</th><th>主要資料（計算採用）</th><th>前端舊值</th></tr></thead><tbody>${disc.items.map((i) => `<tr><td>${esc(i.field)}</td><td>${esc(JSON.stringify(i.primary_value))}</td><td>${esc(JSON.stringify(i.frontend_value))}</td></tr>`).join("")}</tbody></table></details>`;
+  if (d.mode === "quick") html += `<p class="cap">信託監察人：${d.wishes && Object.prototype.hasOwnProperty.call(d.wishes, "trust_supervisor") ? esc(d.wishes.trust_supervisor || "已確認尚無人選") : "未知（資料未提供，待確認）"}｜健康狀態：${d.health_status === "unknown" ? "未知（客戶資料未載明）" : esc(d.health_status)}</p>`;
+  $("wbPending").innerHTML = html;
+}
+function houseCtx() { const c = store.current; return c && c.mode === "detailed" ? c : null; }
+function renderHouseIntro() {
+  const c = houseCtx(), on = !!c;
+  ["hCare", "hPs", "hIssues"].forEach((id) => ($(id).disabled = !on));
+  if (!on) { $("hIntro").innerHTML = `<p class="empty" style="padding:16px">家戶詳細規劃只適用於已登記的家戶案例（目前為張氏夫婦，講義教學案例）。請在上方「目前客戶」選擇張氏夫婦。林董、陳董請使用「方案設計」（快速模式）。</p>`; return; }
+  const cl = findClient(c.client_id) || {}, m = (cl.members || []).find((x) => x.id === c.member_id) || {}, s = (cl.scenarios || []).find((x) => x.id === c.scenario_id) || {};
+  $("hIntro").innerHTML = `<h3>${esc(c.label)}<small>家戶詳細模式</small></h3><dl class="kv"><dt>規劃成員</dt><dd>${esc(m.label || c.member_id)}</dd><dt>照護情境</dt><dd>${esc(s.label || c.scenario_id)}</dd></dl>
+    <p class="cap">流程：客戶資料 → 照護費用 → 長照核定給付 → 保險保障缺口 → 照護資金結果（CareFundingResult）→ 金融商品組合。所有金額由後端計算，前端只顯示；照護情境為模擬假設，不是醫療判斷。</p>`;
+}
+function issuesHtml(res) {
+  if (!res.ok) return WBK.errorHtml(res);
+  const xs = res.body.data.issues;
+  return `<div class="wb-block"><h4>資料缺漏與待確認（${xs.length} 項）</h4><table class="db"><thead><tr><th>項目</th><th>嚴重度</th><th>說明</th><th>處理方式</th></tr></thead><tbody>${xs.map((i) => `<tr><td>${esc(i.code)}</td><td>${esc(i.severity)}</td><td>${esc(i.detail)}</td><td>${esc(i.action)}</td></tr>`).join("")}</tbody></table></div>`;
+}
+async function runHouse(kind) {
+  const c = houseCtx(); if (!c) return;
+  const btn = $({ care: "hCare", ps: "hPs", issues: "hIssues" }[kind]), out = kind === "care" ? $("hCareOut") : $("hPsOut");
+  if (btn.dataset.busy) return;  // 避免重複點擊
+  const demo = $("hPsMode").value === "demo", old = btn.textContent;
+  btn.dataset.busy = "1"; btn.disabled = true; btn.textContent = "計算中…請稍候"; out.classList.add("wb-busy");
+  const ep = store.epoch, t0 = Date.now();
+  let res;
+  try {
+    if (kind === "care") res = await WBK.guard(store, ep, api.tool(c, "care_funding_pipeline", {}, { detail: "full" }));
+    else if (kind === "ps") res = await WBK.guard(store, ep, api.tool(c, "product_sets_plan", { directions: demo ? ["A", "C"] : ["A", "B", "C", "D", "E"] }, { timeoutMs: 240000 }));
+    else res = await WBK.guard(store, ep, api.tool(c, "product_sets_data_issues", {}));
+  } finally { delete btn.dataset.busy; btn.textContent = old; btn.disabled = !houseCtx(); out.classList.remove("wb-busy"); }
+  if (res.stale) return;  // 已切換客戶，不顯示舊結果
+  const secs = ((Date.now() - t0) / 1000).toFixed(1);
+  out.innerHTML = (kind === "care" ? WBK.careFundingHtml(res) : kind === "ps" ? WBK.productSetsHtml(res) : issuesHtml(res))
+    + (kind === "ps" && demo && res.ok ? `<p class="hint">快速展示：只比較 A、C 兩個方向；模擬次數、報酬、費率與照護成長率假設都與正式模式相同。</p>` : "")
+    + `<p class="cap">本次等候 ${secs} 秒（瀏覽器端）${res.cached ? "；同一客戶已算過，直接使用先前的後端結果" : ""}</p>`;
+  // 流程導覽的錨點（第四批）：保障缺口、方案比較、銀行商業價值、顧問審核
+  const tag = (sel, id) => { const old = document.getElementById(id); if (old) old.removeAttribute("id"); const el = out.querySelector(sel); if (el) el.id = id; };
+  if (kind === "care") tag(".wb-status", "hGapStatus");
+  if (kind === "ps") { tag(".wb-set", "hPsSets"); tag(".wb-rev", "hPsRevenue"); }
+  const rv = [...document.querySelectorAll("#tHouse .wb-review")].pop(), oldRv = document.getElementById("hReview");
+  if (oldRv) oldRv.removeAttribute("id");
+  if (rv) rv.id = "hReview";
+}
+/* 第四批：七步驟流程導覽（依目前模式跳到既有分頁與區塊，不重複顯示內容） */
+function renderFlow(mode) {
+  const steps = WBK.flowSteps(mode);
+  $("wbFlow").innerHTML = steps.map((s) => `<button type="button" data-n="${s.n}" title="${esc(s.note || "")}"><b>${s.n}</b>${esc(s.title)}</button>`).join("");
+  $("wbFlow").onclick = (e) => {
+    const b = e.target.closest("button"); if (!b) return;
+    const s = steps.find((x) => x.n === +b.dataset.n);
+    selectTab(s.tab);
+    requestAnimationFrame(() => {
+      const el = s.targets.map((id) => document.getElementById(id)).find((x) => x && x.offsetParent !== null);
+      if (!el) return;
+      el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" });
+      el.classList.add("wb-flash"); setTimeout(() => el.classList.remove("wb-flash"), 1200);
+    });
+  };
+}
+$("hCare").addEventListener("click", () => runHouse("care"));
+$("hPs").addEventListener("click", () => runHouse("ps"));
+$("hIssues").addEventListener("click", () => runHouse("issues"));
+store.subscribe((c, ep) => {
+  // 切換客戶：清除舊客戶的 AI 回答、計算結果與推薦
+  $("hCareOut").innerHTML = ""; $("hPsOut").innerHTML = ""; $("wbPending").innerHTML = ""; $("wbStatus").textContent = "";
+  $("wbMode").textContent = c.mode === "detailed" ? "家戶詳細模式" : c.mode === "quick" ? "快速模式" : "瀏覽器內資料（未登記於後端）";
+  document.querySelectorAll("[data-quick-note]").forEach((el) => (el.hidden = c.mode !== "detailed"));
+  if (c.mode !== "detailed") {
+    const want = c.mode === "quick" ? PRESET_OF[c.client_id] : c.local_kind;
+    if (want && $("sPreset").value !== want) { $("sPreset").value = want; loadPreset(want); if ($("sPreset").value !== want) { syncStoreFromPreset(); return; } }
+  }
+  renderHouseIntro(); greetAI(c); renderFlow(c.mode);
+  if (c.mode !== "local") loadPending(c, ep);
+});
+async function initWorkbench() {
+  const idx = await api.toolIndex();
+  backendClients = idx.ok ? idx.body.clients : [];
+  const opts = backendClients.length
+    ? backendClients.map((c) => `<option value="${esc(c.client_id)}">${esc(c.label)}｜${c.mode === "detailed" ? "家戶詳細模式" : "快速模式"}</option>`).join("")
+    : `<option value="C-0001">林先生（虛構）｜快速模式</option><option value="C-0002">陳先生（虛構）｜快速模式</option>`;
+  $("wbClient").innerHTML = opts + Object.entries(LOCAL_KINDS).map(([k, v]) => `<option value="local:${k}">${esc(v)}｜只在瀏覽器</option>`).join("");
+  syncStoreFromPreset();
+  if (!idx.ok) $("wbStatus").textContent = `後端未連線（${idx.error.message}）：只能使用瀏覽器內的快速模式試算；AI 助理、家戶詳細規劃與客戶待確認清單都不可用。`;
+  refreshBedrock();
+}
+
 /* ---------- 啟動 ---------- */
 renderList(); renderSlot();
 loadPreset("lin"); renderStep();
+renderFlow("quick");
+initWorkbench();
 const h0 = location.hash.slice(1);
 go(VIEWS.includes(h0) ? h0 : "home");
 }

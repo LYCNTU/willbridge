@@ -1,4 +1,12 @@
-"""Vercel Python 函式：POST /api/tool  {"name": "...", "args": {...}} → 引擎計算結果。"""
+"""Vercel Python 函式：/api/tool（第二批）。
+
+GET  /api/tool → 工具清單、各模式的 Agent 工具、示範客戶清單、安全模式
+POST /api/tool  {"client_id": "...", "member_id": "...", "scenario_id": "...", "name": "...", "args": {...}, "detail": "summary|full"}
+  - client_id 必填；家戶詳細模式另需 member_id 與 scenario_id；缺少或未知時回 400，不會預設任何客戶。
+  - args 不可含客戶識別、保單、照護階段或計算結果（回 400 forbidden_argument）。
+  - 驗證與調度在 willbridge/api_service.py 與 willbridge/toolkit.py；與 /api/agent 共用同一套工具。
+注意：scripts/dev_server.py 會把這裡的方法套用在自己的 handler 上執行，所以方法內只使用 self._send 與標準屬性。
+"""
 import json
 import sys
 from http.server import BaseHTTPRequestHandler
@@ -6,9 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from willbridge.agent import dispatch, TOOL_SPECS  # noqa: E402
-
-ALLOWED = {t["toolSpec"]["name"] for t in TOOL_SPECS}
+from willbridge import api_service as svc  # noqa: E402
 
 
 class handler(BaseHTTPRequestHandler):
@@ -17,19 +23,24 @@ class handler(BaseHTTPRequestHandler):
         self.send_response(code)
         self.send_header("Content-Type", "application/json; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
+        self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(data)
 
     def do_GET(self):
-        self._send(200, {"ok": True, "tools": sorted(ALLOWED)})
+        if not svc.check_token(self.headers):
+            return self._send(401, svc.error_body("unauthorized", "缺少或錯誤的存取權杖"))
+        self._send(200, svc.tool_index())
 
     def do_POST(self):
+        if not svc.check_token(self.headers):
+            return self._send(401, svc.error_body("unauthorized", "缺少或錯誤的存取權杖"))
         try:
-            length = int(self.headers.get("Content-Length", 0))
-            req = json.loads(self.rfile.read(length) or b"{}")
-            name = req.get("name")
-            if name not in ALLOWED:
-                return self._send(400, {"error": f"未知的工具：{name}"})
-            self._send(200, dispatch(name, req.get("args") or {}))
-        except Exception as e:  # 回傳錯誤訊息，方便前端改用離線資料
-            self._send(500, {"error": str(e)})
+            req = svc.parse_body(self.headers, self.rfile)
+        except svc.ApiError as e:
+            return self._send(e.status, svc.error_body(e.code, e.message))
+        try:
+            status, body = svc.handle_tool_request(req)
+        except Exception:  # noqa: BLE001 - never leak internals
+            status, body = 500, svc.error_body("internal_error", "伺服器內部錯誤")
+        self._send(status, body)

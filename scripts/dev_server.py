@@ -18,7 +18,7 @@ def load_handler(name: str):
     return mod.handler
 
 
-APIS = {"/api/tool": load_handler("tool"), "/api/agent": load_handler("agent")}
+APIS = {"/api/tool": load_handler("tool"), "/api/agent": load_handler("agent"), "/api/extract": load_handler("extract")}
 
 
 class Dev(SimpleHTTPRequestHandler):

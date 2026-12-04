@@ -144,16 +144,21 @@ class handler(BaseHTTPRequestHandler):
             self._send(500, {"error": msg})
 
 
+POLICY_OPTIONAL = ("premium_paid", "single_premium", "issue_date", "insured_age_at_issue", "beneficiaries")
+
+
 def normalize(out: dict, name: str, model: str, media: bool) -> dict:
     for it in out.get("items", []):
         it["taxable_value"] = it["market_value"]
     for i, p in enumerate(out.get("policies", [])):
-        p.setdefault("premium_paid", 0)
-        p.setdefault("single_premium", False)
-        p.setdefault("issue_date", "")
-        p.setdefault("insured_age_at_issue", 0)
-        p.setdefault("beneficiaries", [])
-        p.update({"id": f"P{i + 1}", "ill_at_issue": False, "financed_by_loan": False})
+        # 第三批：文件未提供的欄位一律為 null（未知），不填 0、False 或空字串；前端建檔時須由顧問逐項確認，
+        # 未確認的保單不進入正式計算（public/agent.js buildClient）。投保時健康狀況與是否舉債投保文件通常不會載明。
+        unknown = [k for k in POLICY_OPTIONAL if p.get(k) is None or p.get(k) == "" or p.get(k) == []]
+        for k in unknown:
+            p[k] = None
+        p.update({"id": f"P{i + 1}", "ill_at_issue": None, "financed_by_loan": None})
+        p["unknown_fields"] = unknown + ["ill_at_issue", "financed_by_loan"]
+        p["unknown_note"] = "unknown_fields 中的欄位文件未提供（未知），需顧問確認後才能納入稅務與資金試算"
     f = out.setdefault("fields", {})
     if "signed_date" in f:  # 信託契約的簽約日；JS 端沿用 parseDoc 的欄位名 signed
         date = f.pop("signed_date")
