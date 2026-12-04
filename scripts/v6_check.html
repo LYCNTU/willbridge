@@ -230,6 +230,12 @@ try {
     "AI 讀到的數值原文不符就不用；歷年欄位不會覆蓋本次（收縮壓仍 136）；規則式數值優先");
   check("S12", sm.icope.mobility === "normal" && sm.warnings.some((w) => /ICOPE 行動/.test(w)) && ss.conflicts >= 1 && sm.familyHistory.includes("stroke") && !sm.diagnoses.some((d) => d.code === "stroke"),
     `規則與 AI 判讀不同時保留規則、標示待確認（衝突 ${ss.conflicts} 項）；家族史不轉為本人病史`);
+  const nx2 = H.parseHealthText(NX.replace("尿蛋白 Urine protein 1+ — 陰性
+", ""), "NX2");
+  const sm2 = H.applySemantic(nx2, { measurements: [{ fieldId: "egfr", fieldName: "eGFR", resultText: "52", value: 52, unit: "", isCurrentExam: true, originalText: "mL/min/1.73 m² · 降低", page: 1 },
+    { fieldId: "urineProtein", fieldName: "尿蛋白", resultText: "Trace(微量)", value: null, unit: "", isCurrentExam: true, originalText: "尿蛋白 Urine protein Trace — 陰性 微量", page: 2 }] }, NX.replace("尿蛋白 Urine protein 1+ — 陰性", "尿蛋白 Urine protein Trace — 陰性 微量"));
+  check("S13", !rec(nx2, "urineProtein") && rec(sm2, "urineProtein") && rec(sm2, "urineProtein").value === 0.5 && rec(sm2, "urineProtein").extractionMethod === "bedrock_text" && sm2.aiSemantic.rejected.length === 0 && sm2.aiSemantic.confirmedRule === 1,
+    "AI 補上規則沒讀到的尿蛋白 Trace（0.5 級，標示 AI）；與規則一致的數值算一致、不算被拒絕");
 } catch (e) { line("ERROR " + (e.stack || e), "bad"); results.push({ id: "ERR", ok: false }); }
 line(`== ${results.filter((r) => r.ok).length}/${results.length} passed`, results.every((r) => r.ok) ? "ok" : "bad");
 window.__results = results;

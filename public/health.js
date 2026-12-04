@@ -1288,9 +1288,11 @@
       const items = pairs && pairs.length ? pairs : key === "bp" ? [] : [[key, key === "urineProtein" ? proteinGrade(text) : (m.value != null ? +m.value : NUM(text)), key === "urineProtein" ? "級" : m.unit || ""]];
       for (const [k, raw, unit] of items) {
         if (raw == null || !isFinite(+raw)) continue;
-        if (!GNORM(m.originalText).includes(GNORM(String(k === "urineProtein" ? text : raw)))) { stat.rejected.push(`數值「${FIELDS[k].label} ${raw}」原文不符`); continue; }
         const n = k === "urineProtein" ? { value: +raw, unit: "級", status: "parsed" } : normalize(k, raw, unit);
         const prev = out.records.find((r) => r.key === k && r.date === d);
+        if (prev && prev.value != null && Math.abs(prev.value - n.value) < 1e-6) { stat.confirmedRule++; continue; } // 與規則式（已在原文）一致
+        const token = k === "urineProtein" ? (text.match(/trace|微量|陰性|negative|±|[1-4]\s*\+|\+{1,4}|陽性|positive/i) || [text])[0] : String(raw);
+        if (!GNORM(m.originalText).includes(GNORM(token))) { stat.rejected.push(`數值「${FIELDS[k].label} ${raw}」原文片段沒有這個值`); continue; }
         if (prev) { if (prev.value != null && Math.abs(prev.value - n.value) > 1e-6 && n.status !== "unit_unconfirmed") { out.warnings.push(`${FIELDS[k].label}（${d}）：文件解析 ${prev.originalValue} 與 AI 讀取 ${raw} 不同，請確認`); stat.conflicts++; } else stat.confirmedRule++; continue; }
         out.records.push(v6rec({ key: k, value: n.value, unit: n.unit, raw: `${text}${unit && k !== "urineProtein" ? " " + unit : ""}`, date: d, source: src, excerpt: String(m.originalText).slice(0, 80), status: n.status },
           { originalValue: text, originalUnit: unit || null, sourceDocument: src, sourcePage: m.page || null, originalText: String(m.originalText).slice(0, 80), ...AI }));
