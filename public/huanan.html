@@ -1547,7 +1547,7 @@ RENDER.report = () => {
   const vs = S.validations, v0 = vs[0], vN = vs[vs.length - 1];
   const docs = st.input.docs || [];
   $("p-report").innerHTML = `
-  <div class="noprint" style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px"><a class="btn ghost sm" href="#discussCard">與 AI 討論並調整方案 ↓</a><button class="btn sm" onclick="window.print()">列印／另存 PDF</button></div>
+  <div class="noprint" style="display:flex;gap:10px;justify-content:flex-end;margin-bottom:10px"><button type="button" class="btn ghost sm" onclick="document.getElementById('discussCard').scrollIntoView({behavior:'smooth',block:'start'})">與 AI 討論並調整方案 ↓</button><button class="btn sm" onclick="window.print()">列印／另存 PDF</button></div>
   <div class="cover"><div style="font-size:13px;opacity:.9">華南銀行・樂養老 AI 健康與財富規劃（概念示範）</div><h1>個人化健康與財富規劃報告</h1>
     <div style="font-size:14px;margin-top:6px">${escH(c.name)}・${c.age} 歲・產出日期 ${today}・${escH(MODE_LABEL[st.mode])}・規劃狀態：${vN.passed ? "方案通過驗證" : "未完全達標，待客戶決定"}</div>
     <div style="font-size:12px;margin-top:4px;opacity:.85">Run ${escH(st.runId)}・模型 ${escH(st.model || "—")}・Prompt ${escH(st.promptVersion || "—")}・商品資料 ${escH(C.asOf)}</div></div>
