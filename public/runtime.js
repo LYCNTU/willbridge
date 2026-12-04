@@ -24,7 +24,7 @@
 
   /* ---------------- Run State ---------------- */
   function hashInput(input) {
-    const s = JSON.stringify({ c: input.client, d: (input.docs || []).map((d) => [d.name, d.kind, (d.content || "").length, (d.content || "").slice(0, 200), d.parsed ? (d.parsed.records || []).map((r) => [r.key, r.value, r.date]) : 0]), m: input.manual, i: input.icope, x: input.diagnoses, o: input.costOpts, e: input.econ, p: input.plan });
+    const s = JSON.stringify({ c: input.client, d: (input.docs || []).map((d) => [d.name, d.kind, (d.content || "").length, (d.content || "").slice(0, 200), d.parsed ? (d.parsed.records || []).map((r) => [r.key, r.value, r.date]) : 0]), m: input.manual, i: input.icope, x: input.diagnoses, o: input.costOpts, e: input.econ, p: input.plan, l: input.lifestyle, f: input.familyHistory, mt: input.metabolic });
     let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(16);
   }
   function createRun(input, catalog, opts = {}) {
@@ -89,7 +89,7 @@
       need(!docsOf(st, ["image", "scan"]).length || c.parsedImages, "有照片／掃描文件尚未讀取：先呼叫 parseHealthImage");
       const parsed = [...((c.parsedReport || {}).documents || []), ...((c.parsedBank || {}).documents || []), ...((c.parsedImages || {}).documents || [])].filter((d) => !d.error);
       const cl = client(st);
-      c.profile = H.buildHealthProfile({ person: { age: cl.age, sex: cl.sex }, parsed, manual: inp.manual, icope: inp.icope, diagnoses: inp.diagnoses, lifestyle: inp.lifestyle, familyHistory: inp.familyHistory });
+      c.profile = H.buildHealthProfile({ person: { age: cl.age, sex: cl.sex }, parsed, manual: inp.manual, icope: inp.icope, diagnoses: inp.diagnoses, lifestyle: inp.lifestyle, familyHistory: inp.familyHistory, metabolic: inp.metabolic });
       const p = c.profile, F = H.FIELDS;
       const known = Object.entries(p.fields).filter(([, v]) => v).map(([k, v]) => `${F[k] ? F[k].label : k}=${v.value}${v.unit ? " " + v.unit : ""}（${v.source}${v.date ? "，" + v.date : ""}${v.trend ? `；趨勢 ${v.trend.from}→${v.trend.to}` : ""}${v.status === "conflict" ? "；有衝突" : ""}）`);
       return { model: { age: p.person.age, sex: p.person.sex, knownFields: known, medicalHistory: p.medicalHistory.map((d) => `${d.label || d.code}${d.durationYears ? " " + d.durationYears + " 年" : ""}（${d.source || "文件"}${d.sourcePage ? " p" + d.sourcePage : ""}）`), icope: p.icope,
@@ -98,7 +98,9 @@
         functional: [...(p.functionalNotes || []).map((x) => `${x.domain}：${x.text}`), ...(p.falls ? [`跌倒：${p.falls.text}`] : [])],
         imaging: (p.findings || []).map((f) => `${f.exam}：${f.abnormal ? f.abnormalText : "未見明顯異常"}`), doctorAdvice: (p.doctorAdvice || []).slice(0, 5).map((a) => `${a.timeframe || ""} ${a.text || a}`.trim()),
         dataNotes: "家族史不是本人病史；ICOPE 認知『有疑慮』是篩檢警訊，不是失智症診斷；所有文件擷取資料尚待客戶確認",
-        confirmations: p.confirmations, sources: p.sources.map((s) => `${s.name}：${s.records} 筆${s.error ? "（" + s.error + "）" : ""}`) },
+        confirmations: p.confirmations, sources: p.sources.map((s) => `${s.name}：${s.records} 筆${s.error ? "（" + s.error + "）" : ""}`),
+        metabolicSyndrome: p.metabolic ? { result: p.metabolic.conclusion.text, fasting: p.metabolic.fasting, components: p.metabolic.components.map((x) => `${x.label}：${{ met: "符合", not_met: "不符合", insufficient: "資料不足" }[x.status]}（${x.reason}）`),
+          source: "國健署代謝症候群判定標準（開發時已讀取官方頁面核對門檻）", treatmentNote: p.metabolic.treatment.note, note: p.metabolic.disclaimer } : undefined },
         summary: `已知 ${p.knownFieldCount} 項數值、${p.medicalHistory.length} 項病史；待確認 ${p.confirmations.length} 項` };
     },
     assessHealthRisks(st) {
@@ -143,6 +145,7 @@
       const lf = a.livingFactor == null ? 1 : +a.livingFactor; need(lf > 0.3 && lf <= 1.5, "livingFactor 必須介於 0.3–1.5"); if (lf !== 1) extras.livingFactor = lf;
       if (!c.currentAlloc) c.currentAlloc = H.currentAllocation(cl);
       c.cashflows = {}; c.mc = {}; c.liquidity = {};
+      c.stress = null; c.real = null; c.withdrawal = null; c.estate = null; // 依賴現金流的下游結果一併失效：不得沿用舊配置算出的壓力測試、實質購買力、提領計畫與遺產結果
       for (const id of scIds(c)) c.cashflows[id] = H.calculateLifetimeCashflow(cl, c.costs[id], alloc, extras, { econ: econ(st) });
       Object.assign(c, { activeAlloc: alloc, activeAllocKind: kind, extras, cfStamp: c.cfStamp + 1, planning: planningOf(c) });
       const rows = scIds(c).map((id) => { const f = c.cashflows[id]; return { scenarioId: id, totalNeedPV: f.totalNeedPV, fundingGapPV: f.fundingGapPV, depletedAge: f.depletedAge, endLiquid: f.endLiquid, minAssets: f.minAssets, liquidityRequirement: f.liquidityRequirement, horizonAge: f.horizonAge }; });
@@ -585,13 +588,15 @@
     for (const id of ids) {
       const sc = c.scenarioSet.scenarios.find((s) => s.scenarioId === id);
       const k = H.estimateHealthcareCosts(careAdj(st, sc), cl, { ...(st.input.costOpts || {}), level: levelKey(level), horizonAge: econ(st).horizonAge || undefined });
-      if (c.costs[id] && c.costLevel[id] !== level) { c.cashflows = {}; c.mc = {}; c.liquidity = {}; }
+      if (c.costs[id] && c.costLevel[id] !== level) { c.cashflows = {}; c.mc = {}; c.liquidity = {}; c.stress = null; c.real = null; c.withdrawal = null; c.estate = null; }
       c.costs[id] = k; c.costLevel[id] = level;
       out.push(kind === "medical"
         ? { scenarioId: id, recurringMedicalMonthly: k.recurringMedicalCost, oneTimeMedical: k.oneTimeMedicalCost, rehabilitation: k.rehabilitationCost, totalHealthCostToday: k.totalHealthCostToday, costLevel: level }
-        : { scenarioId: id, careYears: k.careYears, careStartAge: k.careStartAge, longTermCareMonthly: k.longTermCareCost, familyCareMonthly: k.familyCareCost, ltcBenefitIfApprovedTotal: k.ltcBenefitIfApprovedTotal, careMode: sc.longTermCareMode, costLevel: level });
+        : { scenarioId: id, careYears: k.careYears, careStartAge: k.careStartAge, longTermCareMonthly: k.longTermCareCost, familyCareMonthly: k.familyCareCost, ltcBenefitIfApprovedTotal: k.ltcBenefitIfApprovedTotal, ltcBenefitBasis: k.ltcBenefitBasis, careMode: sc.longTermCareMode, costLevel: level });
     }
-    return { model: { costs: out, notes: ["今日幣值（元）；現金流試算時才套醫療通膨", "示範假設，可在輸入頁調整；長照 2.0 給付需核定，主試算不扣除"] },
+    const ovr = (st.input.costOpts && st.input.costOpts.costOverrides) || {};
+    return { model: { costs: out, careRateSource: Object.fromEntries(Object.keys(ovr).map((k) => [k, "Python 照護費用資料庫（care_costs，今日幣值）"])),
+      notes: ["今日幣值（元）；現金流試算時才依各自成長率分類套用通膨（只套一次）", "只有 careRateSource 列出的費用項目來自 Python 資料庫，其餘為示範假設；長照 2.0 給付需核定，主試算不扣除，ltcBenefitIfApprovedTotal 只是假設性估算"] },
       summary: out.map((o) => kind === "medical" ? `${o.scenarioId} 健康支出 ${wan(o.totalHealthCostToday).toLocaleString()} 萬` : `${o.scenarioId} ${o.careYears ? `照護 ${o.careYears} 年、每月 ${((o.longTermCareMonthly + o.familyCareMonthly) / 1e4).toFixed(1)} 萬` : "無照護期"}`).join("；") + (level !== "base" ? `（${level}）` : "") };
   }
   function searchOut(st, r, extra) {
@@ -630,6 +635,14 @@
     const fundOutside = sel.filter((s) => s.category === "fund" && !(s.heldInTrust && trustIds.has(s.heldInTrust))).reduce((t, s) => t + (s.amount || 0), 0);
     const trustLiquid = sel.filter((s) => s.category === "trust" && s.purpose !== "insurance_proceeds").reduce((t, s) => t + (s.amount || 0), 0);
     add("withinAssets", "商品與信託本金合計不超過可用金融資產", fundOutside + trustLiquid <= L * 1.001, `基金（信託外）${wan(fundOutside)} 萬＋信託本金 ${wan(trustLiquid)} 萬 vs 金融資產 ${wan(L)} 萬`);
+    // 信託本金與流動性準備不得重複占用同一筆現金：照護支付／預先安排信託的本金取自現金與收益桶，現金桶同時要滿足流動性需求。
+    // 歸屬假設：信託本金先由收益型資產支應，超過收益桶的部分才動用現金桶（對現金最有利的歸屬；這樣仍不足就一定重疊）。
+    const trustCare = sel.filter((s) => s.category === "trust" && s.purpose !== "insurance_proceeds").reduce((t, s) => t + (s.amount || 0), 0);
+    if (trustCare > 0) {
+      const fromCash = Math.max(0, trustCare - al.amounts.income), need2 = c.liquidity[sid].requirement;
+      add("trustLiquidityOverlap", "信託本金與流動性準備沒有重複占用現金（信託本金先由收益桶支應，超過部分才動用現金桶）", al.amounts.cash - fromCash >= need2 - 1,
+        `信託本金 ${wan(trustCare)} 萬；收益桶 ${wan(al.amounts.income)} 萬；信託動用現金桶 ${wan(fromCash)} 萬；現金桶 ${wan(al.amounts.cash)} 萬扣除後剩 ${wan(al.amounts.cash - fromCash)} 萬，流動性需求 ${wan(need2)} 萬`);
+    }
     // 重複計算
     const dupe = [], seen = new Set();
     for (const s of sel) { const k = s.productId + "|" + s.purpose; if (seen.has(k)) dupe.push(k); seen.add(k); }
@@ -651,7 +664,7 @@
     c.validations.push(v);
     const hints = { sustain: "可重新配置（optimizeAssetAllocation→calculateCashflow optimized）、評估安養房貸，或用 solveSpendingAdjustment 算取捨", legacy: "同上；或與客戶討論傳承目標", liquidity: "提高現金桶（optimizeAssetAllocation）", suitability: "降低成長型比重",
       planningScenario: `改用最吃緊情境 ${c.planning} 驗證`, allocationApplied: "呼叫 calculateCashflow(allocation=optimized)", trust: "planTrust 後用 searchTrustProducts(care_payment) 並 selectProducts", productEligibility: "移除或替換不符商品", bucketLimit: "降低該桶商品金額（selectProducts mode=replace）",
-      withinAssets: "降低金額，或用 heldInTrust 標示信託內投資", noDoubleCounting: "修正重複項目或 heldInTrust 標示", currencyConcentration: "改選新臺幣計價商品或降低外幣金額" };
+      withinAssets: "降低金額，或用 heldInTrust 標示信託內投資", trustLiquidityOverlap: "降低信託本金（selectProducts amount），或 optimizeAssetAllocation 提高現金桶；不可讓同一筆現金同時當信託本金與緊急金", noDoubleCounting: "修正重複項目或 heldInTrust 標示", currencyConcentration: "改選新臺幣計價商品或降低外幣金額" };
     return { model: { scenarioId: sid, iteration: v.iteration, passed, checks: checks.map((x) => ({ id: x.id, label: x.label, ok: x.ok, value: x.value })), failed, howToFix: failed.map((f) => `${f}：${hints[f] || ""}`), autoComputed: auto.length ? auto : undefined },
       summary: passed ? `第 ${v.iteration} 次驗證：全部通過` : `第 ${v.iteration} 次驗證：未通過 ${failed.join("、")}` };
   }
@@ -701,7 +714,7 @@
   /* ---------------- AI Orchestrator（Bedrock） ---------------- */
   function kickoff(st) {
     const cl = st.input.client, f = cl.finance, fam = cl.family || {}, g = cl.goals || {}, docs = st.input.docs || [];
-    const pol = (f.policies || []).map((p) => `${p.name}（${p.type}${p.sum_assured ? "，保額 " + p.sum_assured + " 元" : ""}${p.lump_sum ? "，給付 " + p.lump_sum + " 元" : ""}${p.monthly_benefit ? "，每月 " + p.monthly_benefit + " 元" : ""}，${p.confirmed ? "已確認" : "未確認"}）`).join("、") || "無";
+    const pol = (f.policies || []).map((p) => `${p.name}（${p.type}${p.sum_assured ? "，保額 " + p.sum_assured + " 元" : ""}${p.lump_sum ? "，給付 " + p.lump_sum + " 元" : ""}${p.monthly_benefit ? "，每月 " + p.monthly_benefit + " 元" : ""}，${H.CLAIM_LABEL[H.claimState(p)]}${p.type === "medical" ? "，涵蓋" + H.medCovers(p).map((c) => ({ acute_event: "重大疾病住院／手術", assistive: "輔具" })[c] || c).join("、") : ""}；${H.claimCounts(p) ? "會抵扣" : "不抵扣現金流"}）`).join("、") || "無";
     const manual = (st.input.manual || []).filter((m) => m.value !== "" && m.value != null);
     return [
       `任務 ${st.runId}：請為這位客戶完成健康驅動的財富規劃。以下皆為虛構示範資料（已去識別化，不含姓名與身分證字號）。`,
@@ -712,6 +725,9 @@
       `目標：KYC 風險屬性 ${g.riskTolerance || "未知"}（1 保守–5 積極）、期望保留金融資產 ${g.legacyTarget || 0} 元、資產撐到規劃年限的機率目標 ${Math.round((g.successTarget || 0.85) * 100)}%。`,
       `健康資料：文件 ${docs.length} 份（${docs.map((d) => `${d.name}［${d.kind}］`).join("、") || "無"}）；手動輸入數值 ${manual.length} 項；ICOPE 自評 ${JSON.stringify(st.input.icope || {})}；手動勾選病史 ${(st.input.diagnoses || []).join("、") || "無"}。`,
       `經濟假設：主試算「${econ(st).name}」${econ(st).horizonAge ? `、規劃到 ${econ(st).horizonAge} 歲` : ""}${st.input.plan && Object.keys(st.input.plan).length ? `；客戶規劃偏好 ${JSON.stringify(st.input.plan)}` : ""}。自動填入的健檢欄位 ${manual.filter((m) => m.fromDoc).length} 項（使用者已確認 ${manual.filter((m) => m.fromDoc && ["confirmed", "corrected"].includes(m.status)).length} 項）。`,
+      Object.keys((st.input.costOpts && st.input.costOpts.costOverrides) || {}).length
+        ? `照護費用：聘僱住家看護與住宿式機構的每月費用取自 Python 照護費用資料庫（care_costs，今日幣值），其餘費用為示範假設。沒有已核定的政府給付，也沒有條款層級的保單資料：不得假設任何給付或理賠；保險只有狀態為「已確認適用」或「已核准理賠」者才抵扣。`
+        : `照護費用：全部為示範假設（Python 照護引擎未啟用或未連線）。沒有已核定的政府給付；保險只有狀態為「已確認適用」或「已核准理賠」者才抵扣。`,
       `請依 System Prompt 的流程使用工具，最後呼叫 generateReport。`,
     ].join("\n");
   }
@@ -830,7 +846,9 @@
     let trustId = null;
     if (c.trust) {
       const t = X("searchTrustProducts", { need: "care_payment" }, "照護支付信託候選");
-      if (t.candidates.length) { trustId = t.candidates[0].productId; items.push({ productId: trustId, purpose: "care_payment", amount: Math.min(c.trust.trustTotal, al.amounts.cash + al.amounts.income), relatedRiskIds: risks.filter((r) => ["R-COG", "R-MOB"].includes(r)), relatedScenarioIds: scs.filter((x) => ["D", "E", "G", "H"].includes(x)), planningPurpose: "失能後照護費用專款專用、定期撥付", matchReasons: [`planTrust 試算本金 ${wan(c.trust.trustTotal)} 萬`, "以醫師診斷＋監察人確認啟動"] }); }
+      // 信託本金上限＝收益桶＋（現金桶 − 流動性需求）：同一筆現金不能同時當信託本金與緊急金（validatePlan.trustLiquidityOverlap 檢查同一規則）
+      const liqNeed = (c.liquidity[sid] || {}).requirement || 0, trustCap = al.amounts.income + Math.max(0, al.amounts.cash - liqNeed), trustAmt = Math.min(c.trust.trustTotal, trustCap);
+      if (t.candidates.length) { trustId = t.candidates[0].productId; items.push({ productId: trustId, purpose: "care_payment", amount: trustAmt, relatedRiskIds: risks.filter((r) => ["R-COG", "R-MOB"].includes(r)), relatedScenarioIds: scs.filter((x) => ["D", "E", "G", "H"].includes(x)), planningPurpose: "失能後照護費用專款專用、定期撥付", matchReasons: [`planTrust 試算本金 ${wan(c.trust.trustTotal)} 萬`, ...(trustAmt < c.trust.trustTotal ? [`可用資金（收益桶加上扣除流動性準備後的現金桶）只有 ${wan(trustCap)} 萬，信託本金已降到這個上限；差額 ${wan(c.trust.trustTotal - trustAmt)} 萬需用其他資產或調整方案補足`] : []), "以醫師診斷＋監察人確認啟動"] }); }
       if (risks.includes("R-COG")) { const p = X("searchTrustProducts", { need: "pre_arrangement" }, "認知風險 → 失能前預先安排"); const alt = p.candidates.find((x) => x.productId !== trustId); if (alt) items.push({ productId: alt.productId, purpose: "pre_arrangement", relatedRiskIds: ["R-COG"], relatedScenarioIds: scs.filter((x) => ["E", "H"].includes(x)), planningPurpose: "趁仍具意思能力先簽約，失能時啟動", matchReasons: ["認知退化風險：簽約時點重要"] }); }
     }
     const held = trustId ? { heldInTrust: trustId } : {};
@@ -881,7 +899,7 @@
     return { client: st.input.client, profile: c.profile, risks: c.risks, completeness: c.completeness, scenarioSet: c.scenarioSet, costs, cashflows, planIndex, final, alloc: c.activeAlloc, currentAlloc: c.currentAlloc, optimized: c.optimized,
       extras: c.extras, trust: c.trust, homeEquity: c.homeEquity, estate: c.estate, spending: c.spending, insGap: c.insGap, withdrawal: c.withdrawal, selections: c.selections, searches: c.searches, validations: c.validations, questions: c.questions,
       recommendations, log: st.log, status: v ? (v.passed ? "passed" : "unmet") : st.status, iterations: c.validations,
-      econ: econModel(econ(st)), stress: c.stress, real: c.real, growth: c.growth, trends: c.trends, missing: c.missing, versions: st.versions, comparison: c.comparison, goalChanges: c.goalChanges, revise: st.revise, prevReport: st.prevReport };
+      cfStamp: c.cfStamp, econ: econModel(econ(st)), stress: c.stress, real: c.real, growth: c.growth, trends: c.trends, missing: c.missing, versions: st.versions, comparison: c.comparison, goalChanges: c.goalChanges, revise: st.revise, prevReport: st.prevReport };
   }
 
   const api = { TOOLS, createRun, freshCtx, execTool, runAI, runRule, validate, checkNumbers, view, hashInput, isStale, kickoff, econ, mcOpts, snapshot, commitVersion, startRevise, reviseKickoff, runReviseRule, parseReviseText };

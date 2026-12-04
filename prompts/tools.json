@@ -166,7 +166,7 @@
   {
    "toolSpec": {
     "name": "estimateCareCosts",
-    "description": "估算各情境的長期照護與家庭照護（看護）支出，以及若長照 2.0 核定可抵扣的條件金額。",
+    "description": "估算各情境的長期照護與家庭照護（看護）支出（今日幣值）。careRateSource 列出的項目（聘僱住家看護、住宿式機構）來自 Python 照護費用資料庫，其餘為示範假設。ltcBenefitIfApprovedTotal 只是假設性給付估算（未核定、今日幣值、未折現），不是已核定給付，不可與任何費用相減。",
     "inputSchema": {
      "json": {
       "type": "object",
@@ -352,7 +352,7 @@
   {
    "toolSpec": {
     "name": "analyzeInsuranceGap",
-    "description": "比對各情境的醫療／照護需求與已確認保單給付，列出保障缺口（未確認保單不計）。",
+    "description": "比對各情境的醫療／照護需求與保單給付，列出保障缺口。只有狀態為「已確認適用」或「已核准理賠」的給付才會扣除；「已持有」與「理賠條件可能符合」列為待確認，不計。醫療險只扣條款涵蓋重大疾病住院／手術的部分。",
     "inputSchema": {
      "json": {
       "type": "object",

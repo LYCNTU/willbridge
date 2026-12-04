@@ -242,10 +242,12 @@ def _map_error(exc: Exception) -> BedrockError:
         return BedrockThrottledError("Bedrock 呼叫被節流，請降低頻率後重試（全組上限每秒 1 次）。")
     if name in ("ReadTimeoutError", "ConnectTimeoutError") or "timeout" in low:
         return BedrockTimeoutError("Bedrock 呼叫逾時，請稍後重試。")
+    # 合併 V3：錯誤訊息只帶錯誤代碼／類型，不帶原始例外文字（可能含 ARN、帳號 ID 或請求內容），
+    # 這些訊息會直接回傳給前端；原始例外仍保留在 __cause__（raise ... from exc）供伺服器端除錯。
     if code in ("AccessDeniedException", "ValidationException", "ResourceNotFoundException",
                 "ModelNotReadyException", "ServiceUnavailableException"):
-        return BedrockUnavailableError(f"Bedrock 無法提供服務（{code or name}）：{exc}")
-    return BedrockError(f"Bedrock 呼叫失敗（{name}）：{exc}")
+        return BedrockUnavailableError(f"Bedrock 無法提供服務（{code or name}）")
+    return BedrockError(f"Bedrock 呼叫失敗（{name}）")
 
 
 # ── 對外主介面 ───────────────────────────────────────────

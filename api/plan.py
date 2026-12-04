@@ -21,6 +21,7 @@ os.environ.setdefault("BEDROCK_TIMEOUT", "50")
 os.environ.setdefault("BEDROCK_MAX_RETRIES", "2")
 
 from willbridge import bedrock  # noqa: E402
+from willbridge import api_service as svc  # noqa: E402  共用：權杖、統一 AI 狀態、呼叫上限、安全錯誤訊息
 
 PROMPTS = ROOT / "prompts"
 ORDER = ["base.md", "orchestrator.md", "health-document-parser.md", "health-risk.md", "life-scenario.md",
@@ -95,12 +96,24 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
+        if not svc.check_token(self.headers):
+            return self._send(401, {"error": "缺少或錯誤的存取權杖"})
         mode = bedrock.current_mode()
-        self._send(200, {"online": mode == "real", "mode": mode, "promptVersion": VERSION, "tools": sorted(TOOL_NAMES)})
+        ai = svc.ai_mode()
+        self._send(200, {"online": mode == "real", "mode": mode, "ai_mode": ai, "real_ai": ai == "real",
+                         "mode_label": svc.AI_MODE_LABEL[ai], "promptVersion": VERSION, "tools": sorted(TOOL_NAMES)})
 
     def do_POST(self):
-        if bedrock.current_mode() == "mock":
-            return self._send(503, {"offline": True, "error": "Bedrock 未設定（Mock 模式），AI Agent 無法執行", "promptVersion": VERSION})
+        if not svc.check_token(self.headers):
+            return self._send(401, {"error": "缺少或錯誤的存取權杖"})
+        ai = svc.ai_mode()
+        if ai != "real":
+            return self._send(503, {"offline": True, "mode": bedrock.current_mode(), "ai_mode": ai, "real_ai": False,
+                                    "error": "Bedrock 未設定（Mock／離線模式），AI Agent 無法執行；可改用規則式流程（畫面會標示，不是 AI）",
+                                    "promptVersion": VERSION})
+        if not svc.reserve_ai_call():
+            return self._send(429, {"offline": True, "ai_mode": ai, "real_ai": False,
+                                    "error": "已達本次展示的 AI 呼叫上限，請改用規則式流程", "promptVersion": VERSION})
         try:
             length = int(self.headers.get("Content-Length", 0))
             if length > MAX_BODY:
@@ -114,8 +127,11 @@ class handler(BaseHTTPRequestHandler):
             msg = resp["output"]["message"]
             bad = [b["toolUse"]["name"] for b in msg.get("content", []) if "toolUse" in b and b["toolUse"]["name"] not in TOOL_NAMES]
             self._send(200, {"message": _enc(msg), "stopReason": resp.get("stopReason"), "usage": resp.get("usage", {}),
-                             "promptVersion": VERSION, "rejectedTools": bad, "model": bedrock.get_session().model_id})
+                             "promptVersion": VERSION, "rejectedTools": bad, "model": svc.public_model_id(bedrock.get_session().model_id),
+                             "ai_mode": "real", "real_ai": True})
         except bedrock.BedrockError as e:
-            self._send(502, {"error": str(e), "promptVersion": VERSION})
-        except Exception as e:
-            self._send(500, {"error": f"{type(e).__name__}: {e}", "promptVersion": VERSION})
+            # bedrock 模組的錯誤訊息是固定說明，不含原始例外文字
+            self._send(502, {"error": str(e), "errorType": type(e).__name__, "promptVersion": VERSION})
+        except Exception as e:  # noqa: BLE001 - 不回傳原始例外文字（可能含 ARN、帳號或請求內容）
+            self._send(500, {"error": f"伺服器內部錯誤（{type(e).__name__}），未產生回覆", "errorType": type(e).__name__,
+                             "promptVersion": VERSION})

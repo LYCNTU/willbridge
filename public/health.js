@@ -16,6 +16,7 @@
   const WB = root.WB || req("./engine.js");
   const MP = root.WBProducts || req("./products.js");
   const CA = root.WBCare || req("./care.js");
+  const HR = root.WBHealthRules || req("./health_rules.js"); // 集中管理的健康判讀規則（機構、來源 URL、版本、查證狀態）；沒載入時代謝症候群分析停用，不假裝有結果
 
   /* =====================================================================
    * 1. HealthProfile 欄位定義（含中英文別名、單位換算、合理範圍）
@@ -440,7 +441,10 @@
     const known = Object.values(fields).filter(Boolean).length;
     if (!person.age) confirmations.push("缺少年齡：無法推估情境時間與規劃年限");
     if (!person.sex) confirmations.push("缺少性別：HDL、腰圍門檻與 eGFR 推算需要");
-    return { person, fields, medicalHistory: [...dx.values()], icope, icopeDetail, lifestyle, familyHistory, familyHistoryDetail, medications: meds, findings, functionalNotes, falls, doctorAdvice, hospitalizationHistory: admissions, cancerScreening: screenings,
+    const mctx = input.metabolic || {}, mv = (k) => (fields[k] && fields[k].value != null ? fields[k].value : null);
+    // 國健署代謝症候群五項：缺值＝資料不足（不是正常）；空腹與用藥來自表單（unknown 時三酸甘油酯不判定）
+    const metabolic = HR ? HR.evalMetabolicSyndrome({ sex: person.sex, waist: mv("waistCircumference"), sbp: mv("systolicBP"), dbp: mv("diastolicBP"), fpg: mv("fastingGlucose"), tg: mv("triglycerides"), hdl: mv("hdl"), fasting: mctx.fasting || "unknown", meds: mctx.meds || {} }) : null;
+    return { person, fields, metabolic, metabolicContext: mctx, medicalHistory: [...dx.values()], icope, icopeDetail, lifestyle, familyHistory, familyHistoryDetail, medications: meds, findings, functionalNotes, falls, doctorAdvice, hospitalizationHistory: admissions, cancerScreening: screenings,
       sources: docs.map((d) => ({ name: d.name, source: d.source, records: (d.records || []).length, diagnoses: (d.diagnoses || []).length, warnings: d.warnings || [], error: d.error || null })),
       confirmations: [...confirmations, ...pending.map((r) => `${(FIELDS[r.key] || {}).label || r.key}：${r.status === "unit_unconfirmed" ? "單位不明" : "無法辨識"}（${r.raw || "—"}，${r.source}），未納入分析`)],
       pendingRecords: pending, knownFieldCount: known, warnings: docs.flatMap((d) => d.warnings || []) };
@@ -448,7 +452,8 @@
 
   /* =====================================================================
    * 4. Health Risk Engine — 8 個規劃風險領域（planningPriority：none/low/medium/high）
-   *    門檻參考國健署成人預防保健常用判讀與台灣肥胖定義；不是國健署官方風險模型的實作。
+   *    門檻中只有 BMI 24／27、腰圍男 90／女 80 與代謝症候群五項（見 health_rules.js）已核對國健署官方頁面；其餘（血壓 140／90、LDL、eGFR、肝指數等）是待查證的規劃參考線，
+   *    只用來排規劃優先度，不是政府標準或診斷標準，也不是國健署官方風險模型的實作。
    * ===================================================================== */
   const PRI = { none: 0, low: 1, medium: 2, high: 3 };
   const PRI_LABEL = { none: "無", low: "低", medium: "中", high: "高" };
@@ -460,7 +465,7 @@
     const dxEv = (c) => { const d = hp.medicalHistory.find((x) => x.code === c); return d ? { item: "病史", value: d.label, source: d.source, date: d.date } : null; };
     const age = hp.person.age, sex = hp.person.sex;
     const risks = [];
-    const add = (riskId, riskCategory, planningPriority, evidence, riskFactors, explanation, missingInformation = [], limitations = "規劃優先度依健檢數值門檻判斷，不是疾病發生機率，也不是醫療診斷；請由醫師解讀。") =>
+    const add = (riskId, riskCategory, planningPriority, evidence, riskFactors, explanation, missingInformation = [], limitations = "規劃優先度依健檢數值門檻判斷，不是疾病發生機率，也不是醫療診斷；請由醫師解讀。門檻中只有 BMI、腰圍與代謝症候群五項已核對國健署官方頁面，其餘是待查證的規劃參考線，不是政府標準或診斷標準。") =>
       risks.push({ riskId, riskCategory, planningPriority, evidence: evidence.filter(Boolean), riskFactors, explanation, missingInformation, source: [...new Set(evidence.filter(Boolean).map((e) => e.source))], limitations });
 
     // 血壓
@@ -476,12 +481,16 @@
     // 糖尿病與代謝
     { const g = v("fastingGlucose"), a = v("hba1c"), bmi = v("bmi"), w = v("waistCircumference"); let p = "none"; const f = []; const miss = [];
       if (has("diabetes")) { p = "high"; f.push("已有糖尿病病史"); }
-      if (g >= 126 || a >= 6.5) { p = maxP(p, "high"); f.push(`血糖達糖尿病判讀範圍（${g != null ? "空腹 " + g : ""}${a != null ? " HbA1c " + a + "%" : ""}）`); }
+      if (g >= 126 || a >= 6.5) { p = maxP(p, "high"); f.push(`血糖數值偏高（${g != null ? "空腹 " + g : ""}${a != null ? " HbA1c " + a + "%" : ""}；超過待查證的規劃參考線，需醫師判讀，不是糖尿病診斷）`); }
       else if (g >= 100 || a >= 5.7) { p = maxP(p, "medium"); f.push(`血糖偏高（${g != null ? "空腹 " + g : ""}${a != null ? " HbA1c " + a + "%" : ""}）`); }
       if (bmi >= 35) { p = maxP(p, "high"); f.push(`BMI ${bmi} 重度肥胖`); } else if (bmi >= 27) { p = maxP(p, "medium"); f.push(`BMI ${bmi} 肥胖`); } else if (bmi >= 24) { p = maxP(p, "low"); f.push(`BMI ${bmi} 過重`); }
       if (w != null && sex && w >= (sex === "F" ? 80 : 90)) { p = maxP(p, "low"); f.push(`腰圍 ${w} cm 超過門檻`); }
       if (g == null && a == null) miss.push("空腹血糖或 HbA1c"); if (g >= 100 && a == null) miss.push("HbA1c（確認血糖控制）");
-      add("R-META", "糖尿病及代謝風險因子", p, [ev("fastingGlucose"), ev("hba1c"), ev("bmi"), ev("waistCircumference"), dxEv("diabetes")], f,
+      // 國健署代謝症候群判定（已核對官方頁面）：符合時規劃優先度至少「中」；資料不足時列出缺哪一項，缺值不當成正常
+      const ms = hp.metabolic;
+      if (ms && ms.conclusion.code === "meets") { p = maxP(p, "medium"); f.push(`符合國健署代謝症候群判定（五項中 ${ms.metCount} 項，標準為 3 項以上；這是風險判定，不是疾病診斷）`); }
+      else if (ms && ms.conclusion.code === "insufficient") for (const c of ms.components) if (c.status === "insufficient") miss.push(`代謝症候群「${c.label}」：${c.reason}`);
+      add("R-META", "糖尿病及代謝風險因子", p, [ev("fastingGlucose"), ev("hba1c"), ev("bmi"), ev("waistCircumference"), dxEv("diabetes"), ms ? { item: "代謝症候群五項（國健署）", value: ms.conclusion.text, source: "國健署代謝症候群判定標準" } : null], f,
         p === "none" ? "血糖與體位在一般範圍" : "代謝異常可能帶來長期門診、藥物與併發症的支出", miss); }
     // 心血管（綜合因子計數）
     { const ldl = v("ldl"), hdl = v("hdl"), tg = v("triglycerides"); const f = [];
@@ -669,14 +678,14 @@
     if (opts.horizonAge) sc = { ...sc, horizonAge: opts.horizonAge };
     const H = Math.max(1, sc.horizonAge - client.age);
     const years = [];
-    for (let t = 0; t < H; t++) years.push({ t, age: client.age + t, medical: 0, chronic: 0, rehab: 0, ltc: 0, familyCare: 0, oneTime: 0, ltcBenefitIfApproved: 0, labels: [] });
+    for (let t = 0; t < H; t++) years.push({ t, age: client.age + t, medical: 0, chronic: 0, rehab: 0, ltc: 0, familyCare: 0, oneTime: 0, oneTimeItems: [], ltcBenefitIfApproved: 0, labels: [] });
     for (const y of years) { y.medical = C.baseline_medical * 12; y.chronic = C.chronic_condition * 12 * (sc.chronicLoad || 0); }
     if (sc.components) {
       // 多重風險：逐年合併（照護取較高者、一次性與復健相加），避免同一照顧需求重複計算
       const parts = sc.components.map((c) => estimateHealthcareCosts({ ...c, horizonAge: sc.horizonAge }, client, { ...opts, horizonAge: sc.horizonAge }));
       for (const y of years) {
         const ys = parts.map((p) => p.years[y.t]).filter(Boolean);
-        y.rehab = Math.max(0, ...ys.map((x) => x.rehab)); y.oneTime = ys.reduce((a, x) => a + x.oneTime, 0);
+        y.rehab = Math.max(0, ...ys.map((x) => x.rehab)); y.oneTime = ys.reduce((a, x) => a + x.oneTime, 0); y.oneTimeItems = ys.flatMap((x) => x.oneTimeItems || []);
         const care = ys.reduce((b, x) => (x.ltc + x.familyCare > b.ltc + b.familyCare ? x : b), { ltc: 0, familyCare: 0 });
         y.ltc = care.ltc; y.familyCare = care.familyCare; y.ltcBenefitIfApproved = Math.max(0, ...ys.map((x) => x.ltcBenefitIfApproved));
         y.labels = [...new Set(ys.flatMap((x) => x.labels))];
@@ -689,7 +698,7 @@
       if (ph.ltc) y.ltcBenefitIfApproved = Math.max(y.ltcBenefitIfApproved, (ph.ltc >= 8 ? C.ltc_benefit_cms8 : C.ltc_benefit_cms5) * 12);
       if (!y.labels.includes(ph.label)) y.labels.push(ph.label);
     }
-    for (const o of sc.oneTime) if (o.year < H) { years[o.year].oneTime += C[o.cost]; years[o.year].labels.push(o.label); }
+    for (const o of sc.oneTime) if (o.year < H) { years[o.year].oneTime += C[o.cost]; years[o.year].oneTimeItems.push({ cost: o.cost, amount: C[o.cost], label: o.label }); years[o.year].labels.push(o.label); }
     const sum = (k) => years.reduce((s, y) => s + y[k], 0);
     const careYears = years.filter((y) => y.ltc + y.familyCare > 0);
     return {
@@ -701,6 +710,9 @@
       careYears: careYears.length, careStartAge: careYears.length ? careYears[0].age : null,
       totalHealthCostToday: sum("medical") + sum("chronic") + sum("rehab") + sum("ltc") + sum("familyCare") + sum("oneTime"),
       ltcBenefitIfApprovedTotal: sum("ltcBenefitIfApproved"),
+      // 這個數字是「假設性給付估算」，不是已核定給付：今日幣值、未通膨、未折現、只含有照護標記的年度、依一般戶部分負擔假設，
+      // 也不以實際照護費為上限。不可與名目費用或其他幣值基準的金額相減，主試算與現金流都不使用它。
+      ltcBenefitBasis: "假設性給付估算：未核定、今日幣值、未通膨、未折現、僅含照護年、依一般戶部分負擔假設；不是已核定給付，不可與名目費用相減",
       incomeReduction: 0,
       notes: ["金額為今日幣值，現金流試算時再分別套用醫療／長照成本成長率", "長照 2.0 給付需經照管專員評估核定，主試算不扣除，另列「若核定」條件情境", "健保已給付部分不計入，僅估個人自付"],
     };
@@ -741,15 +753,29 @@
     const ks = ["cash", "income", "growth"]; if (!ks.some((k) => crash[k] && crash[k][t] != null)) return null;
     return ks.reduce((s, k) => s + (alloc.weights[k] || 0) * (crash[k] && crash[k][t] != null ? crash[k][t] : BUCKET[k].mu), 0);
   }
+  /* 保險給付狀態（只有 confirmed／approved 會抵扣基準現金流）
+   *   held      已持有保單，給付條件尚未確認（預設）
+   *   possible  理賠條件可能符合，尚未由條款或理賠單位確認
+   *   confirmed 已確認適用：條款確認涵蓋這類事件
+   *   approved  已核准理賠
+   * 舊資料只有 confirmed:true 而沒有 claimStatus 時，視為 confirmed（相容既有示範客戶與已存的執行結果）。 */
+  const CLAIM_STATES = ["held", "possible", "confirmed", "approved"];
+  const CLAIM_LABEL = { held: "已持有・給付條件未確認", possible: "理賠條件可能符合・未確認", confirmed: "已確認適用", approved: "已核准理賠" };
+  const claimState = (p) => (p && CLAIM_STATES.includes(p.claimStatus) ? p.claimStatus : p && p.confirmed === true ? "confirmed" : "held");
+  const claimCounts = (p) => ["confirmed", "approved"].includes(claimState(p));
+  // 醫療險一次給付只抵扣「保單已確認涵蓋」的一次性支出類別；沒指定時只含重大疾病住院／手術，不含輔具
+  const medCovers = (p) => (Array.isArray(p.covers) ? p.covers : ["acute_event"]);
+
   function calculateLifetimeCashflow(client, cost, alloc, extras = {}, opts = {}) {
     const f = client.finance, C = cost.costTable, E = econOf(C, opts.econ);
     const gMed = E.medicalInflation, gLive = E.livingInflation, gLtc = E.ltcInflation, gPen = E.pensionAdjustment, mu = alloc.mu;
     let assets = liquidOf(client), depletedAge = null, minAssets = assets, debt = 0;
     const he = extras.homeEquity, rent = extras.rentTrust;
-    const confirmedLtc = (f.policies || []).filter((p) => p.type === "ltc" && p.confirmed).reduce((s, p) => s + (p.monthly_benefit || 0), 0);
-    const confirmedMed = (f.policies || []).filter((p) => p.type === "medical" && p.confirmed).reduce((s, p) => s + (p.lump_sum || 0), 0);
+    const pols = f.policies || [];
+    const confirmedLtc = pols.filter((p) => p.type === "ltc" && claimCounts(p)).reduce((s, p) => s + (p.monthly_benefit || 0), 0);
+    const medPols = pols.filter((p) => p.type === "medical" && claimCounts(p)).map((p) => ({ p, paid: false }));
+    const insuranceCounting = pols.filter((p) => p.type === "ltc" || p.type === "medical").map((p) => ({ name: p.name, type: p.type, state: claimState(p), counted: claimCounts(p), covers: p.type === "medical" ? medCovers(p) : undefined }));
     const rows = [];
-    let medPaid = false;
     for (const y of cost.years) {
       const t = y.t;
       const livingToday = (f.monthlyLiving || 0) * 12 * (extras.livingFactor || 1), healthToday = y.medical + y.chronic + y.rehab, careToday = y.ltc + y.familyCare;
@@ -758,8 +784,9 @@
       const care = careToday * Math.pow(1 + gLtc, t);
       const oneTime = y.oneTime * Math.pow(1 + gMed, t);
       let insurance = 0;
-      if (y.ltc > 0 && confirmedLtc) insurance += confirmedLtc * 12;
-      if (y.oneTime > 0 && confirmedMed && !medPaid) { insurance += confirmedMed; medPaid = true; }
+      if (y.ltc > 0 && confirmedLtc) insurance += confirmedLtc * 12; // 長照險：只計已確認適用／已核准者；固定名目、不通膨（既有假設，尚無等待期與給付年限）
+      // 醫療險：只有「已確認適用／已核准」的保單，且當年有它確認涵蓋的一次性支出類別，才抵扣一次；不因為「有 oneTime 支出」就假設理賠
+      for (const mp of medPols) if (!mp.paid && (y.oneTimeItems || []).some((it) => medCovers(mp.p).includes(it.cost))) { insurance += mp.p.lump_sum || 0; mp.paid = true; }
       const ltcCond = opts.includeLtcBenefit ? y.ltcBenefitIfApproved * Math.pow(1 + gMed, t) : 0;
       const pension = (f.monthlyIncome || 0) * 12 * Math.pow(1 + gPen, t);
       let income = pension;
@@ -782,7 +809,7 @@
     const pvIncome = rows.reduce((s, r) => s + (r.income + r.insurance) / Math.pow(1 + mu, r.t), 0);
     const homeEnd = (f.realEstateHome || 0) * Math.pow(1.01, rows.length);
     const last = rows[rows.length - 1] || { priceIndex: 1 };
-    return { scenarioId: cost.scenarioId, rows, mu, econ: E, endLiquidReal: Math.round(assets / last.priceIndex), endEstateReal: Math.round((assets + homeEnd - debt) / last.priceIndex),
+    return { scenarioId: cost.scenarioId, rows, mu, econ: E, insuranceCounting, endLiquidReal: Math.round(assets / last.priceIndex), endEstateReal: Math.round((assets + homeEnd - debt) / last.priceIndex),
       totalNeedToday: Math.round(rows.reduce((s, r) => s + r.today.living + r.today.health + r.today.care + r.today.oneTime, 0)), horizonAge: cost.years.length ? cost.years[cost.years.length - 1].age + 1 : client.age,
       totalNeed: rows.reduce((s, r) => s + r.expense, 0), totalNeedPV: Math.round(pv), fundingGapPV: Math.max(0, Math.round(pv - pvIncome - liquidOf(client))),
       depletedAge, minAssets: Math.round(minAssets), endLiquid: Math.round(assets), homeDebt: Math.round(debt), endEstate: Math.round(assets + homeEnd - debt),
@@ -871,15 +898,17 @@
   ];
   function analyzeInsuranceGap(client, hp, scenarioCosts, cashflows) {
     const policies = (client.finance.policies || []);
-    const confirmedLtc = policies.filter((p) => p.type === "ltc" && p.confirmed).reduce((s, p) => s + (p.monthly_benefit || 0), 0);
-    const confirmedMed = policies.filter((p) => p.type === "medical" && p.confirmed).reduce((s, p) => s + (p.lump_sum || 0), 0);
-    const unconfirmed = policies.filter((p) => !p.confirmed && p.type !== "life");
+    const confirmedLtc = policies.filter((p) => p.type === "ltc" && claimCounts(p)).reduce((s, p) => s + (p.monthly_benefit || 0), 0);
+    // 重大疾病一次性缺口只扣「已確認適用／已核准、且涵蓋重大疾病住院／手術」的醫療險
+    const confirmedMed = policies.filter((p) => p.type === "medical" && claimCounts(p) && medCovers(p).includes("acute_event")).reduce((s, p) => s + (p.lump_sum || 0), 0);
+    const unconfirmed = policies.filter((p) => !claimCounts(p) && p.type !== "life");
     const care = scenarioCosts.filter((c) => c.longTermCareCost > 0).sort((a, b) => b.longTermCareCost - a.longTermCareCost)[0];
     const acute = scenarioCosts.find((c) => c.scenarioId === "C");
     const gaps = [];
     if (care) gaps.push({ need: "長期照護", scenarioId: care.scenarioId, monthlyNeed: care.longTermCareCost + care.familyCareCost, covered: confirmedLtc, gapMonthly: Math.max(0, care.longTermCareCost + care.familyCareCost - confirmedLtc), years: care.careYears });
     if (acute) gaps.push({ need: "突發重大疾病", scenarioId: "C", lumpNeed: acute.oneTimeMedicalCost + acute.rehabilitationCost, covered: confirmedMed, gapLump: Math.max(0, acute.oneTimeMedicalCost + acute.rehabilitationCost - confirmedMed) });
-    return { gaps, confirmedLtc, confirmedMed, unconfirmed: unconfirmed.map((p) => p.name), note: "只有已確認的保單給付會進入現金流；未確認的保單列為待確認，不視為收入" };
+    return { gaps, confirmedLtc, confirmedMed, unconfirmed: unconfirmed.map((p) => p.name), unconfirmedDetail: unconfirmed.map((p) => ({ name: p.name, type: p.type, state: claimState(p), stateLabel: CLAIM_LABEL[claimState(p)] })),
+      note: "只有「已確認適用」或「已核准理賠」的保單給付會進入現金流與缺口計算；已持有但未確認、或理賠條件可能符合的保單列為待確認，不視為收入" };
   }
   function searchInsuranceProducts(client, hp, gapResult) {
     const age = client.age, dx = hp.medicalHistory.map((d) => d.code), out = [];
@@ -1388,7 +1417,8 @@
     if (prov.liabilities === false) add("liabilities", "財務", "是否有房貸或其他負債？", "financial");
     if (prov.policies === false) add("policies", "保險", "現有保單有哪些？（醫療險、長照險、壽險的保額與給付條件）", "suitability");
     const pol = f.policies || [];
-    for (const p of pol) if (p.type === "ltc" && !p.confirmed) add("ltcPolicyConfirm", "保險", `長照險每月給付 ${Math.round((p.monthly_benefit || 0) / 1e4)} 萬是否已確認給付條件？未確認前不計入`, "financial", "unconfirmed");
+    for (const p of pol) if (p.type === "ltc" && !claimCounts(p)) add("ltcPolicyConfirm", "保險", `長照險每月給付 ${Math.round((p.monthly_benefit || 0) / 1e4)} 萬是否已確認給付條件？目前狀態「${CLAIM_LABEL[claimState(p)]}」，未確認前不計入`, "financial", "unconfirmed");
+    for (const p of pol) if (p.type === "medical" && !claimCounts(p)) add("medicalPolicyConfirm", "保險", `醫療險一次給付 ${Math.round((p.lump_sum || 0) / 1e4)} 萬：條款是否涵蓋重大疾病住院／手術？目前狀態「${CLAIM_LABEL[claimState(p)]}」，未確認前不抵扣`, "financial", "unconfirmed");
     if (prov.kyc === false) add("kyc", "適合度", "請確認正式 KYC 風險等級（目前為預設值，商品適合度僅能列待確認）", "suitability", "unconfirmed");
     if (prov.careCapacity === false) add("careCapacity", "家庭", "家中是否有人能協助照護（足夠／有限／沒有）？", "financial");
     if (prov.carePreference === false) add("carePreference", "家庭", "未來若需照護，偏好居家還是機構？", "financial");
@@ -1431,7 +1461,8 @@
     parseHealthText, normalizeExtractedText, parseNhiJson, parseNhiXml, parseHealthDocuments, buildHealthProfile, assessHealthRisks, generateLifeScenarios, estimateHealthcareCosts,
     currentAllocation, calculateLifetimeCashflow, runMonteCarloSimulation, optimizeAssetAllocation, evaluateLiquidity, analyzeInsuranceGap, searchInsuranceProducts,
     searchFundProducts, planTrust, estimateEstate, evaluateHomeEquity, validateFinancialPlan, checkDataCompleteness, solveSpendingAdjustment, runAgent, liquidOf, costTable, toLegacyClient, makeScenario, portfolioStats,
-    stripRanges, v6rec, fromExtraction, mergeHealthDocuments, analyzeHealthTrends, detectMissingInformation, projectCostGrowth, econOf, crashReturn, normalize, THRESH };
+    stripRanges, v6rec, fromExtraction, mergeHealthDocuments, analyzeHealthTrends, detectMissingInformation, projectCostGrowth, econOf, crashReturn, normalize, THRESH,
+    claimState, claimCounts, medCovers, CLAIM_STATES, CLAIM_LABEL };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBHealth = api;
 })(typeof window !== "undefined" ? window : globalThis);

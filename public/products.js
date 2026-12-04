@@ -54,6 +54,8 @@
     { code: "TWD-bal", name: "華南永昌多重資產入息平衡基金（月配新台幣）", bucket: "income", ccy: "TWD", nav: null, fee: 0.015 },
   ];
   const FX = { USD: 32.95, TWD: 1, EUR: 35.975, AUD: 21.839, JPY: 0.207, HKD: 4.216 };
+  // 第四批：資料日期（與上方註解及 SRC.fund_nav 相同），供畫面標示；不影響任何計算
+  const FUND_NAV_AS_OF = "2026-11-30", FX_AS_OF = "2026-11-30";
   // stage：1 健康時｜2 健康出現變化｜3 失能之後（依既有契約執行）
   const P = (id, o) => ({ id, fee: "依契約，待華南確認", stage: [1, 2], ...o });
   const PRODUCTS = [
@@ -154,7 +156,10 @@
       evidence: `可動用資產全放入信託，達標機率仍只有 ${Math.round(r.simulation.success_prob * 100)}%`, products: ["reverse_mortgage", "yusheng_trust"], action: "評估安養房貸搭配安養愉生傳承信託，補足每月照護費" });
     if (c.wishes && /公益|捐|回饋/.test(JSON.stringify(c.wishes))) add({ key: "charity", need: "想把部分財產用於公益", priority: "低", evidence: "客戶意願提到公益或捐贈", products: ["charity_trust"], action: "評估公益信託" });
     if (c.family && (c.family.minor_children || 0) > 0) add({ key: "child", need: "有未成年子女或孫子女要照顧", priority: "中", evidence: `未成年 ${c.family.minor_children} 位`, products: ["child_trust"], action: "評估子女教養信託" });
-    if (!c.wishes.trust_supervisor) add({ key: "supervisor", need: "沒有合適的信託監察人", priority: "中", evidence: "客戶資料沒有監察人人選", products: ["supervisor_partner"], action: "由華南合作社福團體擔任監察人" });
+    // 欄位不存在（undefined）＝資料未提供，屬未知；null 或空字串＝已確認尚無人選
+    if (!c.wishes.trust_supervisor) add(c.wishes.trust_supervisor === undefined
+      ? { key: "supervisor", need: "信託監察人人選待確認", priority: "中", evidence: "客戶資料未提供監察人欄位（未知，不代表沒有）", products: ["supervisor_partner"], action: "先向客戶確認是否已有監察人人選；沒有時再評估由華南合作社福團體擔任" }
+      : { key: "supervisor", need: "沒有合適的信託監察人", priority: "中", evidence: "客戶資料沒有監察人人選", products: ["supervisor_partner"], action: "由華南合作社福團體擔任監察人" });
     if (liquid / total < 0.3 && health === "healthy") add({ key: "liquidity", need: "資產集中在不動產與股權，短期流動性不足", priority: "中",
       evidence: `可動用的存款、基金、債券占 ${Math.round((liquid / total) * 100)}%`, products: ["lombard"], action: "評估以金融資產擔保融資，不必賣出部位" });
     if (!c.wishes.voluntary_guardian || !hasDoc("will")) add({ key: "legal", need: c.wishes.voluntary_guardian ? "信託以外的財產沒有遺囑安排" : "沒有指定意定監護人", priority: "中",
@@ -187,6 +192,18 @@
       const units = f.nav ? +(amt / (f.nav * FX[f.ccy])).toFixed(0) : null;
       return { code: f.code, name: f.name, ccy: f.ccy, nav: f.nav, fee_rate: f.fee, amount: amt, fee_cost: feeCost, units };
     });
+  }
+  // 第四批：只就「新申購」金額挑示意標的並試算申購手續費；既有基金直接轉入信託，不申購、不收申購手續費。
+  // 收益型／成長型比例沿用 fundInsurancePlan 的 40%／60%。不改變 fundInsurancePlan 與 clientContribution 的結果。
+  function subscriptionPlan(fp) {
+    const newSub = Math.max(0, fp.newSub || 0);
+    const income = Math.round(newSub * 0.4), growth = newSub - income;
+    const buckets = [
+      { bucket: "收益型（3 到 10 年要用）", amount: income, picks: pickFunds(["income", "bond"], income) },
+      { bucket: "成長型（10 年後才用）", amount: growth, picks: pickFunds(["growth", "etf"], growth) },
+    ];
+    const subFee = buckets.reduce((s, b) => s + b.picks.reduce((t, p) => t + p.fee_cost, 0), 0);
+    return { newSub, fromExisting: fp.fromExisting || 0, buckets, subFee, navAsOf: FUND_NAV_AS_OF, fxAsOf: FX_AS_OF };
   }
   // 信託內的基金依「什麼時候要用」分兩桶；保險依健康階段決定能不能新投保
   function fundInsurancePlan(c, r, health = "unknown") {
@@ -299,7 +316,7 @@
     return { low: k(0.5, Math.max(base.coverage - 0.1, 0)), base: roi(base), high: k(1.5, Math.min(base.coverage + 0.1, 1)) };
   }
 
-  const api = { SRC, PRODUCTS, HN_FUNDS, byId, match, fundInsurancePlan, clientContribution, lifeEvents, roi, scenarios, ROI_DEFAULTS };
+  const api = { SRC, PRODUCTS, HN_FUNDS, FX, FUND_NAV_AS_OF, FX_AS_OF, byId, match, pickFunds, subscriptionPlan, fundInsurancePlan, clientContribution, lifeEvents, roi, scenarios, ROI_DEFAULTS };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBProducts = api;
 })(typeof window !== "undefined" ? window : globalThis);

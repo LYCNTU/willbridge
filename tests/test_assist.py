@@ -2,8 +2,10 @@
 import base64
 import io
 import json
+import struct
 import sys
 import unittest
+import zlib
 from pathlib import Path
 from unittest import mock
 
@@ -30,7 +32,19 @@ def call(body, mode="real", converse=None):
     return sent["code"], json.loads(h.wfile.getvalue().decode())
 
 
-PNG = base64.b64encode(b"\x89PNG fake").decode()
+def _tiny_png():
+    """標準函式庫組出的 1x1 RGB PNG（完整 8 位元組簽章＋IHDR／IDAT／IEND，CRC 正確），是真正可解碼的圖片。"""
+    def chunk(kind, data):
+        return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", 1, 1, 8, 2, 0, 0, 0))
+            + chunk(b"IDAT", zlib.compress(b"\x00\xff\xff\xff")) + chunk(b"IEND", b""))
+
+
+# api/assist.py 以「檔頭」判斷實際格式，並要求與宣告的 MIME 一致；舊測資 b"\x89PNG fake" 不是合法檔頭，而且還被宣告成 image/jpeg。
+PNG = base64.b64encode(_tiny_png()).decode()
+# JPEG：JFIF 檔頭（FF D8 FF E0 … JFIF）加結尾標記 FF D9。標準函式庫沒有 JPEG 編碼器，所以這是「檔頭合法」的最小位元組，
+# 不是可解碼的相片；伺服器只檢查檔頭，Bedrock 在這些測試裡一律是替身（不會真的解碼）。
+JPEG = base64.b64encode(b"\xff\xd8\xff\xe0\x00\x10JFIF\x00\x01\x01\x00\x00\x01\x00\x01\x00\x00\xff\xd9").decode()
 
 
 class AssistTests(unittest.TestCase):
@@ -80,12 +94,34 @@ class AssistTests(unittest.TestCase):
             seen["content"] = messages[0]["content"]
             return {"output": {"message": {"content": [{"toolUse": {"input": {"documentType": "health_checkup", "measurements": []}}}]}}, "usage": {}}
 
-        code, _ = call({"task": "health_extract", "images": [{"mime": "image/jpeg", "b64": PNG, "page": 2}]}, converse=fake)
+        code, _ = call({"task": "health_extract", "images": [{"mime": "image/jpeg", "b64": JPEG, "page": 2}]}, converse=fake)
         self.assertEqual(code, 200)
         img = [b for b in seen["content"] if "image" in b][0]["image"]
-        self.assertEqual(img["format"], "jpeg")
+        self.assertEqual(img["format"], "jpeg")  # 格式取自檔頭（與宣告的 MIME 一致）
         self.assertIsInstance(img["source"]["bytes"], bytes)
         self.assertTrue(any("第 2 頁" in b.get("text", "") for b in seen["content"]))
+
+    def test_fake_header_and_mime_mismatch_are_still_rejected(self):
+        def never(*a, **k):
+            raise AssertionError("驗證失敗的請求不應呼叫 Bedrock")
+        old_fake = base64.b64encode(b"\x89PNG fake").decode()  # 簽章不完整
+        cases = [
+            {"mime": "image/png", "b64": old_fake},   # 檔頭不合法
+            {"mime": "image/jpeg", "b64": PNG},       # 實際是 PNG、宣告 JPEG
+            {"mime": "image/png", "b64": JPEG},       # 實際是 JPEG、宣告 PNG
+        ]
+        for im in cases:
+            self.assertEqual(call({"task": "health_extract", "images": [im]}, converse=never)[0], 400, im["mime"])
+
+    def test_real_png_is_accepted_and_format_comes_from_header(self):
+        seen = {}
+
+        def fake(messages, system=None, tool_config=None):
+            seen["content"] = messages[0]["content"]
+            return {"output": {"message": {"content": [{"toolUse": {"input": {"documentType": "health_checkup", "measurements": []}}}]}}, "usage": {}}
+
+        self.assertEqual(call({"task": "health_extract", "images": [{"mime": "image/png", "b64": PNG}]}, converse=fake)[0], 200)
+        self.assertEqual([b for b in seen["content"] if "image" in b][0]["image"]["format"], "png")
 
     def test_retry_once_when_model_answers_in_text(self):
         calls = []

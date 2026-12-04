@@ -379,11 +379,55 @@ def _prepare_phases(phases, notes):
     return out
 
 
-def assess_needs(case: dict, *, scenario_id: str | None = None, params: dict | None = None) -> dict:
-    """Deterministic needs with separate components and one month-by-month series over the horizon."""
+def _apply_care_funding(case, cf, scenario_id, params, P):
+    """Validate a care_pipeline.CareFundingResult for this case and take its growth assumptions.
+    Lazy import: care_pipeline imports this module."""
+    from .care_pipeline import validate_for_case
+    validate_for_case(cf, case)
+    if scenario_id is not None and scenario_id != cf["scenario_id"]:
+        raise ValueError(f"scenario_id {scenario_id} 與 CareFundingResult 的 {cf['scenario_id']} 不一致")
+    for k in ("care_cost_growth", "care_growth_stress_rate"):
+        v = cf["assumptions"][k]
+        if params and k in params and params[k] != v:
+            raise ValueError(f"params.{k}={params[k]} 與 CareFundingResult 的 {v} 不一致；詳細模式的照護成長率由 care_pipeline 設定")
+        P[k] = v
+    return cf["scenario_id"]
+
+
+def _care_from_funding(cf, notes):
+    """Care block and (gross, net) rows taken from a CareFundingResult; STEP 3 is not run again."""
+    rows = cf["monthly"]
+    sc = cf.get("scenario") or {}
+    care = {"scenario_id": cf["scenario_id"], "label": sc.get("label"), "not_in_handout": sc.get("not_in_handout", False),
+            "member": cf["member_id"], "capacity_now": sc.get("capacity_now", "capable"), "cost_basis": sc.get("cost_basis"),
+            "phases_gross_twd": {p["phase_id"]: p["gross_care_monthly_twd"] for p in cf["phases"]},
+            "reserve_twd": cf["funding_gap_twd"], "months_beyond_step3": cf["months_beyond_step3"],
+            "reserve_with_potential_twd": cf["funding_gap_with_potential_twd"],
+            "first_12m_peak_twd": cf["first_12m_peak_twd"], "first_12m_sum_twd": cf["first_12m_sum_twd"],
+            "monthly_engine_input_twd": cf["approximation"]["constant_monthly_twd"],
+            "monthly_net_cash_need_twd": [r["net_cash_need_twd"] for r in rows],
+            "step3_module": cf["module_versions"]["insurance_analysis"],
+            "care_source": "care_pipeline", "care_funding_id": cf["result_id"],
+            "note": "照護需求取自 care_pipeline 的 CareFundingResult（政府給付與保險已在其中各扣除一次），本模組不再重新計算或扣除。"
+                    "成長率只作用於毛照護費。"}
+    if cf["months_beyond_step3"]:
+        notes.append(f"照護情境共 {len(rows)} 個月，第 {ins.MAX_MONTHS + 1} 個月起以毛照護費計，不計保險與公共給付（保守，待確認）。")
+    notes.append("照護情境為模擬假設，非講義原始資料。" if care["not_in_handout"] else "照護情境由使用者提供。")
+    return care, [(r["gross_care_twd"], r["net_cash_need_twd"]) for r in rows]
+
+
+def assess_needs(case: dict, *, scenario_id: str | None = None, params: dict | None = None,
+                 care_funding: dict | None = None) -> dict:
+    """Deterministic needs with separate components and one month-by-month series over the horizon.
+
+    care_funding: optional care_pipeline.CareFundingResult. When given, the care series comes only from it
+    (STEP 3 is not called again here) and its growth assumptions set care_cost_growth / care_growth_stress_rate.
+    When omitted, behaviour is unchanged (v1.2)."""
     rules = load_rules()
     P = {k: v["default"] for k, v in rules["parameters"].items()}
     P.update(params or {})
+    if care_funding is not None:
+        scenario_id = _apply_care_funding(case, care_funding, scenario_id, params, P)
     A = case.get("assumptions") or {}
     infl = A.get("inflation", DEFAULT_ASSUMPTIONS["care_inflation"])
     g = (1 + infl) ** (1 / 12) - 1
@@ -396,7 +440,9 @@ def assess_needs(case: dict, *, scenario_id: str | None = None, params: dict | N
     # --- care (STEP 3 v1.2 monthly cash flow) first: it can extend the horizon
     care = {"scenario_id": None, "reserve_twd": 0, "first_12m_peak_twd": 0, "monthly_engine_input_twd": 0,
             "monthly_net_cash_need_twd": [], "member": None}
-    if scenario_id:
+    if care_funding is not None:
+        care, care_rows = _care_from_funding(care_funding, notes)
+    elif scenario_id:
         ov = next((o for o in case.get("simulation_overlays", []) if o["id"] == scenario_id), None)
         if ov is None:
             raise ValueError(f"unknown scenario {scenario_id}")
@@ -1435,11 +1481,13 @@ def check_set(s: dict, case: dict, ctx: dict, metrics: dict) -> list:
 
 
 # ---------------------------------------------------------------- orchestration
-def _context(case, scenario_id, params):
+def _context(case, scenario_id, params, care_funding=None):
     rules = load_rules()
     P = {k: v["default"] for k, v in rules["parameters"].items()}
     P.update(params or {})
-    needs = assess_needs(case, scenario_id=scenario_id, params=P)
+    if care_funding is not None:
+        scenario_id = _apply_care_funding(case, care_funding, scenario_id, params, P)
+    needs = assess_needs(case, scenario_id=scenario_id, params=P, care_funding=care_funding)
     rp = case.get("risk_profile") or {}
     frozen = {m for m, c in (case.get("capacity") or {}).items() if c.get("status") in FROZEN_STATUSES}
     if needs["care"].get("capacity_now") in FROZEN_STATUSES and needs["care"].get("member"):
@@ -1456,11 +1504,12 @@ FIXES = {
 
 
 def plan_product_sets(case: dict, *, scenario_id: str | None = None, directions=DIRECTIONS,
-                      params: dict | None = None) -> dict:
-    """Agent tool: generate candidate sets, check constraints, replan, compare and explain."""
+                      params: dict | None = None, care_funding: dict | None = None) -> dict:
+    """Agent tool: generate candidate sets, check constraints, replan, compare and explain.
+    care_funding: optional care_pipeline.CareFundingResult (detailed mode); omitted = unchanged behaviour."""
     validate_case(case)
     issues = detect_data_issues(case)
-    ctx = _context(case, scenario_id, params)
+    ctx = _context(case, scenario_id, params, care_funding)
     results = []
     for d in directions:
         if d not in DIRECTIONS:

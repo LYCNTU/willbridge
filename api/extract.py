@@ -18,6 +18,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from willbridge import bedrock  # noqa: E402  共用的 Bedrock 呼叫模組（mock/real、限流、錯誤處理）
+from willbridge import api_service as svc  # noqa: E402  共用：權杖、統一 AI 狀態、呼叫上限、安全錯誤訊息
 
 MAX_BYTES = 4_000_000
 
@@ -116,12 +117,17 @@ class handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
-        # Mock 模式（雲端、無憑證）回 503，前端自動改用內建範例；真實擷取由本機設好 AWS 後執行。
-        if bedrock.current_mode() == "mock":
-            return self._send(503, {"offline": True,
-                                    "error": "雲端目前為 Mock 模式，未串接真實 Bedrock；請改用文字檔／內建範例，或在本機設定 AWS 憑證後執行"})
+        if not svc.check_token(self.headers):
+            return self._send(401, {"error": "缺少或錯誤的存取權杖"})
+        # Mock／離線模式回 503，前端自動改用內建範例；真實擷取只在受控環境設好 AWS 後執行。
+        ai = svc.ai_mode()
+        if ai != "real":
+            return self._send(503, {"offline": True, "mode": bedrock.current_mode(), "ai_mode": ai, "real_ai": False,
+                                    "error": "目前為 Mock／離線模式，未串接真實 Bedrock；請改用文字檔／內建範例，或在受控環境設定 AWS 憑證後執行"})
         try:
             length = int(self.headers.get("Content-Length", 0))
+            if length > MAX_BYTES * 2:  # base64 約 4/3 倍；先擋過大的請求再讀取
+                return self._send(413, {"error": "檔案超過 4 MB"})
             req = json.loads(self.rfile.read(length) or b"{}")
             raw = base64.b64decode(req.get("b64", ""))
             if not raw or len(raw) > MAX_BYTES:
@@ -132,6 +138,9 @@ class handler(BaseHTTPRequestHandler):
             except ValueError as e:
                 return self._send(400, {"error": str(e)})
             media = mime in AUDIO or mime in VIDEO
+            if not svc.reserve_ai_call():
+                return self._send(429, {"offline": True, "ai_mode": ai, "real_ai": False,
+                                        "error": "已達本次展示的 AI 呼叫上限，請改用文字檔或內建範例"})
             # 錄音／錄影可用專屬媒體模型；未設定時交給共用模組用預設模型
             model = (os.getenv("BEDROCK_MEDIA_MODEL_ID") if media else None)
             resp = bedrock.get_session().converse(
@@ -141,27 +150,35 @@ class handler(BaseHTTPRequestHandler):
                 model_id=model,
             )
             out = next(b["toolUse"]["input"] for b in resp["output"]["message"]["content"] if "toolUse" in b)
-            self._send(200, normalize(out, name, model or bedrock.get_session().model_id, media))
+            body = normalize(out, name, svc.public_model_id(model or bedrock.get_session().model_id), media)
+            body.update({"ai_mode": "real", "real_ai": True})
+            self._send(200, body)
         except bedrock.BedrockError as e:
-            # 憑證過期、逾時、節流、權限不足等，回傳乾淨訊息
-            self._send(502, {"error": str(e)})
-        except Exception as e:
-            msg = str(e)
-            if "audio" in msg.lower() or "video" in msg.lower():
+            # 憑證過期、逾時、節流、權限不足等；bedrock 模組的訊息是固定說明，不含原始例外文字
+            self._send(502, {"error": str(e), "errorType": type(e).__name__})
+        except Exception as e:  # noqa: BLE001 - 不回傳原始例外文字（可能含 ARN、帳號或檔案內容）
+            low = str(e).lower()
+            msg = f"文件辨識失敗（{type(e).__name__}），未產生結果"
+            if "audio" in low or "video" in low:
                 msg += "（這個模型可能不支援錄音或錄影，請設定 BEDROCK_MEDIA_MODEL_ID 為支援聲音輸入的模型，或改傳逐字稿）"
-            self._send(500, {"error": msg})
+            self._send(500, {"error": msg, "errorType": type(e).__name__})
+
+
+POLICY_OPTIONAL = ("premium_paid", "single_premium", "issue_date", "insured_age_at_issue", "beneficiaries")
 
 
 def normalize(out: dict, name: str, model: str, media: bool) -> dict:
     for it in out.get("items", []):
         it["taxable_value"] = it["market_value"]
     for i, p in enumerate(out.get("policies", [])):
-        p.setdefault("premium_paid", 0)
-        p.setdefault("single_premium", False)
-        p.setdefault("issue_date", "")
-        p.setdefault("insured_age_at_issue", 0)
-        p.setdefault("beneficiaries", [])
-        p.update({"id": f"P{i + 1}", "ill_at_issue": False, "financed_by_loan": False})
+        # 第三批：文件未提供的欄位一律為 null（未知），不填 0、False 或空字串；前端建檔時須由顧問逐項確認，
+        # 未確認的保單不進入正式計算（public/agent.js buildClient）。投保時健康狀況與是否舉債投保文件通常不會載明。
+        unknown = [k for k in POLICY_OPTIONAL if p.get(k) is None or p.get(k) == "" or p.get(k) == []]
+        for k in unknown:
+            p[k] = None
+        p.update({"id": f"P{i + 1}", "ill_at_issue": None, "financed_by_loan": None})
+        p["unknown_fields"] = unknown + ["ill_at_issue", "financed_by_loan"]
+        p["unknown_note"] = "unknown_fields 中的欄位文件未提供（未知），需顧問確認後才能納入稅務與資金試算"
     f = out.setdefault("fields", {})
     if "signed_date" in f:  # 信託契約的簽約日；JS 端沿用 parseDoc 的欄位名 signed
         date = f.pop("signed_date")

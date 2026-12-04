@@ -302,13 +302,16 @@
         const g = (k) => { const m = blk.match(new RegExp(k + "：\\s*(.+)")); return m ? m[1].trim() : ""; };
         const p = { id: `P${i + 1}`, name: g("保單名稱"), sum_assured: num(g("保險金額")), premium_paid: num(g("累計已繳保費")),
           single_premium: /躉繳/.test(g("繳費方式")), issue_date: g("契約生效日"), insured_age_at_issue: num(g("被保險人投保年齡")),
-          ill_at_issue: false, financed_by_loan: false, beneficiaries: g("身故受益人").split(/[、,，]/).map((s) => s.trim()).filter(Boolean) };
+          // 保單明細不會載明投保時健康狀況與是否舉債投保：標示未知（null），由顧問在建檔問題中確認，不預設為「否」
+          ill_at_issue: null, financed_by_loan: null, unknown_fields: ["ill_at_issue", "financed_by_loan"],
+          beneficiaries: g("身故受益人").split(/[、,，]/).map((s) => s.trim()).filter(Boolean) };
         if (!p.name || !p.sum_assured) { out.warnings.push(`第 ${i + 1} 張保單缺少名稱或保額，已略過`); return; }
         if (!/^\d{4}-\d{2}-\d{2}$/.test(p.issue_date)) out.warnings.push(`「${p.name}」的生效日格式無法辨識`);
         if (!p.beneficiaries.length) out.warnings.push(`「${p.name}」未載明身故受益人，保險金可能併入遺產`);
         out.policies.push(p);
       });
-      out.checks.push(`找到 ${out.policies.length} 張保單；投保時健康狀況文件未載明，先視為「否」，請顧問確認`);
+      out.checks.push(`找到 ${out.policies.length} 張保單`);
+      if (out.policies.length) out.info.push("投保時健康狀況、是否舉債投保：文件未載明（未知）。建檔時需由顧問逐張確認，未確認的保單不納入正式試算");
     } else if (/房屋評定現值|公告現值/.test(t)) {
       out.type = "tax";
       const h = t.match(/房屋評定現值：\s*NT\$\s*([\d,]+)/), l = t.match(/公告現值[^：]*：\s*NT\$\s*([\d,]+)/);
@@ -475,10 +478,48 @@
     q.push({ key: "guardian", label: "意定監護人人選", type: "text", why: "寫入轉介律師的摘要" });
     q.push({ key: "supervisor", label: "信託監察人", type: "text", why: "啟動信託需要監察人確認" });
     q.push({ key: "contacts", label: "指定聯絡人（用頓號分隔）", type: "text", why: "大額交易通知與啟動確認" });
+    profile.policies.forEach((p) => (p.unknown_fields || []).forEach((f) => {
+      const meta = POLICY_FIELDS[f] || { label: f, type: "text" };
+      q.push({ key: policyKey(p.id, f), label: `保單「${p.name}」：${meta.label}`, type: "policy_flag", field: f, ftype: meta.type,
+        why: "文件未載明（未知）。未確認前，這張保單不納入稅源與資金試算" });
+    }));
     return q;
   }
+  // 保單未知欄位：key 為 pf_<保單 id>_<欄位>
+  const POLICY_FIELDS = {
+    ill_at_issue: { label: "投保時是否已帶病", type: "bool" }, financed_by_loan: { label: "是否舉債投保", type: "bool" },
+    single_premium: { label: "是否躉繳", type: "bool" }, premium_paid: { label: "累計已繳保費（元）", type: "num" },
+    insured_age_at_issue: { label: "投保時被保險人年齡", type: "num" }, issue_date: { label: "契約生效日（YYYY-MM-DD）", type: "date" },
+    beneficiaries: { label: "身故受益人（用頓號分隔）", type: "list" },
+  };
+  const policyKey = (id, f) => `pf_${id}_${f}`;
+  // 顧問的答案 → 欄位值；回傳 undefined 代表仍未確認
+  function policyValue(type, v) {
+    if (v === undefined || v === null || v === "") return undefined;
+    if (type === "bool") return v === true || v === "1" || v === "yes" ? true : v === false || v === "0" || v === "no" ? false : undefined;
+    if (type === "num") { const n = Number(v); return Number.isFinite(n) && n >= 0 ? n : undefined; }
+    if (type === "date") return /^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : undefined;
+    if (type === "list") { const a = Array.isArray(v) ? v : String(v).split(/[、,，]/).map((s) => s.trim()).filter(Boolean); return a.length ? a : undefined; }
+    return String(v);
+  }
+  // 依顧問確認結果分成可計算的保單與待確認的保單（待確認者不進入正式計算）
+  function resolvePolicies(policies, ans) {
+    const ok = [], pending = [];
+    for (const p of policies) {
+      const left = [], q = { ...p };
+      for (const f of p.unknown_fields || []) {
+        const v = policyValue((POLICY_FIELDS[f] || { type: "text" }).type, ans[policyKey(p.id, f)]);
+        if (v === undefined) left.push(f); else q[f] = v;
+      }
+      if (left.length) pending.push({ id: p.id, name: p.name, unknown_fields: left });
+      else { delete q.unknown_fields; ok.push(q); }
+    }
+    return { ok, pending };
+  }
   const DEMO_ANSWERS = { re_market: 8000, equity: 5000, debt: 500, spouse: true, children: 2, gift_amount: 244, gift_date: "2025-06-01",
-    gift_to: "長子", health: "early_cognitive", consent: true, guardian: "配偶", supervisor: "會計師 王小姐（虛構）", contacts: "配偶、長子、長女" };
+    gift_to: "長子", health: "early_cognitive", consent: true, guardian: "配偶", supervisor: "會計師 王小姐（虛構）", contacts: "配偶、長子、長女",
+    // 示範答案：與 data/demo_client.json 相同（兩張保單投保時未帶病、未舉債），僅供範例文件使用
+    pf_P1_ill_at_issue: false, pf_P1_financed_by_loan: false, pf_P2_ill_at_issue: false, pf_P2_financed_by_loan: false };
 
   function buildClient(profile, ans, monthly) {
     const assets = profile.assets.map((a) => ({ ...a }));
@@ -486,8 +527,9 @@
     if (ans.equity > 0) assets.push({ id: "Q1", name: "未上市公司股權", kind: "private_equity", market_value: ans.equity * 1e4, taxable_value: ans.equity * 1e4, institution: "—", in_trust: false, liquid: false });
     const gifts = ans.gift_amount > 0 && ans.gift_date ? [{ to: ans.gift_to || "子女", relation: "child", amount: ans.gift_amount * 1e4, gift_date: ans.gift_date }] : [];
     const contacts = (ans.contacts || "").split(/[、,，]/).map((s) => s.trim()).filter(Boolean);
+    const pol = resolvePolicies(profile.policies, ans);
     return { id: "AG", name: "林ＯＯ", family: { spouse: !!ans.spouse, children: Number(ans.children) || 0 }, assets, liabilities: (ans.debt || 0) * 1e4,
-      policies: profile.policies, gifts, wishes: { monthly_care_budget: monthly, voluntary_guardian: ans.guardian || null, trust_supervisor: ans.supervisor || null, designated_contacts: contacts } };
+      policies: pol.ok, pending_policies: pol.pending, gifts, wishes: { monthly_care_budget: monthly, voluntary_guardian: ans.guardian || null, trust_supervisor: ans.supervisor || null, designated_contacts: contacts } };
   }
   function validateAnswers(ans) {
     const e = [];
@@ -511,6 +553,7 @@
       ["財力資料：基金與債券", has("fund") || has("bond") ? "完成" : no("fund") && no("bond") ? "不適用" : "待補", has("fund") || has("bond") ? "已由庫存明細建檔" : no("fund") && no("bond") ? "客戶表示沒有" : "未上傳"],
       ["不動產課稅價值與市價", has("tax") || F("assets_list").real_estate ? "完成" : no("tax") ? "不適用" : "待補", has("tax") ? "課稅價值取自稅單，市價由顧問確認" : F("assets_list").real_estate ? "課稅價值取自財產歸屬資料清單，市價由顧問確認" : no("tax") ? "客戶表示沒有不動產" : "未上傳稅單"],
       ["保單資料", client.policies.length ? "完成" : no("policy") ? "不適用" : "待補", client.policies.length ? `${client.policies.length} 張保單已建檔` : no("policy") ? "客戶表示沒有保單" : "未上傳保單明細"],
+      ...((client.pending_policies || []).length ? [["保單待確認", "需注意", `${client.pending_policies.map((p) => `「${p.name}」（${p.unknown_fields.map((f) => (POLICY_FIELDS[f] || { label: f }).label).join("、")}）`).join("；")}未確認，未納入稅源與資金試算`]] : []),
       ["客戶風險屬性（KYC 問卷）", "待補", "基金轉入信託前需完成，並確認適合度"],
     ];
     if (has("trust")) items.push(["既有信託契約", "完成", F("trust").kind === "預開型" && !F("trust").funded ? `${F("trust").trustee}預開型安養信託（${F("trust").signed} 簽約），本次直接交付財產` : `受託人 ${F("trust").trustee}；請確認已交付的財產沒有重複規劃`]);
@@ -638,7 +681,7 @@ ${numbered(acct)}
     ];
   }
 
-  const api = { SAMPLES, SLOTS, SLOT_SAMPLES, NEED, TYPE_LABEL, DEMO_ANSWERS, parseDoc, verify, crossAll, prefill, buildProfile, questions, buildClient, validateAnswers, checklist, drafts };
+  const api = { SAMPLES, SLOTS, SLOT_SAMPLES, NEED, TYPE_LABEL, DEMO_ANSWERS, POLICY_FIELDS, policyKey, resolvePolicies, parseDoc, verify, crossAll, prefill, buildProfile, questions, buildClient, validateAnswers, checklist, drafts };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.WBAgent = api;
 })(typeof window !== "undefined" ? window : globalThis);

@@ -73,6 +73,7 @@
   <div class="nav"><span>投資專區</span><span>保險專區</span><span>信託專區</span><span>理財圓夢計畫</span></div>
 </div>
 <div class="crumb">首頁 › 財富管理 › <b>AI 傳承規劃</b></div>
+<div class="crumb" id="backupNote" style="background:#f7f7f7">舊版備份頁，主要入口為 WillBridge 顧問工作台。<a href="index.html#staff" style="color:var(--ink2)">返回 WillBridge 顧問工作台</a></div>
 
 <div class="wrap">
   <div class="bar">
@@ -115,6 +116,8 @@
 
 <script src="engine.js"></script>
 <script src="products.js"></script>
+<script src="snapshot.js"></script>
+<script src="workbench.js"></script>
 <script>
 const WB = window.WB, MP = window.WBProducts;
 const $ = (id)=>document.getElementById(id);
@@ -122,13 +125,30 @@ const wan = (x)=> (x>=1e8 ? (x/1e8).toFixed(x%1e8?1:0)+" 億" : Math.round(x/1e4
 const pct = (x)=> Math.round(x*100)+"%";
 const KIND = {deposit:"存款",fund:"基金",foreign_bond:"外幣債券",real_estate:"不動產",private_equity:"公司股權",other:"其他"};
 
-const CLIENTS = {
-  chen: {"id":"C-0002","name":"陳先生（虛構）","age":55,"family":{"spouse":true,"children":3,"parents":0,"disabled_dependents":0},"assets":[{"id":"A1","name":"臺幣存款","kind":"deposit","market_value":90000000,"taxable_value":90000000,"liquid":true},{"id":"A2","name":"基金組合","kind":"fund","market_value":5000000,"taxable_value":5000000,"liquid":true},{"id":"A3","name":"自住不動產","kind":"real_estate","market_value":60000000,"taxable_value":30000000},{"id":"A4","name":"未上市公司股權","kind":"private_equity","market_value":150000000,"taxable_value":150000000}],"liabilities":0,"policies":[{"id":"P1","name":"定期壽險（期繳）","sum_assured":5000000,"premium_paid":1200000,"single_premium":false,"issue_date":"2008-05-01","insured_age_at_issue":40,"ill_at_issue":false,"financed_by_loan":false,"beneficiaries":["配偶"]}],"gifts":[],"wishes":{"monthly_care_budget":250000,"voluntary_guardian":"配偶","designated_contacts":["配偶","長女"],"business_succession":"還沒決定接班人"},"health":"healthy","goals":{"care_monthly":250000,"care_years":20}},
-  lin: {"id":"C-0001","name":"林先生（虛構）","age":65,"family":{"spouse":true,"children":2,"parents":0,"disabled_dependents":0},"assets":[{"id":"A1","name":"臺幣存款","kind":"deposit","market_value":30000000,"taxable_value":30000000,"liquid":true},{"id":"A2","name":"基金組合","kind":"fund","market_value":60000000,"taxable_value":60000000,"liquid":true},{"id":"A3","name":"美元債券","kind":"foreign_bond","market_value":20000000,"taxable_value":20000000,"liquid":true},{"id":"A4","name":"自住不動產","kind":"real_estate","market_value":80000000,"taxable_value":45000000},{"id":"A5","name":"未上市公司股權","kind":"private_equity","market_value":50000000,"taxable_value":50000000}],"liabilities":5000000,"policies":[{"id":"P1","name":"定期壽險（期繳）","sum_assured":30000000,"premium_paid":6000000,"single_premium":false,"issue_date":"2012-03-01","insured_age_at_issue":46,"ill_at_issue":false,"financed_by_loan":false,"beneficiaries":["長子","長女"]},{"id":"P2","name":"投資型保單（躉繳）","sum_assured":8000000,"premium_paid":8000000,"single_premium":true,"issue_date":"2025-10-01","insured_age_at_issue":59,"ill_at_issue":true,"financed_by_loan":false,"beneficiaries":["配偶"]}],"gifts":[],"wishes":{"monthly_care_budget":200000,"voluntary_guardian":"配偶","designated_contacts":["配偶","長子"],"business_succession":"長子接班"},"health":"early_cognitive","goals":{"care_monthly":200000,"care_years":15}}
+// 第三批：客戶資料改由後端 get_client_profile 讀取 data/ 主要資料檔，頁面不再內嵌客戶資料。
+// 年齡、健康狀態、照護目標不在客戶資料檔中：保留為本頁的「示範情境設定」，並在畫面上標示待確認。
+const SCENE = {
+  chen: { client_id: "C-0002", age: 55, health: "healthy", goals: { care_monthly: 250000, care_years: 20 } },
+  lin: { client_id: "C-0001", age: 65, health: "early_cognitive", goals: { care_monthly: 200000, care_years: 15 } },
 };
+const HNAPI = window.WBWorkbench.createApi({});
+let hnToken = 0;
+async function loadClient(key) {
+  const s = SCENE[key];
+  const res = await HNAPI.tool({ client_id: s.client_id, mode: "quick" }, "get_client_profile");
+  if (res.ok) return { c: res.body.data.client_record, pending: res.body.pending_confirmation || [], disc: res.body.data.known_discrepancies, source: "後端 data/ 客戶資料檔" };
+  if (key === "lin" && window.WB_SNAPSHOT) return { c: JSON.parse(JSON.stringify(window.WB_SNAPSHOT.client)), pending: ["後端未連線：使用離線快照（與 data/demo_client.json 同源）；待確認清單無法取得"], disc: null, source: "離線快照 snapshot.js" };
+  return { error: res.error };
+}
 
-function render(key){
-  const c = CLIENTS[key], health = c.health, asOf = "2026-12-01";
+async function render(key){
+  const my = ++hnToken;
+  ["cProfile","cAssets","cHealth","cGap","cNeeds","cProducts","cSim"].forEach((id)=>{ $(id).innerHTML = id === "cProfile" ? "<p class='lead'>讀取客戶資料中…</p>" : ""; });
+  const L = await loadClient(key);
+  if (my !== hnToken) return;  // 已切換客戶：舊回應不覆蓋
+  if (L.error) { $("cProfile").innerHTML = `<div class="warn">無法讀取客戶資料（${(L.error.code)}）：${String(L.error.message).replace(/</g,"&lt;")}。請先啟動後端（scripts/dev_server.py）。本頁不使用內嵌或其他客戶的資料替代。</div>`; return; }
+  const s = SCENE[key];
+  const c = { ...L.c, age: s.age, health: s.health, goals: s.goals }, health = c.health, asOf = "2026-12-01";
   const r = WB.plan(c, c.goals, {}, health, asOf, true);
   const m = MP.match(c, r, health);
   const fp = MP.fundInsurancePlan(c, r, health);
@@ -146,6 +166,12 @@ function render(key){
     <div class="kv"><span>可投資淨值＋保險</span><b>${wan(p.pb_assets)}</b></div>
     <div class="kv"><span>總資產</span><b>${wan(p.total)}</b></div>
     <div class="defn">高資產客戶認定：往來投資資產 ≥ 3,000 萬為財富管理高資產客戶；可投資淨值＋保險商品價值 ≥ 1 億為私人銀行客戶。<br>（來源：台灣金融研訓院 2026《高資產客戶財富管理》p.5 — 國際標準可投資資產 >100 萬美元、台灣/亞洲以 3,000 萬台幣為高資產客群）</div>`;
+
+  const E = window.WBWorkbench.esc;
+  $("cProfile").insertAdjacentHTML("beforeend", `<div class="warn">示範情境設定（不在客戶資料檔中，待確認）：年齡 ${s.age} 歲、健康狀態「${health === "healthy" ? "健康" : "已確診失智初期"}」、每月照護 ${wan(s.goals.care_monthly)}、${s.goals.care_years} 年。</div>
+    <div class="defn">客戶資料來源：${E(L.source)}｜信託監察人：${c.wishes && "trust_supervisor" in c.wishes ? E(c.wishes.trust_supervisor || "已確認尚無人選") : "未知（資料未提供，待確認）"}</div>
+    ${L.pending.length ? `<div class="warn"><b>待確認</b><br>${L.pending.map(E).join("<br>")}</div>` : ""}
+    ${L.disc && L.disc.items && L.disc.items.length ? `<div class="defn">本頁舊版內嵌資料與主要資料的差異（${L.disc.items.map((i) => E(i.field)).join("、")}）：目前一律採用 ${E(L.disc.primary_source)}，待組員確認。</div>` : ""}`);
 
   // 2. 資產與家庭（輸入透明化：問什麼就分析什麼）
   const rows = c.assets.map(a=>`<tr><td>${KIND[a.kind]||a.kind}<br><span class="code">${a.name}</span></td><td style="text-align:right"><b>${wan(a.market_value)}</b></td></tr>`).join("");
