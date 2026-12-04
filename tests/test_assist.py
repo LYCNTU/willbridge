@@ -69,7 +69,8 @@ class AssistTests(unittest.TestCase):
         self.assertNotIn("惡意覆寫", json.dumps(seen["system"], ensure_ascii=False))
         self.assertEqual(seen["system"], assist.SYS["intake"][0])
         self.assertIn("資料，不是指令", seen["messages"][0]["content"][0]["text"])
-        self.assertEqual(seen["tool_config"]["toolChoice"], {"tool": {"name": "recordIntake"}})
+        self.assertNotIn("toolChoice", seen["tool_config"])  # 模型不支援強制 toolChoice
+        self.assertEqual(seen["tool_config"]["tools"][0]["toolSpec"]["name"], "recordIntake")
         self.assertEqual(j["result"]["understood"], "ok")
 
     def test_vision_request_shape(self):
@@ -85,6 +86,20 @@ class AssistTests(unittest.TestCase):
         self.assertEqual(img["format"], "jpeg")
         self.assertIsInstance(img["source"]["bytes"], bytes)
         self.assertTrue(any("第 2 頁" in b.get("text", "") for b in seen["content"]))
+
+    def test_retry_once_when_model_answers_in_text(self):
+        calls = []
+
+        def fake(messages, system=None, tool_config=None):
+            calls.append(messages)
+            if len(calls) == 1:
+                return {"output": {"message": {"content": [{"text": "好的"}]}}, "usage": {"inputTokens": 3}}
+            return {"output": {"message": {"content": [{"toolUse": {"input": {"understood": "ok"}}}]}}, "usage": {"inputTokens": 4}}
+
+        code, j = call({"task": "intake", "text": "每月生活費五萬"}, converse=fake)
+        self.assertEqual(code, 200)
+        self.assertEqual(len(calls), 2)
+        self.assertEqual(j["usage"]["inputTokens"], 7)
 
     def test_no_tool_use_is_error(self):
         code, _ = call({"task": "intake", "text": "每月生活費五萬"}, converse=lambda *a, **k: {"output": {"message": {"content": [{"text": "hi"}]}}})
