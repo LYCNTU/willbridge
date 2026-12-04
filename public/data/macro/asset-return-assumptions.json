@@ -1,0 +1,14 @@
+{
+  "schema": "WB-RETURN-1",
+  "notice": "示範假設（dataType=assumption）：長期年化報酬與波動度，非歷史回測結果、非報酬保證。待以可信市場資料校準。",
+  "buckets": {
+    "cash": { "label": "現金準備（存款／貨幣型）", "mu": 0.015, "sd": 0.01 },
+    "income": { "label": "收益／債券型", "mu": 0.04, "sd": 0.07 },
+    "growth": { "label": "成長型（股票型）", "mu": 0.065, "sd": 0.16 }
+  },
+  "correlation": { "cash_income": 0.1, "cash_growth": 0.0, "income_growth": 0.3 },
+  "inflationVolatility": { "living": 0.008, "medical": 0.01, "ltc": 0.012, "commonFactorShare": 0.6 },
+  "fx": { "annualVolatility": 0.07, "note": "只作用於已選入的外幣計價商品比重" },
+  "defaultFeeDrag": 0.0,
+  "simulation": { "sims": 1000, "seed": 20261204 }
+}

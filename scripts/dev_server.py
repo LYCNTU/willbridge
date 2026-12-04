@@ -1,4 +1,4 @@
-"""本機預覽：模擬 Vercel，靜態檔來自 public/，/api/tool、/api/agent、/api/extract、/api/plan 走 Python 函式。
+"""本機預覽：模擬 Vercel，靜態檔來自 public/，/api/tool、/api/agent、/api/extract、/api/plan、/api/assist 走 Python 函式。
 
 用法：python scripts/dev_server.py  → 打開 http://localhost:8000
 """
@@ -19,7 +19,9 @@ def load_handler(name: str):
 
 
 APIS = {"/api/tool": load_handler("tool"), "/api/agent": load_handler("agent"), "/api/extract": load_handler("extract"),
-        "/api/plan": load_handler("plan")}  # /api/plan：組員 V3（huanan.html）的單步 Bedrock Converse
+        "/api/plan": load_handler("plan"),  # /api/plan：組員 V3（huanan.html）的單步 Bedrock Converse
+        "/api/care": load_handler("care"),  # /api/care：照護引擎橋接（care_costs／care_pipeline），不呼叫 Bedrock
+        "/api/assist": load_handler("assist")}  # /api/assist：V6 多模態健檢辨識／語意理解／智慧建檔（Vercel 以 api/*.py 自動路由）
 
 
 class Dev(SimpleHTTPRequestHandler):

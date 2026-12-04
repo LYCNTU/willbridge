@@ -88,7 +88,7 @@ PROMPT = ("你是華南銀行的信託建檔助理。理專說這份應該是「
           "不是預期的種類也照實填。只記錄明確看到或聽到的內容，不要推測。外幣依文件上的匯率換算為新臺幣；"
           "沒有匯率就不要換算，並寫進 warnings。看不清楚、聽不清楚的地方寫進 warnings。"
           "遺囑請判斷形式與是否全文手寫；錄音錄影請先寫出逐字稿，再整理每月花費、監護人人選、要通知的人、是否保留自住房屋，"
-          "並記下在場的人。用繁體中文。")
+          "並記下在場的人。用繁體中文。請呼叫 record_document 工具回傳結果，不要用文字回答。")
 
 
 def build_block(mime: str, raw: bytes) -> list:
@@ -146,8 +146,7 @@ class handler(BaseHTTPRequestHandler):
             resp = bedrock.get_session().converse(
                 messages=[{"role": "user", "content": blocks + [{"text": PROMPT.format(hint=SLOT_HINT.get(slot, "客戶文件"))}]}],
                 tool_config={"tools": [{"toolSpec": {"name": "record_document", "description": "記錄文件內容",
-                                                     "inputSchema": {"json": SCHEMA}}}],
-                             "toolChoice": {"tool": {"name": "record_document"}}},
+                                                     "inputSchema": {"json": SCHEMA}}}]},  # 目前模型不支援強制 toolChoice
                 model_id=model,
             )
             out = next(b["toolUse"]["input"] for b in resp["output"]["message"]["content"] if "toolUse" in b)

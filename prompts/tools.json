@@ -166,7 +166,7 @@
   {
    "toolSpec": {
     "name": "estimateCareCosts",
-    "description": "估算各情境的長期照護與家庭照護（看護）支出，以及若長照 2.0 核定可抵扣的條件金額。",
+    "description": "估算各情境的長期照護與家庭照護（看護）支出（今日幣值）。careRateSource 列出的項目（聘僱住家看護、住宿式機構）來自 Python 照護費用資料庫，其餘為示範假設。ltcBenefitIfApprovedTotal 只是假設性給付估算（未核定、今日幣值、未折現），不是已核定給付，不可與任何費用相減。",
     "inputSchema": {
      "json": {
       "type": "object",
@@ -352,7 +352,7 @@
   {
    "toolSpec": {
     "name": "analyzeInsuranceGap",
-    "description": "比對各情境的醫療／照護需求與已確認保單給付，列出保障缺口（未確認保單不計）。",
+    "description": "比對各情境的醫療／照護需求與保單給付，列出保障缺口。只有狀態為「已確認適用」或「已核准理賠」的給付才會扣除；「已持有」與「理賠條件可能符合」列為待確認，不計。醫療險只扣條款涵蓋重大疾病住院／手術的部分。",
     "inputSchema": {
      "json": {
       "type": "object",
@@ -811,6 +811,296 @@
        "advisorSummary",
        "keyActions"
       ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "parseHealthImage",
+    "description": "讀取手機照片或掃描型 PDF 的辨識結果（已由 Bedrock 視覺模型辨識、經前端單位換算與參考範圍檢查，並由使用者確認或修正）。回傳每份文件擷取的數值、頁碼、確認狀態與品質問題。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "analyzeHealthTrends",
+    "description": "有兩個以上日期的健康數值時，描述各指標的變化（方向、幅度、是否跨過常用門檻）。只描述變化，不推論疾病進展。需先 buildHealthProfile。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "detectMissingInformation",
+    "description": "判斷已取得、缺少、矛盾與未確認的資訊，以及每項缺漏影響的範圍（blocking／financial／suitability／health／later）。不會詢問文件中已有的資訊。需先 buildHealthProfile。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "getTaiwanMacroIndicators",
+    "description": "取得臺灣總體經濟資料快照（CPI、GDP 預測、平均壽命等），每項含 dataType（actual／forecast／assumption）、verification（verified／unverified／pending）、來源機構、網址與發布日期。value 為 null 代表尚未取得。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "getEconomicScenarios",
+    "description": "列出可用的經濟情境與目前採用的經濟假設：一般通膨、醫療成本成長、長照成本成長、年金調整、報酬調整、退休初期下跌、匯率趨勢與規劃終點。皆為規劃假設，不是官方長期預測。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "setEconomicAssumptions",
+    "description": "設定主試算採用的經濟情境，或個別覆寫通膨參數（小數，例如 0.04＝4%）與規劃終點年齡。會使現金流與模擬失效，需重新 calculateCashflow。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenario": {
+        "type": "string",
+        "enum": [
+         "low",
+         "base",
+         "high",
+         "market_crash",
+         "fx_adverse",
+         "longevity_multi"
+        ]
+       },
+       "livingInflation": {
+        "type": "number"
+       },
+       "medicalInflation": {
+        "type": "number"
+       },
+       "ltcInflation": {
+        "type": "number"
+       },
+       "pensionAdjustment": {
+        "type": "number"
+       },
+       "horizonAge": {
+        "type": "number",
+        "description": "規劃終點年齡 80–110"
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "getLongevityAssumptions",
+    "description": "取得長壽風險設定：可用規劃終點（90／95／100／自訂）、平均壽命參考資料與限制。長壽是壓力測試，不是個人壽命預測。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "projectCostGrowth",
+    "description": "依目前經濟假設，計算生活費、醫療費與長照費（若發生）在不同年齡的每月金額（分別套用各自的成長率）。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string",
+        "description": "以該情境的照護費用作為長照基準；省略則用規劃情境"
+       },
+       "ages": {
+        "type": "array",
+        "items": {
+         "type": "number"
+        }
+       }
+      },
+      "required": []
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "runEconomicStressTest",
+    "description": "在相同健康情境、配置與亂數種子下，比較多個經濟情境的結果（達標機率、期末資產名目／實質、耗盡年齡、照護資金缺口）。不改變主試算。需先 calculateCashflow。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string"
+       },
+       "economicScenarios": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "enum": [
+          "low",
+          "base",
+          "high",
+          "market_crash",
+          "fx_adverse",
+          "longevity_multi"
+         ]
+        }
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "scenarioId",
+       "economicScenarios"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "calculateRealPurchasingPower",
+    "description": "比較名目與實質（以今日物價衡量）的資產、支出與傳承金額，使用一般生活費通膨作為物價指數。需先 calculateCashflow。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "scenarioId": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "scenarioId"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "updateCustomerGoals",
+    "description": "客戶提出新需求時，寫入新的結構化規劃參數，回傳受影響的工具（affectedTools）與失效的結果。KYC 不可由此修改。金額單位：元；通膨用小數。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {
+       "changes": {
+        "type": "object",
+        "properties": {
+         "legacyTarget": {
+          "type": "number"
+         },
+         "successTarget": {
+          "type": "number"
+         },
+         "horizonAge": {
+          "type": "number"
+         },
+         "monthlyLiving": {
+          "type": "number"
+         },
+         "livingInflation": {
+          "type": "number"
+         },
+         "medicalInflation": {
+          "type": "number"
+         },
+         "ltcInflation": {
+          "type": "number"
+         },
+         "economicScenario": {
+          "type": "string",
+          "enum": [
+           "low",
+           "base",
+           "high",
+           "market_crash",
+           "fx_adverse",
+           "longevity_multi"
+          ]
+         },
+         "carePreference": {
+          "type": "string",
+          "enum": [
+           "home",
+           "institution"
+          ]
+         },
+         "careYearsOverride": {
+          "type": "number",
+          "description": "照護期間（年），用於「若需十年長照」"
+         },
+         "noNewInsurance": {
+          "type": "boolean"
+         },
+         "extraCashReserveMonths": {
+          "type": "number",
+          "description": "額外保留的現金月數"
+         }
+        }
+       },
+       "reason": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "changes",
+       "reason"
+      ]
+     }
+    }
+   }
+  },
+  {
+   "toolSpec": {
+    "name": "compareFinancialPlans",
+    "description": "比較調整前的方案版本與目前方案：目標、參數、重跑的工具、財務需求、達標機率、照護準備金、商品配置、傳承與仍未達成的目標。需先完成 validatePlan。",
+    "inputSchema": {
+     "json": {
+      "type": "object",
+      "properties": {},
+      "required": []
      }
     }
    }

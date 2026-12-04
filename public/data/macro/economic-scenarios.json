@@ -1,0 +1,13 @@
+{
+  "schema": "WB-ECON-1",
+  "notice": "規劃假設（dataType=assumption），不是臺灣政府的長期經濟預測。短期官方 CPI 預測不外推為三十年固定通膨；GDP 成長率不作為資產報酬。",
+  "default": "base",
+  "scenarios": [
+    { "id": "low", "name": "低通膨、較低照護成本", "livingInflation": 0.01, "medicalInflation": 0.015, "ltcInflation": 0.02, "pensionAdjustment": 0.0, "returnShift": 0.0, "crash": null, "fxDrift": 0.0, "horizonAge": null },
+    { "id": "base", "name": "基準情境", "livingInflation": 0.02, "medicalInflation": 0.03, "ltcInflation": 0.04, "pensionAdjustment": 0.0, "returnShift": 0.0, "crash": null, "fxDrift": 0.0, "horizonAge": null },
+    { "id": "high", "name": "高通膨、高照護成本", "livingInflation": 0.04, "medicalInflation": 0.05, "ltcInflation": 0.06, "pensionAdjustment": 0.0, "returnShift": 0.0, "crash": null, "fxDrift": 0.0, "horizonAge": null },
+    { "id": "market_crash", "name": "退休初期市場下跌（報酬順序風險）", "livingInflation": 0.02, "medicalInflation": 0.03, "ltcInflation": 0.04, "pensionAdjustment": 0.0, "returnShift": 0.0, "crash": { "growth": [-0.3, -0.12], "income": [-0.08, 0.0], "cash": [0.01, 0.01] }, "fxDrift": 0.0, "horizonAge": null },
+    { "id": "fx_adverse", "name": "新臺幣升值（外幣資產不利）", "livingInflation": 0.02, "medicalInflation": 0.03, "ltcInflation": 0.04, "pensionAdjustment": 0.0, "returnShift": 0.0, "crash": null, "fxDrift": -0.03, "horizonAge": null },
+    { "id": "longevity_multi", "name": "活到 100 歲＋高照護成本", "livingInflation": 0.025, "medicalInflation": 0.04, "ltcInflation": 0.06, "pensionAdjustment": 0.0, "returnShift": -0.005, "crash": null, "fxDrift": 0.0, "horizonAge": 100 }
+  ]
+}

@@ -25,8 +25,8 @@ from willbridge import api_service as svc  # noqa: E402  共用：權杖、統�
 
 PROMPTS = ROOT / "prompts"
 ORDER = ["base.md", "orchestrator.md", "health-document-parser.md", "health-risk.md", "life-scenario.md",
-         "financial-planning.md", "investment.md", "insurance.md", "trust-estate.md", "product-matching.md",
-         "validation.md", "report-generator.md"]
+         "macroeconomic-analysis.md", "financial-planning.md", "investment.md", "insurance.md", "trust-estate.md", "product-matching.md",
+         "validation.md", "replanning.md", "report-generator.md"]
 MAX_BODY = 900_000
 MAX_MESSAGES = 90
 

@@ -24,6 +24,8 @@ Z = {"client_id": "zhang_handout_2026", "member_id": "mr", "scenario_id": "sim_m
 ENV_KEYS = ("BEDROCK_MODEL_ID", "BEDROCK_MEDIA_MODEL_ID", "WILLBRIDGE_BEDROCK_MODE", svc.TOKEN_ENV, svc.AI_CALL_LIMIT_ENV,
             "BEDROCK_RATE_LOCK", "BEDROCK_MAX_RPS")
 ARN = "arn:aws:iam::123456789012:role/secret-demo-role"
+# /api/plan 回報的工具數以 prompts/tools.json 為準（V3 時為 28 個，V6 增加到 40 個；不再寫死數字）
+N_PLAN_TOOLS = len(json.loads((Path(__file__).resolve().parent.parent / "prompts" / "tools.json").read_text(encoding="utf-8"))["tools"])
 ORIGINAL_8 = {"plan_trust", "incapacity_stress_test", "estate_tax_estimate", "tax_risk_lint", "check_action",
               "trigger_verify", "behavior_scan", "search_hua_nan_products"}
 
@@ -236,7 +238,7 @@ class HttpTests(unittest.TestCase):
     def test_plan_mock_is_503_and_not_real(self):
         clean_env(self, WILLBRIDGE_BEDROCK_MODE="mock")
         st, b = self.call("plan")
-        self.assertEqual((st, b["mode"], b["ai_mode"], b["real_ai"], len(b["tools"])), (200, "mock", "mock", False, 28))
+        self.assertEqual((st, b["mode"], b["ai_mode"], b["real_ai"], len(b["tools"])), (200, "mock", "mock", False, N_PLAN_TOOLS))
         st, b = self.call("plan", "POST", self.MSGS)
         self.assertEqual((st, b["offline"], b["real_ai"]), (503, True, False))
 
@@ -297,14 +299,18 @@ class HttpTests(unittest.TestCase):
 
 # ---------------------------------------------------------------- 前端入口與部署設定
 class WiringTests(unittest.TestCase):
-    def test_index_has_v3_entry_and_huanan_has_back_link(self):
+    def test_index_has_v3_entry_and_huanan_has_no_legacy_links(self):
         idx = (ROOT / "public" / "index.html").read_text(encoding="utf-8")
         hn = (ROOT / "public" / "huanan.html").read_text(encoding="utf-8")
         self.assertIn('href="huanan.html"', idx)
         self.assertIn("AI 健康與財富規劃", idx)
         self.assertIn("資料不會自動帶入", idx)
-        self.assertIn('href="index.html"', hn)
-        self.assertIn("返回 WillBridge 顧問工作台", hn)
+        # 競賽展示以 huanan.html 為唯一主體：不再有返回舊版工作台的連結與說明列
+        self.assertNotIn('href="index.html"', hn)
+        self.assertNotIn("返回 WillBridge 顧問工作台", hn)
+        self.assertNotIn("舊版工作台", hn)
+        self.assertIn('id="healthSynth"', hn)
+        self.assertIn("function careBridge", hn)
         for marker in ('id="staff"', "wb-flow", "workbench.js"):  # 第四批工作台仍在
             self.assertIn(marker, idx)
 
@@ -312,7 +318,7 @@ class WiringTests(unittest.TestCase):
         spec = importlib.util.spec_from_file_location("dev_server_merge_test", ROOT / "scripts" / "dev_server.py")
         mod = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(mod)
-        self.assertEqual(set(mod.APIS), {"/api/tool", "/api/agent", "/api/extract", "/api/plan"})
+        self.assertEqual(set(mod.APIS), {"/api/tool", "/api/agent", "/api/extract", "/api/plan", "/api/assist", "/api/care"})
 
     def test_vercel_and_requirements(self):
         cfg = json.loads((ROOT / "vercel.json").read_text(encoding="utf-8"))
@@ -321,7 +327,7 @@ class WiringTests(unittest.TestCase):
             self.assertIn(d, inc)
         req = (ROOT / "requirements.txt").read_text(encoding="utf-8").lower()
         self.assertIn("boto3", req)
-        for f in ("tool", "agent", "extract", "plan"):
+        for f in ("tool", "agent", "extract", "plan", "assist", "care"):
             self.assertTrue((ROOT / "api" / f"{f}.py").exists(), f)
 
 

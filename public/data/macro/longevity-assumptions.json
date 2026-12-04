@@ -1,0 +1,9 @@
+{
+  "schema": "WB-LONGEVITY-1",
+  "notice": "長壽風險是財務壓力測試，不是個人壽命預測；不根據健檢數據推估死亡年齡。",
+  "planningHorizons": [90, 95, 100],
+  "defaultHorizon": { "general": 95, "longevityScenarioF": 100 },
+  "customRange": [80, 110],
+  "referenceIndicators": ["life_expectancy_2025_total", "life_expectancy_2025_male", "life_expectancy_2025_female", "remaining_life_65"],
+  "limitations": ["年齡別平均餘命（65 歲）尚未匯入，因此不以平均餘命自動決定規劃終點"]
+}

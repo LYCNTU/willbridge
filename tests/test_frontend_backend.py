@@ -151,7 +151,12 @@ class AgentBodyTests(unittest.TestCase):
 class DevServerAndExtractTests(unittest.TestCase):
     def test_dev_server_routes_extract(self):
         mod = load_module(ROOT / "scripts" / "dev_server.py", "dev_server_under_test")
-        self.assertEqual(set(mod.APIS), {"/api/tool", "/api/agent", "/api/extract"})
+        required = {"/api/tool", "/api/agent", "/api/extract"}                     # 第二、三批的必要端點：不得消失
+        self.assertTrue(required <= set(mod.APIS), required - set(mod.APIS))
+        # 目前完整的路由（V3 的 /api/plan、V6 的 /api/assist、照護引擎橋接的 /api/care）；新增或移除端點時要同步更新這裡與 vercel 的 api/*.py
+        self.assertEqual(set(mod.APIS), required | {"/api/plan", "/api/assist", "/api/care"})
+        for path in mod.APIS:                                                      # 每個路由都要有對應的 Vercel 函式檔
+            self.assertTrue((ROOT / "api" / f"{path.rsplit('/', 1)[1]}.py").exists(), path)
 
     def test_extract_keeps_unknown_policy_fields_null(self):
         ex = load_module(ROOT / "api" / "extract.py", "extract_under_test")
@@ -164,6 +169,24 @@ class DevServerAndExtractTests(unittest.TestCase):
             self.assertIn(k, p["unknown_fields"])
         self.assertIs(p["single_premium"], False)  # 文件有寫的值保留
         self.assertNotIn("single_premium", p["unknown_fields"])
+
+
+# 公開檔案（public/）的憑證掃描。要分清楚三種東西：
+#   1) 環境變數名稱（WILLBRIDGE_API_TOKEN）與 HTTP header 名稱（X-WillBridge-Token）：只是名稱，前端需要它們來傳遞「使用者執行時輸入」的權杖，可以出現。
+#   2) AWS 憑證名稱（AWS_SECRET_ACCESS_KEY 等）與金鑰格式（AKIA／ASIA、Bearer、私鑰區塊）：前端完全不需要，一律禁止。
+#   3) 寫死的權杖值（名稱後面直接接字串常值）：禁止；名稱後面接變數或樣板（例如 "X-WillBridge-Token": t）才允許。
+FORBIDDEN_AWS_NAMES = ("AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "AWS_SESSION_TOKEN")
+SECRET_PATTERNS = (
+    ("AWS access key id", re.compile(r"\b(?:AKIA|ASIA)[0-9A-Z]{16}\b")),
+    ("aws_secret", re.compile(r"aws_secret", re.I)),
+    ("寫死的權杖值", re.compile(r"""(?:WILLBRIDGE_API_TOKEN|X-WillBridge-Token)["']?\s*[:=]\s*["'`][^"'`$\s]{4,}""", re.I)),
+    ("Bearer 權杖", re.compile(r"\bBearer\s+[A-Za-z0-9._~+/=-]{16,}")),
+    ("私鑰區塊", re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")),
+)
+
+
+def secret_violations(text):
+    return [n for n in FORBIDDEN_AWS_NAMES if n in text] + [name for name, rx in SECRET_PATTERNS if rx.search(text)]
 
 
 class StaticFrontendTests(unittest.TestCase):
@@ -194,10 +217,39 @@ class StaticFrontendTests(unittest.TestCase):
         self.assertEqual(client, asdict(cpf.load_quick_client("C-0001")))
 
     def test_no_secrets_or_tokens_in_public_files(self):
-        for f in list(PUBLIC.glob("*.js")) + list(PUBLIC.glob("*.html")):
-            t = f.read_text(encoding="utf-8")
-            for s in ("WILLBRIDGE_API_TOKEN", "AWS_SECRET_ACCESS_KEY", "AWS_ACCESS_KEY_ID", "X-WillBridge-Token", "aws_secret"):
-                self.assertNotIn(s, t, f"{f.name}: {s}")
+        files = list(PUBLIC.glob("*.js")) + list(PUBLIC.glob("*.html"))
+        self.assertTrue(files)
+        for f in files:
+            self.assertEqual(secret_violations(f.read_text(encoding="utf-8")), [], f.name)
+
+    def test_secret_scanner_flags_real_credentials_and_hardcoded_tokens(self):
+        bad = [
+            'const AWS_SECRET_ACCESS_KEY = "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY";',
+            "AWS_ACCESS_KEY_ID=AKIAIOSFODNN7EXAMPLE", "AKIAIOSFODNN7EXAMPLE", "ASIAIOSFODNN7EXAMPLE", "AWS_SESSION_TOKEN=IQoJb3JpZ2luX2Vj",
+            'fetch(u, { headers: { "X-WillBridge-Token": "prod-secret-123" } })',
+            "headers: { 'X-WillBridge-Token': 'prod-secret-123' }",
+            'const WILLBRIDGE_API_TOKEN = "abcd1234";', "WILLBRIDGE_API_TOKEN='abcd1234'",
+            "Authorization: Bearer abcdefghijklmnopqrstuvwxyz012345", "-----BEGIN RSA PRIVATE KEY-----",
+        ]
+        for text in bad:
+            self.assertTrue(secret_violations(text), text)
+
+    def test_secret_scanner_allows_names_and_runtime_supplied_tokens(self):
+        ok = [
+            'headers: { ...h, "X-WillBridge-Token": t }',                      # header 名稱＋變數
+            "headers: { 'X-WillBridge-Token': `${tok}` }",                     # header 名稱＋樣板
+            "// 伺服器設定 WILLBRIDGE_API_TOKEN 時，/api/plan 需要 X-WillBridge-Token",   # 環境變數名稱出現在說明
+            "const t = sessionStorage.getItem(TOKEN_KEY);",
+            "這個伺服器需要存取權杖（X-WillBridge-Token）",
+        ]
+        for text in ok:
+            self.assertEqual(secret_violations(text), [], text)
+
+    def test_front_end_token_comes_from_user_input_not_source(self):
+        hn = (PUBLIC / "huanan.html").read_text(encoding="utf-8")
+        self.assertIn('"X-WillBridge-Token": t', hn)                           # 值來自變數
+        self.assertIn("sessionStorage.getItem(TOKEN_KEY)", hn)
+        self.assertIn("window.prompt(", hn)                                    # 權杖由使用者在執行時輸入，只存在該分頁
 
 
 if __name__ == "__main__":

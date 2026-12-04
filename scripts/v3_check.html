@@ -7,9 +7,9 @@
 <script src="../public/engine.js"></script>
 <script src="../public/products.js"></script>
 <script src="../public/care.js"></script>
-<script src="../public/health.js"></script>
+<script src="../public/health.js?v=6h"></script>
 <script src="../public/catalog.js"></script>
-<script src="../public/runtime.js"></script>
+<script src="../public/runtime.js?v=6h"></script>
 <script src="../public/demo_clients.js"></script>
 <script>
 const H = WBHealth, CAT = WBCatalog, R = WBRuntime, out = document.getElementById("out"), results = [];
@@ -57,7 +57,9 @@ const wan = (x) => Math.round(x / 1e4);
     check("RT04", ["A", "B", "C"].every((k) => runs[k].log.every((l) => R.TOOLS[l.tool] && typeof l.ms === "number")), "執行紀錄每一步都是真實工具呼叫");
     check("RT05", ["A", "B", "C"].every((k) => runs[k].ctx.selections.every((s) => s.eligibilityStatus !== "ineligible" && s.requiresHumanReview && s.sourceURL !== undefined && s.relatedScenarioIds && s.planningPurpose)), "選入商品都有狀態、來源、情境與用途，且需人工確認");
     check("RT06", runs.C.ctx.selections.some((s) => s.category === "trust" && s.purpose === "care_payment") && !runs.A.ctx.selections.some((s) => s.purpose === "care_payment"), "C 選入照護支付信託、A 不需要");
-    check("RT07", new Set(["A", "B", "C"].map((k) => runs[k].ctx.selections.map((s) => s.productId + s.purpose + s.amount).join())).size === 3, "三組客戶商品方案不同");
+    // V6：蒙地卡羅扣除商品年費後，A 與 B（財務條件相同）最後可能選到相同商品；規格只要求「合理的下游影響」，不要求商品一定不同
+    const planKey = (k) => [runs[k].ctx.planning, wan(runs[k].ctx.cashflows[runs[k].ctx.planning].totalNeedPV), runs[k].ctx.selections.map((s) => s.productId + s.purpose + s.amount).join()].join("|");
+    check("RT07", new Set(["A", "B", "C"].map(planKey)).size === 3 && planKey("A").split("|")[2] !== planKey("C").split("|")[2], `三組客戶方案不同（規劃情境／需求現值／商品）；A 與 C 商品不同${planKey("A").split("|")[2] === planKey("B").split("|")[2] ? "；A、B 財務條件相同，商品相同但規劃情境與需求不同" : ""}`);
     check("RT08", ["A", "B", "C"].every((k) => runs[k].report.unverifiedNumbers.length === 0), "報告摘要中的數字都能對應工具輸出");
 
     // ---- AC25：沒有可行方案 → 停止並說明（不強行產生合格結論）

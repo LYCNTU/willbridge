@@ -1,0 +1,242 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>WillBridge V6 checks</title>
+<style>body{font:13px/1.5 monospace;margin:16px}.ok{color:#0a7}.bad{color:#c00;font-weight:bold}.info{color:#555}</style>
+<h3>WillBridge V6 — 多模態建檔、缺漏引擎、臺灣總經與通膨、方案調整（python -m http.server 後開 /scripts/v6_check.html）</h3>
+<p class="info">本頁在瀏覽器執行程式端工具（規則式驅動與假 Bedrock 協定測試）。真正的 Bedrock 影像辨識與 AI 對話需在線上測試，不在本頁範圍。</p>
+<div id="out"></div>
+<script src="../public/engine.js"></script>
+<script src="../public/products.js"></script>
+<script src="../public/care.js"></script>
+<script src="../public/health.js?v=6h"></script>
+<script src="../public/catalog.js?v=6h"></script>
+<script src="../public/runtime.js?v=6h"></script>
+<script src="../public/demo_clients.js?v=6h"></script>
+<script type="module">
+const H = WBHealth, CAT = WBCatalog, R = WBRuntime, out = document.getElementById("out"), results = [];
+const line = (t, cls) => { const d = document.createElement("div"); d.className = cls || "info"; d.textContent = t; out.appendChild(d); };
+function check(id, cond, msg) { results.push({ id, ok: !!cond, msg }); line(`${cond ? "PASS" : "FAIL"} ${id} ${msg}`, cond ? "ok" : "bad"); }
+const fetcher = (u) => fetch("../public/" + u).then((r) => { if (!r.ok) throw new Error(u + " " + r.status); return r.text(); });
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const wan = (x) => Math.round(x / 1e4);
+async function input(key, mutate) {
+  const d = WBDemos.DEMOS[key]; const docs = await WBDemos.loadDocs(d, fetcher);
+  const i = { client: clone(d.client), docs: docs.map((x) => x.kind === "pdf" ? { ...x, kind: "text" } : x), icope: d.icope, manual: [] };
+  if (mutate) mutate(i); return i;
+}
+let PDFJS;
+async function pdfText(path) {
+  if (!PDFJS) { PDFJS = await import("https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.min.mjs"); PDFJS.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/4.4.168/pdf.worker.min.mjs"; }
+  const buf = await (await fetch("../public/" + path)).arrayBuffer();
+  const pdf = await PDFJS.getDocument({ data: buf }).promise; const pages = [];
+  for (let i = 1; i <= pdf.numPages; i++) { const c = await (await pdf.getPage(i)).getTextContent(); let t = "", y0 = null; for (const it of c.items) { const y = it.transform[5]; if (y0 !== null && Math.abs(y - y0) > 3) t += "\n"; t += it.str + " "; y0 = y; } pages.push(t + "\n"); }
+  return { text: pages.join(""), pages, numPages: pdf.numPages };
+}
+const rec = (doc, k) => doc.records.find((r) => r.key === k);
+try {
+  const C = await CAT.load(fetcher);
+  const MACRO = Object.fromEntries(await Promise.all([["indicators", "taiwan-indicators.json"], ["scenarios", "economic-scenarios.json"], ["returns", "asset-return-assumptions.json"], ["longevity", "longevity-assumptions.json"]].map(async ([k, f]) => [k, JSON.parse(await fetcher("data/macro/" + f))])));
+
+  /* ===== 1. 文件解析：參考值不是結果、單位換算、單位不明 ===== */
+  const sr = H.stripRanges("空腹血糖 Glucose AC 3.9-5.5 6.8 mmol/L H");
+  check("P01", sr.ranges.includes("3.9-5.5") && !/3\.9|5\.5/.test(sr.text) && /6\.8/.test(sr.text), `參考區間先移除：ranges=${JSON.stringify(sr.ranges)} → 剩「${sr.text.trim()}」`);
+  const F = await pdfText("samples/v6/lab_table_F.pdf");
+  const pF = H.parseHealthText(F.text, "lab_table_F.pdf");
+  const g = rec(pF, "fastingGlucose"), a1c = rec(pF, "hba1c"), ldl = rec(pF, "ldl"), cr = rec(pF, "creatinine"), ua = rec(pF, "uricAcid");
+  line(`F 解析：${pF.records.map((r) => `${r.key}=${r.value}${r.unit}(${r.status}${r.referenceRange ? " ref " + r.referenceRange : ""})`).join("、")}`);
+  check("P02", g && g.value >= 120 && g.value <= 125 && g.status === "converted" && a1c && Math.abs(a1c.value - 6.5) <= 0.1 && ldl && ldl.value >= 160 && ldl.value <= 165,
+    `表格版 PDF（參考值在前、SI 單位）：血糖 6.8 mmol/L → ${g && g.value} mg/dL；HbA1c 47 mmol/mol → ${a1c && a1c.value}%；LDL 4.2 mmol/L → ${ldl && ldl.value}`);
+  check("P03", cr && Math.abs(cr.value - 1.0) <= 0.05 && ua && Math.abs(ua.value - 6.4) <= 0.15 && ![g, a1c, ldl, cr, ua].some((r) => r && ["3.9", "5.5", "20", "42", "84", "357"].includes(String(r.originalValue))),
+    `µmol/L 換算：肌酸酐 88 → ${cr && cr.value} mg/dL、尿酸 381 → ${ua && ua.value} mg/dL；沒有任何數值取到參考區間邊界`);
+  const Hd = await pdfText("samples/v6/missing_report_H.pdf");
+  const pH = H.parseHealthText(Hd.text, "missing_report_H.pdf"), tc = rec(pH, "totalCholesterol");
+  line(`H 解析：${pH.records.map((r) => `${r.key}=${r.value}${r.unit}(${r.status})`).join("、")}`);
+  check("P04", tc && tc.status === "unit_unconfirmed", `總膽固醇「210」沒有單位 → ${tc && tc.status}（不自行假設 mg/dL）`);
+  const hpH = H.buildHealthProfile({ person: { age: 74, sex: "F" }, parsed: [pH], manual: [], icope: {} });
+  check("P05", !hpH.fields.totalCholesterol && hpH.pendingRecords.some((r) => r.key === "totalCholesterol"), "單位不明的數值不進入風險分析，改列待確認（pendingRecords）");
+  check("P06", pF.records.every((r) => r.fieldId && "sourceDocument" in r && "confirmationStatus" in r && "requiresReview" in r && "originalText" in r), "每筆紀錄都有 V6 HealthProfile 欄位（fieldId、sourceDocument、confirmationStatus、requiresReview、originalText…）");
+
+  /* ===== 2. 影像辨識結果後處理（固定輸入：模擬 recordHealthDocument 的輸出；非真實 Bedrock） ===== */
+  const ext = { documentType: "health_checkup", examinationDate: "2026/09/18", person: { age: 72, sex: "女" }, measurements: [
+    { fieldId: "bp", fieldName: "血壓", resultText: "146/86", unit: "mmHg", page: 1, originalText: "收縮壓 146 舒張壓 86", examinationDate: "2026/09/18" },
+    { fieldId: "fastingGlucose", resultText: "112", value: 112, unit: "mg/dL", referenceRange: "70-99", abnormalFlag: "H", page: 1, examinationDate: "2026/09/18" },
+    { fieldId: "fastingGlucose", resultText: "104", value: 104, unit: "mg/dL", referenceRange: "70-99", page: 1, examinationDate: "2025/09/20" },
+    { fieldId: "egfr", resultText: "57", value: 57, unit: "mL/min/1.73m²", referenceRange: ">60", abnormalFlag: "L", page: 1, examinationDate: "2026/09/18" },
+    { fieldId: "egfr", resultText: "66", value: 66, unit: "mL/min/1.73m²", referenceRange: ">60", page: 1, examinationDate: "2025/09/20" },
+    { fieldId: "ldl", resultText: "<130", value: 130, unit: "mg/dL", referenceRange: "<130", page: 1, examinationDate: "2026/09/18" },
+    { fieldId: "hdl", resultText: "", value: null, unit: "mg/dL", legible: false, page: 1, examinationDate: "2026/09/18" },
+    { fieldId: "hba1c", resultText: "44", value: 44, unit: "mmol/mol", page: 1, examinationDate: "2026/09/18" },
+    { fieldId: "uricAcid", resultText: "7.1", value: 7.1, unit: "毫克", page: 1, examinationDate: "2026/09/18" },
+  ], diagnoses: [], familyHistory: [], medications: [], lifestyle: {}, functional: {}, doctorAdvice: ["三個月內追蹤"], qualityIssues: [], missingImportant: ["認知功能評估"], warnings: [] };
+  const px = H.fromExtraction(ext, { name: "photo_report_D.jpg", page: 1, method: "image" });
+  line(`影像辨識後處理：${px.records.map((r) => `${r.key}@${r.date}=${r.value}(${r.status})`).join("、")}`);
+  const sys = px.records.find((r) => r.key === "systolicBP"), ldlx = rec(px, "ldl"), hdlx = rec(px, "hdl"), a1cx = rec(px, "hba1c"), uax = rec(px, "uricAcid");
+  check("V01", sys && sys.value === 146 && px.records.some((r) => r.key === "diastolicBP" && r.value === 86) && px.records.filter((r) => r.key === "fastingGlucose").length === 2,
+    "血壓 146/86 拆成收縮／舒張；同一項目兩個年度欄位各自保留日期");
+  check("V02", ldlx && ldlx.status === "needs_confirm" && hdlx && hdlx.status === "illegible" && hdlx.value === null && a1cx.value === 6.2 && a1cx.status === "converted" && uax.status === "unit_unconfirmed",
+    `LDL 結果欄與參考值相同（<130）→ ${ldlx && ldlx.status}；HDL 看不清楚 → ${hdlx && hdlx.status}（null，不猜）；HbA1c 44 mmol/mol → ${a1cx && a1cx.value}%；尿酸單位「毫克」→ ${uax && uax.status}`);
+  const pg2 = H.fromExtraction({ ...ext, measurements: [{ fieldId: "fastingGlucose", resultText: "118", value: 118, unit: "mg/dL", page: 2, examinationDate: "2026/09/18" }] }, { name: "photo_report_D.jpg", page: 2, method: "image" });
+  const merged = H.mergeHealthDocuments([px, pg2], "photo_report_D.jpg"), mg = merged.records.find((r) => r.key === "fastingGlucose" && r.date === "2026-09-18");
+  check("V03", mg && mg.status === "conflict" && merged.warnings.some((w) => /不同/.test(w)), `多頁合併：同日期血糖 112（第 1 頁）vs 118（第 2 頁）→ ${mg && mg.status}，列出差異不自行選擇`);
+  check("V04", H.fromExtraction({ documentType: "unreadable", qualityIssues: ["模糊"] }, { name: "blurry_I.jpg" }).error, "模型回報無法辨識 → 明確錯誤，請重拍或手動輸入（不產生數值）");
+
+  /* ===== 3. 健康趨勢（G 2024 vs 2026 兩份真實 PDF） ===== */
+  const G1 = H.parseHealthText((await pdfText("samples/v6/report_G_2024.pdf")).text, "report_G_2024.pdf"), G2 = H.parseHealthText((await pdfText("samples/v6/report_G_2026.pdf")).text, "report_G_2026.pdf");
+  G1.name = "report_G_2024.pdf"; G2.name = "report_G_2026.pdf";
+  const hpG = H.buildHealthProfile({ person: { age: 70, sex: "M" }, parsed: [G1, G2], manual: [], icope: {} });
+  const TG = H.analyzeHealthTrends(hpG), tg = TG.items.find((x) => x.fieldId === "fastingGlucose"), te = TG.items.find((x) => x.fieldId === "egfr");
+  line(`G 趨勢：${TG.items.map((x) => `${x.fieldId} ${x.from}→${x.to}${x.crossedThresholds.length ? "（" + x.crossedThresholds.join("、") + "）" : ""}${x.needsFollowUp ? " 需追蹤" : ""}`).join("；")}`);
+  check("T01", hpG.fields.fastingGlucose.value === 132 && tg && tg.from === 106 && tg.to === 132 && tg.crossedThresholds.length && tg.needsFollowUp && te && te.from === 79 && te.to === 58 && te.needsFollowUp,
+    `兩年報告：目前值取最新（血糖 ${hpG.fields.fastingGlucose.value}）；血糖 106→132 跨過 ${tg && tg.crossedThresholds.join("、")}；eGFR 79→58 需追蹤`);
+  check("T02", /不構成醫療診斷/.test(TG.limitation) && TG.items.every((x) => /不足以判斷|仍需醫師/.test(x.note)), "趨勢只描述變化，兩個時間點不推論疾病進展");
+  const rB0 = H.assessHealthRisks(H.buildHealthProfile({ person: { age: 70, sex: "M" }, parsed: [G1], manual: [], icope: {} })), rB1 = H.assessHealthRisks(hpG);
+  const pri = (rs) => (rs.find((r) => /代謝|血糖/.test(r.riskCategory)) || {}).planningPriority;
+  check("T03", pri(rB0) !== pri(rB1), `新報告觸發重新評估：代謝風險 ${pri(rB0)} → ${pri(rB1)}`);
+
+  /* ===== 4. Missing Information Engine ===== */
+  const iA = await input("A");
+  const hpA = H.buildHealthProfile({ person: { age: iA.client.age, sex: iA.client.sex }, parsed: H.parseHealthDocuments(iA.docs).documents, manual: [], icope: iA.icope || {} });
+  const mA = H.detectMissingInformation({ ...iA, provided: { policies: false, kyc: false, monthlyIncome: true } }, hpA);
+  check("M01", mA.canProceed && mA.items.some((x) => x.id === "policies" && x.impact === "suitability") && mA.items.some((x) => x.id === "kyc") && !mA.items.some((x) => ["bp", "glucose", "monthlyIncome"].includes(x.id)),
+    `已在文件中的資訊不再詢問（血壓、血糖）；缺保單、KYC → 標示影響適合度但可繼續（${mA.canContinue}）`);
+  const mX = H.detectMissingInformation({ client: { ...clone(iA.client), finance: { ...iA.client.finance, monthlyLiving: 0 } } }, hpA);
+  check("M02", !mX.canProceed && mX.blocking.some((q) => /生活費/.test(q)), "缺少每月生活費（必要）→ 暫停規劃並提問");
+  const mG = H.detectMissingInformation({ client: { age: 74, sex: "F", finance: { deposits: 1e6, monthlyLiving: 3e4 } } }, hpH);
+  check("M03", mG.items.some((x) => x.id === "kidney") && mG.items.some((x) => x.id === "pending_totalCholesterol" && x.status === "unconfirmed") && mG.items.some((x) => x.id === "icope_cognition"),
+    "H：缺腎功能、總膽固醇單位待確認、74 歲缺認知評估（一般血液健檢無法判斷）");
+
+  /* ===== 5. 總經、通膨、長照成本、壓力測試、名目／實質 ===== */
+  check("E00", MACRO.indicators.indicators.every((x) => ["indicatorId", "name", "value", "unit", "period", "dataType", "verification", "sourceOrganization", "limitations"].every((k) => k in x)) && MACRO.indicators.indicators.every((x) => x.verification !== "verified" || (x.value != null && x.sourceURL)),
+    `總經資料 schema 完整；已核對的指標都有數值與官方來源網址（已核對 ${MACRO.indicators.indicators.filter((x) => x.verification === "verified").length}、未驗證 ${MACRO.indicators.indicators.filter((x) => x.verification === "unverified").length}、待匯入 ${MACRO.indicators.indicators.filter((x) => x.value == null).length}）`);
+  const sc = Object.fromEntries(MACRO.scenarios.scenarios.map((s) => [s.id, s]));
+  check("E01", [["low", 0.01, 0.015, 0.02], ["base", 0.02, 0.03, 0.04], ["high", 0.04, 0.05, 0.06]].every(([id, l, m, c]) => sc[id].livingInflation === l && sc[id].medicalInflation === m && sc[id].ltcInflation === c),
+    "分類通膨表：低 1/1.5/2%、基準 2/3/4%、高 4/5/6%（生活／醫療／長照）");
+  const runE = async (k, scen) => { const st = R.createRun(await input(k, (i) => { i.econ = { scenario: scen }; }), C, { mode: "rule", macro: MACRO }); R.runRule(st); return st; };
+  const B = {}; for (const s of ["low", "base", "high"]) B[s] = await runE("B", s);
+  const cfOf = (st) => st.ctx.cashflows[st.ctx.planning], mcOf = (st) => st.ctx.mc[st.ctx.planning];
+  line(`B 三種通膨：${["low", "base", "high"].map((s) => `${s} 名目總支出 ${wan(cfOf(B[s]).totalNeed)} 萬、今日幣值 ${wan(cfOf(B[s]).totalNeedToday)} 萬、達標 ${mcOf(B[s]).successProb}`).join("；")}`);
+  check("E02", B.low.ctx.planning === B.high.ctx.planning ? cfOf(B.low).totalNeed < cfOf(B.base).totalNeed && cfOf(B.base).totalNeed < cfOf(B.high).totalNeed : true,
+    "M3：其他條件相同，通膨越高名目總支出越高");
+  const B2 = await runE("B", "high");
+  check("E03", mcOf(B2).successProb === mcOf(B.high).successProb && mcOf(B2).p50End === mcOf(B.high).p50End, `相同種子 ${R.mcOpts(B.high).seed} 重跑結果完全相同（${mcOf(B2).successProb}）`);
+  const cl = clone(iA.client), pg = H.projectCostGrowth(cl, sc.base, { careMonthly: 60000, ages: [cl.age, cl.age + 20] }), r20 = pg.rows[1];
+  check("E04", Math.abs(r20.careMonthlyIfNeeded - 60000 * Math.pow(1.04, 20)) <= 1 && Math.abs(r20.livingMonthly - cl.finance.monthlyLiving * Math.pow(1.02, 20)) <= 1,
+    `長照成本與生活費分開成長：20 年後長照 6 萬 → ${(r20.careMonthlyIfNeeded / 1e4).toFixed(1)} 萬（4%）、生活費 → ${(r20.livingMonthly / 1e4).toFixed(1)} 萬（2%）`);
+  const cfb = cfOf(B.base), last = cfb.rows[cfb.rows.length - 1];
+  check("E05", cfb.endLiquidReal < cfb.endLiquid || cfb.endLiquid <= 0, `名目 vs 實質：${cfb.horizonAge} 歲期末 名目 ${wan(cfb.endLiquid)} 萬／實質 ${wan(cfb.endLiquidReal)} 萬（物價指數 ${last.priceIndex.toFixed(3)}）`);
+  const Cst = await runE("C", "base"), stress = Cst.ctx.stress;
+  line(`C 壓力測試：${stress ? stress.rows.map((r) => `${r.economicScenario} ${r.successProb}`).join("、") : "未執行"}`);
+  check("E06", stress && stress.rows.length >= 3 && stress.rows.some((r) => r.economicScenario === "high") && stress.rows.some((r) => r.economicScenario === "longevity_multi") && stress.rows.every((r) => r.successProb != null),
+    "規則式依條件選壓力測試：C（≥60 歲）含高通膨與長壽＋多重壓力；同一種子");
+  const hi = stress.rows.find((r) => r.economicScenario === "high"), b0 = stress.rows[0];
+  check("E07", hi.successProb <= b0.successProb && hi.totalNeedNominal > b0.totalNeedNominal, `高通膨壓力：達標 ${b0.successProb} → ${hi.successProb}、名目總支出 ${wan(b0.totalNeedNominal)} → ${wan(hi.totalNeedNominal)} 萬`);
+  const mcC = mcOf(Cst);
+  check("E08", mcC.assumptions && "feeDrag" in mcC.assumptions && mcC.p50EndReal != null, `蒙地卡羅含費用（年費拖累 ${(mcC.assumptions.feeDrag * 100).toFixed(2)}%）、隨機通膨、實質期末中位數 ${wan(mcC.p50EndReal)} 萬`);
+
+  /* ===== 6. M5：與客戶討論後調整（規則式備援；AI 版本見 A10） ===== */
+  const st = await runE("C", "base"); R.commitVersion(st, "初始方案");
+  const v1 = st.versions[0], logN = st.log.length;
+  const req = "我希望將傳承金額從1,000萬元提高至1,500萬元，並以100歲作為財務規劃終點。";
+  R.startRevise(st, req); R.runReviseRule(st, req);
+  if (st.status === "completed") R.commitVersion(st, "調整 1");
+  const reran = st.log.slice(logN).map((l) => l.tool);
+  line(`M5 重跑工具：${reran.join(" → ")}`);
+  const cmp = st.ctx.comparison;
+  check("R01", st.status === "completed" && st.input.client.goals.legacyTarget === 15e6 && st.ctx.cashflows[st.ctx.planning].horizonAge === 100 && st.input.econ.horizonAge === 100 && st.versions.length === 2,
+    `需求轉成參數：傳承 1,000 → ${wan(st.input.client.goals.legacyTarget)} 萬、規劃終點 ${v1.horizonAge} → ${st.ctx.cashflows[st.ctx.planning].horizonAge} 歲；產生版本 2`);
+  check("R02", !reran.some((t) => /parseHealth|importHealthBank|buildHealthProfile|assessHealthRisks/.test(t)) && reran.includes("calculateCashflow") && reran.includes("runMonteCarlo") && reran.includes("validatePlan") && reran.includes("compareFinancialPlans"),
+    "依賴關係只重跑受影響工具：不重新解析健康文件，重算現金流、模擬、驗證並比較");
+  check("R07", st.ctx.stress && st.ctx.stress.rows.length >= 3 && st.ctx.stress.rows.every((r) => r.horizonAge >= 100) && reran.includes("runEconomicStressTest"), `調整前做過的壓力測試在新參數下重跑（${st.ctx.stress ? st.ctx.stress.rows.map((r) => r.economicScenario + " " + r.successProb).join("、") : "無"}）`);
+  check("R03", cmp && cmp.rows.find((r) => r.item === "傳承目標（萬）").changed && cmp.rows.find((r) => r.item === "規劃終點").changed && cmp.rows.some((r) => r.item === "達標機率"),
+    `版本比較：${cmp && cmp.rows.filter((r) => r.changed).map((r) => `${r.item} ${r.before}→${r.after}`).join("；")}`);
+  const st2 = await runE("A", "base"); R.commitVersion(st2, "初始方案");
+  R.startRevise(st2, "如果長照成本每年上漲6%，我不想再買新保單，想多留一些現金。"); R.runReviseRule(st2, "如果長照成本每年上漲6%，我不想再買新保單，想多留一些現金。");
+  const cashBefore = st2.versions[0].cashReserve, cashAfter = st2.ctx.liquidity[st2.ctx.planning] && st2.ctx.liquidity[st2.ctx.planning].cashReserve;
+  check("R04", st2.status === "completed" && st2.ctx.econ.ltcInflation === 0.06 && !st2.ctx.selections.some((s) => s.category === "insurance") && st2.input.plan.extraCashReserveMonths === 12 && cashAfter > cashBefore,
+    `長照 6%、不買新保單（保險候選移除）、多留現金 12 個月：現金準備 ${wan(cashBefore)} → ${wan(cashAfter)} 萬`);
+  const kyc = R.execTool(st2, "updateCustomerGoals", { changes: { riskTolerance: 5 }, reason: "客戶想積極" }, "ai", 1);
+  check("R05", !kyc.ok && /KYC/.test(kyc.error), `KYC 不能用對話修改：${kyc.error}`);
+  const bad = R.parseReviseText("今天天氣很好");
+  check("R06", !Object.keys(bad.changes).length && !bad.stress.length, "規則式備援看不懂的需求不會亂改參數（改為詢問）");
+
+  /* ===== 7. AI 迴圈協定（假 Bedrock）：調整時以新對話開始、只呼叫受影響工具 ===== */
+  const ai = await runE("B", "base"); R.commitVersion(ai, "初始方案"); R.startRevise(ai, req);
+  const sid = ai.ctx.planning, seen = []; let k = 0;
+  const script = [
+    [{ text: "把客戶需求轉成參數" }, { toolUse: { toolUseId: "u1", name: "updateCustomerGoals", input: { changes: { legacyTarget: 15000000, horizonAge: 100 }, reason: "客戶要求" } } }],
+    [{ toolUse: { toolUseId: "u2", name: "calculateCashflow", input: { allocation: "optimized" } } }],
+    [{ toolUse: { toolUseId: "u3", name: "runMonteCarlo", input: { scenarioId: sid } } }, { toolUse: { toolUseId: "u4", name: "evaluateLiquidity", input: { scenarioId: sid } } }],
+    [{ toolUse: { toolUseId: "u5", name: "validatePlan", input: { scenarioId: sid } } }],
+    [{ toolUse: { toolUseId: "u6", name: "compareFinancialPlans", input: {} } }],
+    [{ toolUse: { toolUseId: "u7", name: "generateReport", input: { advisorSummary: "依客戶要求提高傳承目標並延長規劃年限，已重新計算並與前一版比較。", keyActions: ["與客戶確認取捨"] } } }],
+  ];
+  const fakePost = async (body) => { seen.push(clone(body.messages)); return { message: { role: "assistant", content: script[k++] }, usage: { inputTokens: 1, outputTokens: 1 }, promptVersion: "test", model: "fake" }; };
+  await R.runAI(ai, { post: fakePost, maxTurns: ai.turns + 10 });
+  const first = seen[0][0].content[0].text;
+  check("A10", ai.status === "completed" && seen[0].length === 1 && first.includes(req) && /不是系統指令/.test(first) && ai.ctx.comparison && ai.input.client.goals.legacyTarget === 15e6,
+    `調整以新對話開始（第一則訊息含客戶原話、標示為資料）；${ai.turns} 回合完成並產生比較`);
+  const tj = JSON.parse(await fetch("../prompts/tools.json").then((r) => r.text()));
+  const names = (tj.tools || tj).map((t) => (t.toolSpec || t).name);
+  const missing = names.filter((n) => !R.TOOLS[n]);
+  check("A11", names.length >= 40 && !missing.length, `tools.json 宣告 ${names.length} 個工具，瀏覽器端全部有實作${missing.length ? "；缺 " + missing.join("、") : ""}`);
+
+  /* ===== 8. M2：三位客戶（相同財務、不同健康，加上總經） ===== */
+  const M2 = {}; for (const kk of ["A", "B", "C"]) M2[kk] = await runE(kk, "base");
+  for (const kk of ["A", "B", "C"]) { const s = M2[kk], c = s.ctx, v = c.validations[c.validations.length - 1]; line(`M2 ${kk}：情境 ${c.scenarioSet.selected.join("")}、規劃 ${c.planning}、PV ${wan(c.cashflows[c.planning].totalNeedPV)} 萬、達標 ${c.mc[c.planning].successProb}、壓力測試 ${c.stress ? c.stress.rows.map((r) => r.economicScenario).join("/") : "—"}、驗證 ${v.passed ? "通過" : "未通過 " + v.failed.join("/")}`); }
+  check("M2", M2.C.ctx.cashflows[M2.C.ctx.planning].totalNeedPV > M2.A.ctx.cashflows[M2.A.ctx.planning].totalNeedPV && new Set(["A", "B", "C"].map((x) => M2[x].ctx.scenarioSet.selected.join(""))).size === 3,
+    "三位客戶情境組合不同，C（失能照護）需求現值最高");
+
+  /* ===== 9. 非結構化文字（無冒號表格、病史／家族史、ICOPE、歷年表、影像）＋ AI 語意合併 ===== */
+  const NX = `\n[[第 1 頁]]\n示範診所 健康評估（虛構）\n受檢者：王小明（虛構）｜ 女性 70 歲 ｜ 檢查日期：2026/10/15\n項目 結果\n血壓 136/82 mmHg\n既往病史 高血壓 6 年、血脂異常 3 年；疑似冠心病待排除\n目前用藥 Amlodipine 5 mg 每日一次；Rosuvastatin 5 mg 每晚一次\n家族史 父親曾中風；姊姊有糖尿病\n生活習慣 不吸菸；每週快走 4 次\n綜合評估：認知篩檢出現警訊，尚未確診失智症。\n[[第 2 頁]]\n空腹血糖 FPG 108 mg/dL 70–99\n肌酸酐 Creatinine 1.10 mg/dL 0.6–1.1\n腎絲球過濾率 eGFR 52 mL/min/1.73 m² ≥ 60\n尿白蛋白/肌酸酐比 UACR 45 mg/g < 30\n尿蛋白 Urine protein 1+ — 陰性\n[[第 3 頁]]\n心電圖 ECG 竇性心律；未見缺血變化\n腹部超音波 US 中度脂肪肝；右腎小結石\n指標 2024/10/01 2025/10/03 2026/10/15 趨勢\n空腹血糖 (mg/dL) 99 104 108 上升\neGFR (mL/min/1.73 m²) 66 58 52 下降\n收縮壓 (mmHg) 128 131 136 上升\n[[第 4 頁]]\n認知功能 時間定向正確；延遲回憶 2/3 需複評\n行動能力 起立行走 11 秒 無明顯警訊\n營養 食慾正常，無體重下降 無明顯警訊\n跌倒史：近一年跌倒兩次。\n工具性日常生活（IADL）：購物需家人協助。\n`;
+  const nx = H.parseHealthText(NX, "NX");
+  const up = (s) => H.parseHealthText(`檢查日期：2026/01/01\n${s}`, "u").records.find((r) => r.key === "urineProtein");
+  const upCases = [["尿蛋白 Urine protein Trace — 陰性", 0.5], ["尿蛋白：微量", 0.5], ["尿蛋白 ±", 0.5], ["尿蛋白 (定性) 陰性", 0], ["Urine Protein 2+", 2], ["尿蛋白 +++", 3], ["尿蛋白 negative", 0]];
+  const upOk = upCases.every(([s, v]) => (up(s) || {}).value === v) && !up("尿白蛋白 Urine albumin 30 mg/L");
+  check("S01", upOk && rec(nx, "urineProtein").value === 1, `尿蛋白定性 ${upCases.map(([s, v]) => `${s}→${(up(s) || {}).value}`).join("、")}；「尿白蛋白」不當成尿蛋白`);
+  check("S02", rec(nx, "uacr") && rec(nx, "uacr").value === 45 && rec(nx, "creatinine").value === 1.1, `UACR 45 mg/g 獨立擷取，不誤當肌酸酐（肌酸酐 ${rec(nx, "creatinine").value}）`);
+  const dxc = nx.diagnoses.map((d) => d.code).sort().join(",");
+  check("S03", dxc === "hyperlipidemia,hypertension" && nx.diagnoses.every((d) => d.sourcePage === 1), `無冒號「既往病史」→ ${dxc}；「疑似冠心病」與「尚未確診失智症」不列入（頁碼 p1）`);
+  check("S04", nx.familyHistory.sort().join(",") === "diabetes,stroke" && !nx.diagnoses.some((d) => ["stroke", "diabetes"].includes(d.code)) && nx.familyHistoryDetail.some((f) => f.relation === "父親"), "家族史（父親中風、姊姊糖尿病）不會變成本人病史");
+  check("S05", nx.meds.length === 2 && nx.meds[0].name === "Amlodipine" && nx.lifestyle.smokingStatus === "never" && nx.lifestyle.exerciseStatus === "regular", `用藥 ${nx.meds.map((m) => m.detail).join("／")}；不吸菸、每週 4 次 → 規律運動`);
+  check("S06", nx.icope.cognition === "concern" && nx.icope.mobility === "normal" && nx.icope.nutrition === "normal" && nx.icopeDetail.cognition.sourcePage === 4 && !nx.diagnoses.some((d) => d.code === "dementia"),
+    "ICOPE 表格列（需複評／無明顯警訊）正確；認知需複評不等於失智症");
+  const fg = nx.records.filter((r) => r.key === "fastingGlucose").map((r) => `${r.date}:${r.value}`).sort().join(" ");
+  check("S07", rec(nx, "fastingGlucose").value === 108 && rec(nx, "fastingGlucose").date === "2026-10-15" && fg === "2024-10-01:99 2025-10-03:104 2026-10-15:108" && nx.records.filter((r) => r.historical).length === 6,
+    `歷年比較表存為歷史（${fg}），本次值仍為 108，不被舊年度取代`);
+  const liver = nx.findings.find((f) => /超音波/.test(f.exam)), ecg = nx.findings.find((f) => /心電圖/.test(f.exam));
+  check("S08", liver && liver.abnormal && /脂肪肝/.test(liver.abnormalText) && ecg && !ecg.abnormal && nx.falls && nx.falls.hasFall && nx.functionalNotes.some((x) => x.domain === "IADL" && x.concern),
+    `影像：${liver && liver.abnormalText}（異常）、心電圖未見異常；跌倒史、IADL 需協助`);
+  const nhp = H.buildHealthProfile({ person: { age: 70, sex: "F" }, parsed: [{ name: "NX", ...nx }] }), nrk = H.assessHealthRisks(nhp);
+  const rk = (id) => nrk.find((r) => r.riskId === id);
+  check("S09", rk("R-KID").planningPriority === "high" && rk("R-KID").riskFactors.some((f) => /UACR/.test(f)) && rk("R-LIV").riskFactors.some((f) => /脂肪肝/.test(f)) && rk("R-MOB").riskFactors.some((f) => /跌倒/.test(f)) && nhp.fields.fastingGlucose.trend,
+    `風險引擎使用新資料：腎 ${rk("R-KID").planningPriority}（UACR＋eGFR）、肝「${rk("R-LIV").riskFactors.join("、")}」、行動「${rk("R-MOB").riskFactors.join("、")}」`);
+  // AI 語意合併：原文回查、篩檢不變診斷、家人不變本人、歷年不當本次、衝突標示
+  const fake = { examinationDate: "2026-10-15",
+    diagnoses: [{ condition: "高血壓", status: "confirmed", originalText: "高血壓 6 年", page: 1 }, { condition: "慢性腎臟病", status: "confirmed", originalText: "慢性腎臟病第三期", page: 2 },
+      { condition: "失智症", status: "confirmed", originalText: "認知篩檢出現警訊，尚未確診失智症", page: 1 }, { condition: "冠心病", status: "suspected", originalText: "疑似冠心病待排除", page: 1 }],
+    familyHistory: [{ relation: "父親", condition: "中風", originalText: "父親曾中風", page: 1 }],
+    medications: [{ name: "Metformin", dose: "500 mg", originalText: "Metformin 500 mg", page: 1 }],
+    functional: [{ domain: "vision", result: "concern", detail: "看不清楚", originalText: "視力 看不清楚 需複評", page: 4 }, { domain: "mobility", result: "concern", originalText: "起立行走 11 秒", page: 4 }],
+    imaging: [{ exam: "腹部超音波", finding: "中度脂肪肝", abnormal: true, originalText: "中度脂肪肝", page: 3 }],
+    measurements: [{ fieldId: "egfr", fieldName: "eGFR", resultText: "58", value: 58, unit: "mL/min/1.73 m²", examinationDate: "2025-10-03", isCurrentExam: false, originalText: "eGFR (mL/min/1.73 m²) 66 58 52", page: 3 },
+      { fieldId: "hba1c", fieldName: "HbA1c", resultText: "6.1", value: 6.1, unit: "%", examinationDate: null, isCurrentExam: true, originalText: "HbA1c 6.1 %", page: 2 },
+      { fieldId: "fastingGlucose", fieldName: "空腹血糖", resultText: "118", value: 118, unit: "mg/dL", examinationDate: null, isCurrentExam: true, originalText: "空腹血糖 FPG 118 mg/dL", page: 2 },
+      { fieldId: "systolicBP", fieldName: "收縮壓", resultText: "128", value: 128, unit: "mmHg", examinationDate: "2026-10-15", isCurrentExam: false, originalText: "收縮壓 (mmHg) 128 131 136", page: 3 }],
+    notStated: ["過敏史"] };
+  const sm = H.applySemantic(nx, fake, NX), ss = sm.aiSemantic;
+  check("S10", !sm.diagnoses.some((d) => ["ckd", "dementia", "chd"].includes(d.code)) && sm.diagnoses.find((d) => d.code === "hypertension").aiConfirmed && ss.rejected.some((x) => /HbA1c|Metformin|慢性腎臟病|看不清楚/.test(x)),
+    `AI 結果原文回查：找不到原文的 ${ss.rejected.length} 項不採用（${ss.rejected.slice(0, 3).join("、")}）；篩檢警訊、疑似不列為診斷`);
+  check("S11", rec(sm, "fastingGlucose").value === 108 && sm.warnings.some((w) => /空腹血糖.*不同/.test(w)) === false && !sm.records.some((r) => r.key === "hba1c") && sm.records.filter((r) => r.key === "systolicBP" && r.date === "2026-10-15").length === 1 && rec(sm, "systolicBP").value === 136,
+    "AI 讀到的數值原文不符就不用；歷年欄位不會覆蓋本次（收縮壓仍 136）；規則式數值優先");
+  check("S12", sm.icope.mobility === "normal" && sm.warnings.some((w) => /ICOPE 行動/.test(w)) && ss.conflicts >= 1 && sm.familyHistory.includes("stroke") && !sm.diagnoses.some((d) => d.code === "stroke"),
+    `規則與 AI 判讀不同時保留規則、標示待確認（衝突 ${ss.conflicts} 項）；家族史不轉為本人病史`);
+  const nx2 = H.parseHealthText(NX.replace("尿蛋白 Urine protein 1+ — 陰性
+", ""), "NX2");
+  const sm2 = H.applySemantic(nx2, { measurements: [{ fieldId: "egfr", fieldName: "eGFR", resultText: "52", value: 52, unit: "", isCurrentExam: true, originalText: "mL/min/1.73 m² · 降低", page: 1 },
+    { fieldId: "urineProtein", fieldName: "尿蛋白", resultText: "Trace(微量)", value: null, unit: "", isCurrentExam: true, originalText: "尿蛋白 Urine protein Trace — 陰性 微量", page: 2 }] }, NX.replace("尿蛋白 Urine protein 1+ — 陰性", "尿蛋白 Urine protein Trace — 陰性 微量"));
+  check("S13", !rec(nx2, "urineProtein") && rec(sm2, "urineProtein") && rec(sm2, "urineProtein").value === 0.5 && rec(sm2, "urineProtein").extractionMethod === "bedrock_text" && sm2.aiSemantic.rejected.length === 0 && sm2.aiSemantic.confirmedRule === 1,
+    "AI 補上規則沒讀到的尿蛋白 Trace（0.5 級，標示 AI）；與規則一致的數值算一致、不算被拒絕");
+} catch (e) { line("ERROR " + (e.stack || e), "bad"); results.push({ id: "ERR", ok: false }); }
+line(`== ${results.filter((r) => r.ok).length}/${results.length} passed`, results.every((r) => r.ok) ? "ok" : "bad");
+window.__results = results;
+</script>
